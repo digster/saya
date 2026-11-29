@@ -2,14 +2,14 @@
 //! Mac, Vulkan on Linux and Windows' Vulkan or DirectX 12 where wgpu finds them. And headless:
 //!
 //! ```text
-//! pnpm example                                   the window
-//! pnpm example --capture f.png [--size WxH]      a frame as a PNG, with no window
-//! pnpm example --check                           a frame drawn and checked, with no window
-//! pnpm example --compare a.png b.png             two PNGs, the same to within a level?
+//! cargo run --                                   the window
+//! cargo run -- --capture f.png [--size WxH]      a frame as a PNG, with no window
+//! cargo run -- --check                           a frame drawn and checked, with no window
+//! cargo run -- --compare a.png b.png             two PNGs, the same to within a level?
 //! ```
 //!
-//! (`pnpm example` is `cargo run -p saya-example --`.) Each takes
-//! `--no-post` and `--view x,y,z`.
+//! (From saya's root, `cargo run -p saya-example --`.) Each takes `--no-post` and
+//! `--view x,y,z`.
 //!
 //! saya-run's window runner does all of it: the example only says what it is
 //! (`src/app.rs`). In the window a drag orbits the box, the wheel or a pinch zooms, and Esc

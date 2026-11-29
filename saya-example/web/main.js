@@ -33,7 +33,7 @@ function fail(error) {
   // When wgpu read a WebGPU property this browser leaves undefined, say which.
   const property = unreadProperty(error);
   const read = property ? ` (wgpu read ${property}, which this browser leaves undefined)` : "";
-  fatal.textContent = `The example can't run here: ${message}${read}`;
+  fatal.textContent = `This page can't run here: ${message}${read}`;
   fatal.hidden = false;
   window.__SAYA__ = { ready: false, error: message, property, filled };
 }

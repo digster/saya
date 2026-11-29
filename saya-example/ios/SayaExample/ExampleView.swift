@@ -164,7 +164,7 @@ final class MetalView: UIView {
         label.numberOfLines = 0
         label.textAlignment = .center
         label.accessibilityIdentifier = "failure"
-        label.text = "The example can't run here: \(error.message)"
+        label.text = "This app can't run here: \(error.message)"
         label.frame = bounds.insetBy(dx: 24, dy: 24)
         if failure == nil { addSubview(label) }
         failure = label

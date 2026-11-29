@@ -6,9 +6,9 @@
 //! camera that a drag turns and a wheel zooms. It depends on nothing of Rubirium's (a boundary
 //! test holds it to saya's crates), and every platform runs this same code:
 //!
-//! - a desktop window (`src/main.rs`: `pnpm example` from the repository's root, which is
-//!   `cargo run -p saya-example`), with `--capture` and `--check` for frames without a window;
-//! - a page in a browser with WebGPU (`src/web.rs` and `web/`: `pnpm example:web`);
+//! - a desktop window (`src/main.rs`: `cargo run`), with `--capture` and `--check` for frames
+//!   without a window;
+//! - a page in a browser with WebGPU (`src/web.rs` and `web/`: `saya serve`);
 //! - an iOS app, a Swift shell round a C interface (`src/ios.rs`, `ios/`).
 //!
 //! It's written once as saya-run's `App` (`src/app.rs`), and saya-run's runners drive it on each
@@ -344,12 +344,7 @@ impl Example {
                 ..OrbitSettings::default()
             },
         );
-        tracing::info!(
-            target: "example",
-            "saya example ready ({:?}, {})",
-            info.backend,
-            info.name
-        );
+        tracing::info!("saya example ready ({:?}, {})", info.backend, info.name);
         Ok(Self {
             _instance: instance,
             device,
@@ -513,7 +508,7 @@ impl Example {
     /// read-back lands. A browser does this by itself.
     pub fn wait_for_gpu(&self) {
         if let Err(error) = self.device.poll(wgpu::PollType::wait_indefinitely()) {
-            tracing::warn!(target: "example", "waiting for the GPU failed: {error}");
+            tracing::warn!("waiting for the GPU failed: {error}");
         }
     }
 

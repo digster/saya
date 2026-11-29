@@ -31,9 +31,13 @@ export const EXAMPLE_DIR = join(SAYA_DIR, "saya-example");
 /** The project's own files the example doesn't have. */
 export const TEMPLATE_DIR = join(HERE, "template");
 
-/** Any spelling of the example's name left in a project's text (a binary's metadata aside). */
+/**
+ * Any spelling of the example's name left in a project's text (a binary's metadata aside),
+ * and the lower-case ones a person would see in a made project: a window's title, a log line's
+ * target, a page's message, a command that's the example's own.
+ */
 export const LEFTOVER =
-  /saya[-_ ]example|saya's example|SAYA_EXAMPLE|SayaExample|(?<![A-Za-z])Example/;
+  /saya[-_ ]example|saya's example|SAYA_EXAMPLE|SayaExample|(?<![A-Za-z])Example|saya · example|target: "example"|The example can't|pnpm example/;
 
 /** Names a crate can't take: Rust's own crates and keywords, and what the example depends on. */
 const RESERVED = new Set(

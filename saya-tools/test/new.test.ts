@@ -111,6 +111,14 @@ describe("renaming", () => {
       ].join("\n"),
     );
     expect(LEFTOVER.test(renamed)).toBe(false);
+    // What a person sees of the example's name in lower case counts too.
+    const seen = [
+      'const TITLE: &str = "saya · example";',
+      'info!(target: "example", "ready")',
+      "The example can't run here",
+      "`pnpm example:web`",
+    ];
+    expect(seen.filter((shown) => !LEFTOVER.test(shown))).toEqual([]);
     expect(LEFTOVER.test(text)).toBe(true);
   });
 

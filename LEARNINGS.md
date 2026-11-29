@@ -21,6 +21,12 @@ Rubirium (github.com/digster/rubirium, whose own LEARNINGS.md keeps them with th
 - **Names a made project inherits are saya's to keep clean.** The GPU tests read
   `RUBI_REQUIRE_GPU`, which every project made from the example would have carried; it's
   `SAYA_REQUIRE_GPU` now. Search the example for Rubirium's names before a release.
+- **The example's name in lower case reaches a person.** A project made from the tag opened a
+  window titled "saya · example", logged under the target `example`, and said "The example can't
+  run here" on its page and in its app: `saya new` renames every spelling of `saya-example`, but
+  none of these. The window's title is the crate's name (`env!("CARGO_PKG_NAME")`), the log lines
+  take their module's target, the messages say "This page" and "This app", and `LEFTOVER` refuses
+  each again. Look at a made project's window, page and log, not only its files' names.
 - **A frames comparison must rebuild the binary it runs.** A script that draws frames with an
   existing binary (`target/debug/…`) compares whatever was last built: after a change to where a
   dependency comes from, build first, and check the binary's time.

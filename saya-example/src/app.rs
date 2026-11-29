@@ -141,7 +141,8 @@ mod window {
     impl WindowApp for Example {
         const NAME: &'static str = "saya-example";
         const USAGE: &'static str = "[--no-post] [--view x,y,z]";
-        const TITLE: &'static str = "saya · example";
+        // The crate's own name, so a project made from the example is titled for itself.
+        const TITLE: &'static str = env!("CARGO_PKG_NAME");
         const HINT: &'static str = "Drag to orbit, scroll or pinch to zoom, Esc closes.";
         const CHECK_SIZE: (u32, u32) = (320, 200);
 
