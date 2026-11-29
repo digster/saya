@@ -1,0 +1,15 @@
+[package]
+name = "saya-view"
+description = "An orbit camera with its easing and limits, rays for picking, and the general gestures (tap, hold, double-tap, pinch, drag). Generic: no GPU, and nothing about Rubirium's cube."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+glam.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+toml.workspace = true

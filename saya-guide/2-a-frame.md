@@ -1,0 +1,61 @@
+# A frame
+
+A project writes its app once, as saya-run's `App`, and a runner drives it on each platform: the
+desktop window's, the page's and the phone's C interface's. The runners do what each platform does
+alone (a window's events, a page's animation frames, a phone's display link) and turn it into the
+same calls. A made project's app is `src/app.rs` round the renderer in `src/lib.rs`.
+
+## What an app answers
+
+`saya_run::App` (every call on one thread, the runner's; times in seconds on the runner's own
+monotonic clock; positions and sizes in points: a page's CSS pixels, UIKit's points, a window's
+logical pixels):
+
+| Call                                   | When                                                                                   |
+| -------------------------------------- | -------------------------------------------------------------------------------------- |
+| `type Setup`                           | What the app starts from besides the GPU: its content, its options. Cloned and kept    |
+| `start(start, setup)`                  | Once: make the device from `start` (its instance, surface or none, and `View`), build every pipeline, read what it reads. A first frame shouldn't stall, so build everything here |
+| `device()`                             | The device it draws with: the runner waits on it for a capture and hears from it when it's lost |
+| `frame(now_sec)`                       | Once a display refresh: advance to `now_sec` and draw. Returns `Drawn` (`first`: the first frame shown; `close`: the app has finished). A frame the surface can't give (hidden, resizing) is skipped, not an error |
+| `resize(view)`                         | The view changed size or scale (`View`: width and height in points, pixels per point) |
+| `pointer(phase, pointer)`              | A pointer went down, moved, up or was cancelled (`Pointer`: id, kind, button, x and y in points, time, modifiers) |
+| `wheel(delta_y, mode, pinch)`          | A wheel turned; `pinch` for a trackpad's pinch (a page's Ctrl-wheel)                   |
+| `magnify(delta)`                       | A trackpad's pinch as a share of the distance (macOS, Safari's gesture events)         |
+| `key(key, modifiers) -> bool`          | A key; return whether the app used it (a window closes on an Escape no app wanted)     |
+| `set_active(active)`                   | Going away (hidden, backgrounded) or back. Back, the first frame's interval is none, not the time away |
+| `set_heat(heat)`                       | The device's heat changed (iOS's thermal state): draw smaller, or less often           |
+| `capture(width, height)`               | Draw a frame into a texture and read it back as RGBA (`Readback`, a future), without touching the screen |
+| `setup_again(&setup) -> Setup`         | After a lost device, the setup to start again from: by default the first. Carry over what you can (the example keeps where its camera is) |
+
+Only `start`, `device`, `frame`, `resize`, `pointer` and `capture` are required; the rest have
+defaults that do nothing.
+
+The desktop window also asks `saya_run::window::WindowApp` of it: its `NAME`, `USAGE`, `TITLE` and
+`HINT`, `setup(args)` from its own command-line arguments, `size(setup)`, `gpu()` (a line naming
+the adapter) and `check(frame)` (what `--check` makes of a frame: `Ok` with what it saw, or `Err`
+with what's wrong).
+
+## A lost device
+
+A GPU can lose its device: a phone back from the background, a browser dropping a tab's, a driver
+resetting. Every runner hears it (`device()`'s lost callback) and starts the app again on a new
+device from `setup_again`, through saya-run's `Driver`, which keeps the setup. An app needn't do
+anything but make what it carries over part of its setup. Headless Chromium's software WebGPU loses
+a live page's device about once a second, so the page's tests see this constantly.
+
+## The runners
+
+| Platform | The project's file | What it is                                                                        |
+| -------- | ------------------ | --------------------------------------------------------------------------------- |
+| Desktop  | `src/main.rs`      | One line: `saya_run::window::run::<App>(std::env::args().skip(1))`. The window, and `--capture`, `--check`, `--compare`, `--size` |
+| Page     | `src/web.rs`, `web/main.js` | `saya_run::web_app!(WebApp, App)` makes a wasm-bindgen class; `main.js` hands it to `@saya/run`'s `run`, which sizes the canvas, sends the DOM's events and asks for frames |
+| iOS      | `src/ios.rs`, `ios/` | `saya_run::c_interface!` makes C functions named for the project (`orbit_start`, `orbit_frame`, …), declared in `ios/include/<name>.h`; the Swift app calls them from a display link |
+
+The page's runner draws only into captures with `?offscreen` (a headless browser whose software
+WebGPU can't present), which is how the stills are drawn.
+
+## The drawing's size
+
+`saya_run::Drawing` turns a view and a pixel ratio into the drawing's size in pixels (capped, as
+the example caps it at 2 pixels a point: `look::MAX_PIXEL_RATIO`), and `saya_run::Governor` lowers
+it when frames run slow or the device runs hot (`Heat`), and raises it again when there's room.

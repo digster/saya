@@ -1,0 +1,45 @@
+// saya's example as an iOS app (graphics library plan, checkpoint 3): the project's build
+// settings, kept here rather than in the project file so they read and diff as text. Every
+// target's configuration is based on this one. The template a project's own starts from.
+
+// ----- Signing: yours, in Local.xcconfig beside this file (git-ignored), for a device -----
+
+// A placeholder. The simulator needs neither a team nor a registered identifier; a device needs
+// both: set SAYA_BUNDLE_ID and DEVELOPMENT_TEAM in Local.xcconfig.
+SAYA_BUNDLE_ID = com.example.saya
+DEVELOPMENT_TEAM =
+CODE_SIGN_STYLE = Automatic
+
+// ----- The platform -----
+
+// The oldest iOS, as Rubirium's app and tests/ios.ts build for.
+IPHONEOS_DEPLOYMENT_TARGET = 26.0
+SDKROOT = iphoneos
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator
+TARGETED_DEVICE_FAMILY = 1,2
+// Apple silicon simulators only, as the Rust library is built for them (aarch64-apple-ios-sim).
+ARCHS = arm64
+EXCLUDED_ARCHS[sdk=iphonesimulator*] = x86_64
+SWIFT_VERSION = 6.0
+// The Rust step reads the repository: no script sandbox.
+ENABLE_USER_SCRIPT_SANDBOXING = NO
+
+// ----- The Rust library: saya-example, built by Config/build-rust.sh before each build -----
+
+RUST_TARGET[sdk=iphonesimulator*] = aarch64-apple-ios-sim
+RUST_TARGET[sdk=iphoneos*] = aarch64-apple-ios
+// Cargo's profile for each configuration: build-rust.sh builds with it and the link step looks
+// for the library there, so the two can't disagree.
+RUST_PROFILE_Debug = debug
+RUST_PROFILE_Release = release
+RUST_PROFILE = $(RUST_PROFILE_$(CONFIGURATION))
+// The Rust workspace (saya's root), from this project's folder (saya-example/ios/).
+SAYA_CORE = $(SRCROOT)/../..
+
+// Swift imports the C interface as the module `SayaExampleC` (include/module.modulemap).
+SWIFT_INCLUDE_PATHS = $(inherited) $(SRCROOT)/include
+LIBRARY_SEARCH_PATHS = $(inherited) $(SAYA_CORE)/target/$(RUST_TARGET)/$(RUST_PROFILE)
+// The library, and what it needs from the system (rustc's --print native-static-libs).
+SAYA_LINK = -lsaya_example -framework Metal -framework QuartzCore -framework CoreGraphics -framework Foundation -framework CoreFoundation -lobjc -liconv
+
+#include? "Local.xcconfig"

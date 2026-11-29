@@ -1,0 +1,19 @@
+{
+  "name": "{{kebab}}",
+  "version": "0.1.0",
+  "private": true,
+  "description": "{{kebab}}: a saya project.",
+  "type": "module",
+  "scripts": {
+    "dev": "saya serve",
+    "window": "cargo run --",
+    "ios": "saya ios",
+    "stills": "playwright test",
+    "stills:update": "playwright test --update-snapshots",
+    "test": "cargo test"
+  },
+  "devDependencies": {
+    "@playwright/test": "{{playwright}}",
+    "@saya/tools": "{{tools}}"
+  }
+}

@@ -1,0 +1,13 @@
+# cargo's builds
+/target/
+# The page's module, which `saya build` and `saya serve` write
+/web/pkg/
+/node_modules/
+# The stills' failures (expected, actual and diff pictures)
+/test-results/
+# Your signing, for a device (ios/Config/Local.xcconfig)
+/ios/Config/Local.xcconfig
+# `saya ios`'s builds
+/ios/build/
+xcuserdata/
+.DS_Store

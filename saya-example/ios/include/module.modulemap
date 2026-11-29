@@ -1,0 +1,6 @@
+// Swift's view of the example's C interface: `import SayaExampleC` (not `SayaExample`, the app's
+// own module's name).
+module SayaExampleC {
+    header "saya_example.h"
+    export *
+}

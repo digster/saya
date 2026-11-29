@@ -1,0 +1,62 @@
+[package]
+name = "saya-example"
+description = "saya's example: a lit box and a boulder read from a file on a floor with their shadows, far boulders as cards and glowing motes, tone mapped, under an orbit camera. Built only on saya's crates, drawn in a page and a desktop window from one crate, and the template a new project starts from."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# A library, which the page loads as WebAssembly and the tests drive, and a binary, the desktop
+# window with --capture and --check. The binary is empty on wasm32 (src/main.rs).
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+saya-gfx.workspace = true
+saya-post.workspace = true
+saya-view.workspace = true
+# A model from a file: the boulder's GLB, its normals smoothed (graphics library plan, checkpoint 5).
+saya-assets.workspace = true
+wgpu.workspace = true
+bytemuck.workspace = true
+glam.workspace = true
+tracing.workspace = true
+
+# The loop (graphics library plan, checkpoint 3): saya-run's window runner (the desktop window,
+# --check, --capture, --compare) and its C interface's (the iOS app) everywhere but a page. On
+# iOS the command line runs without a window (in the simulator, `xcrun simctl spawn`), so the
+# app's static library carries no winit.
+[target.'cfg(not(any(target_arch = "wasm32", target_os = "ios")))'.dependencies]
+saya-run = { workspace = true, features = ["window", "c"] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+saya-run = { workspace = true, features = ["headless", "c"] }
+
+# The GPU tests wait on a capture's read-back.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+pollster = "0.4.0"
+
+# The native backends: Metal on Apple's platforms, Vulkan elsewhere (Linux, and lavapipe's
+# software Vulkan in a container with no GPU).
+[target.'cfg(target_vendor = "apple")'.dependencies]
+wgpu = { workspace = true, features = ["metal"] }
+
+[target.'cfg(all(not(target_vendor = "apple"), not(target_arch = "wasm32")))'.dependencies]
+wgpu = { workspace = true, features = ["vulkan"] }
+
+# The page: saya-run's page runner, wasm-bindgen's bindings and the browser's WebGPU. The
+# runner's class is made through saya-run's own wasm-bindgen; the example's few bindings of its
+# own name it directly.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+saya-run = { workspace = true, features = ["web"] }
+wgpu = { workspace = true, features = ["webgpu"] }
+wasm-bindgen.workspace = true
+
+# Joins the shaders with saya-wgsl's library at build time, as every saya project does.
+[build-dependencies]
+saya-wgsl.workspace = true
+
+[dev-dependencies]
+saya-wgsl.workspace = true
+toml.workspace = true

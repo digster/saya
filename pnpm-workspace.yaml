@@ -1,0 +1,15 @@
+# saya's script halves and the example's browser suite. The Rust crates are a cargo workspace
+# (Cargo.toml) beside them.
+packages:
+  # The page runner's script half, @saya/run: the canvas, the events, the frames, the WebGPU fill.
+  - "saya-run/web"
+  # The project tools, @saya/tools: the page's build, `saya serve`, the stills, `saya new`, `saya ios`.
+  - "saya-tools"
+  # The example's page, its stills and the template's test (`pnpm test:example`).
+  - "tests"
+
+# @saya/tools names @saya/run by this release's tag, so a project that installs @saya/tools from
+# git gets the runner from the same tag (a `workspace:` dependency can't be installed from git).
+# Inside this workspace the checkout's own runner is used instead.
+overrides:
+  "@saya/run": "workspace:*"

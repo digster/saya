@@ -1,0 +1,30 @@
+{
+  // Shared compiler settings. Each package extends this and runs `tsc -p .`
+  // (type checks only; Vite and Vitest do the transpiling).
+  "compilerOptions": {
+    "target": "es2024",
+    "lib": ["es2024", "esnext.disposable", "dom", "dom.iterable"],
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "types": [],
+
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+
+    // Workspace packages export TypeScript source, and Node runs the dev-server
+    // scripts directly with type stripping. Relative imports therefore carry a
+    // .ts extension, and only syntax that can be erased (no enums, no parameter
+    // properties) is allowed.
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "noEmit": true,
+
+    "resolveJsonModule": true,
+    "skipLibCheck": true
+  }
+}

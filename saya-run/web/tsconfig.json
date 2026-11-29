@@ -1,0 +1,9 @@
+{
+  // The package's own type check: its tests against the hand-kept declarations (runner.d.ts,
+  // fill.d.ts), as a page in TypeScript imports them. The scripts themselves are plain modules.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["*.d.ts", "test"]
+}

@@ -1,0 +1,31 @@
+[package]
+name = "saya-gfx"
+description = "saya's frame plumbing on wgpu: the device and the screen, shapes, targets, and frames read back as pixels. Generic: knows nothing about Rubirium's cube."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+wgpu.workspace = true
+bytemuck.workspace = true
+glam.workspace = true
+tracing.workspace = true
+
+# Joins its shaders (the mip blit, the sky light's sum) with saya-wgsl's library at build time.
+[build-dependencies]
+saya-wgsl.workspace = true
+
+[dev-dependencies]
+saya-wgsl.workspace = true
+toml.workspace = true
+# Blocks on the adapter and device in the GPU test (tests/timer.rs), as rubi-native does.
+pollster = "0.4.0"
+
+# The GPU test's backends (tests only), as rubi-native picks them.
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+wgpu = { workspace = true, features = ["metal"] }
+
+[target.'cfg(all(not(target_os = "macos"), not(target_arch = "wasm32")))'.dev-dependencies]
+wgpu = { workspace = true, features = ["vulkan"] }

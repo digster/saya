@@ -1,0 +1,15 @@
+[package]
+name = "saya-assets"
+description = "Models read from files: a small binary glTF reader (one mesh, one primitive) and smooth normals worked out at load. Generic: no GPU, and nothing about Rubirium."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The GLB's JSON chunk.
+serde_json.workspace = true
+
+[dev-dependencies]
+toml.workspace = true

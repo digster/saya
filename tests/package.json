@@ -1,0 +1,16 @@
+{
+  "name": "@saya/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "description": "saya's example in a real browser (Chromium's WebGPU on SwiftShader): its page, its stills and a project made from it by saya new; and the iOS and Mac checks' scripts.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@saya/tools": "workspace:*"
+  }
+}

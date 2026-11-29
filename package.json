@@ -1,0 +1,40 @@
+{
+  "name": "saya",
+  "private": true,
+  "description": "A graphics library on wgpu: shared plumbing for projects that write their own passes and shaders, drawn in a desktop window, a page and an iOS app from one crate.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/digster/saya"
+  },
+  "type": "module",
+  "scripts": {
+    "example": "cargo run -p saya-example --",
+    "example:web": "saya serve saya-example",
+    "typecheck": "pnpm --recursive --parallel --if-present typecheck",
+    "lint": "pnpm lint:ts && pnpm lint:rust",
+    "lint:ts": "oxlint --deny-warnings",
+    "lint:rust": "cargo clippy --workspace --all-targets -- -D warnings && cargo clippy -p saya-example --target wasm32-unknown-unknown --all-targets -- -D warnings && cargo clippy -p saya-run --features web --target wasm32-unknown-unknown --lib -- -D warnings",
+    "fmt": "oxfmt && cargo fmt --all",
+    "fmt:check": "oxfmt --check && cargo fmt --all --check",
+    "test": "pnpm test:rust && pnpm test:unit",
+    "test:rust": "cargo test --workspace",
+    "test:unit": "vitest run",
+    "test:example": "pnpm --filter @saya/e2e test",
+    "check:mac": "node tests/check-mac.ts",
+    "check:ios": "node tests/ios.ts",
+    "check": "pnpm fmt:check && pnpm lint && pnpm typecheck && pnpm test && pnpm test:example"
+  },
+  "devDependencies": {
+    "@saya/tools": "workspace:*",
+    "@types/node": "26.6.3",
+    "oxfmt": "0.71.0",
+    "oxlint": "1.86.0",
+    "typescript": "7.0.2",
+    "vitest": "5.0.3"
+  },
+  "engines": {
+    "node": ">=24.11"
+  },
+  "packageManager": "pnpm@10.32.1"
+}

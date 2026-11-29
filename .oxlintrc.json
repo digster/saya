@@ -1,0 +1,37 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "vitest"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "env": {
+    "browser": true,
+    "es2024": true
+  },
+  "ignorePatterns": [
+    "**/node_modules/**",
+    "**/target/**",
+    "**/web/pkg/**",
+    "tests/test-results/**",
+    "tests/playwright-report/**"
+  ],
+  "rules": {
+    // saya's packages log through a `log` option their caller gives (the CLI passes the console),
+    // so a project decides where a library's lines go.
+    "no-console": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/consistent-type-imports": "error",
+    "import/no-cycle": "error",
+    // window.__SAYA__ is the example's deliberate diagnostics hook (saya-example/web/main.js),
+    // which its tests and a made project's read.
+    "no-underscore-dangle": ["warn", { "allow": ["__SAYA__"] }]
+  },
+  "overrides": [
+    {
+      // The command line and the test scripts write to the console directly.
+      "files": ["saya-tools/cli.js", "tests/**"],
+      "rules": { "no-console": "off" }
+    }
+  ]
+}

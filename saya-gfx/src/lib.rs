@@ -1,0 +1,53 @@
+//! The frame's plumbing on wgpu (wgpu renderer plan, W20): saya's, the graphics library other
+//! projects build on (docs/plan/graphics-library-plan.html).
+//!
+//! Generic: nothing here knows about Rubirium's cube, its worlds or its simulation, and the
+//! boundary test (`tests/boundaries.rs`) keeps it that way, so another project could take it.
+//! A renderer built on it decides what to draw; this crate supplies the parts any such renderer
+//! needs:
+//!
+//! - [`gpu`]: an adapter, and a device with the limits and features a renderer asks for.
+//! - [`screen`]: a surface configured, resized, and a frame taken from it, or skipped when the
+//!   surface can't give one.
+//! - [`shapes`]: meshes built by code (the rounded box today), as three.js builds them.
+//! - [`target`]: the textures a frame draws into besides the screen: a depth buffer, and a
+//!   scene's light and depth with the copies of both that see-through surfaces read.
+//! - [`shadow`]: shadow maps for directional lights, one layer each, their pass, and a light's
+//!   view round the scene.
+//! - [`sky_light`]: a sky's light on a scene, prepared from its cube map: nine numbers for the
+//!   diffuse light and a mip chain for the reflections.
+//! - [`mips`]: mip chains made on the GPU, each level the mean of the one above.
+//! - [`blend`]: blend presets for what's drawn over a scene, the alpha kept free for a mask.
+//! - [`sprites`]: soft camera-facing sprites, an instance each, drawn in batches rewritten every
+//!   frame.
+//! - [`far_cards`]: a model baked into an atlas of views from over its upper hemisphere, and the
+//!   maths that picks the view a far card shows.
+//! - [`capture`]: a frame drawn into a texture and read back as RGBA pixels, on the web and
+//!   natively alike. Tests and the visual stills are made from these, never from screenshots of
+//!   a canvas (a headless browser's software WebGPU never shows one).
+//! - [`census`]: what each live texture costs, counted as the lab's census counts it.
+//! - [`timer`]: a frame's GPU time, the span of its render passes' timestamps.
+//! - [`kept`]: pipelines and layouts made once, by name, and kept while a renderer rebuilds its
+//!   parts for new data.
+
+pub mod blend;
+pub mod capture;
+pub mod census;
+pub mod far_cards;
+pub mod gpu;
+pub mod kept;
+pub mod mips;
+pub mod pipeline;
+pub mod screen;
+pub mod settle;
+pub mod shadow;
+pub mod shapes;
+pub mod sky_light;
+pub mod sprites;
+pub mod target;
+pub mod timer;
+
+pub mod shaders {
+    //! saya-gfx's own shaders as finished WGSL, joined by `build.rs` from `shaders/`.
+    include!(concat!(env!("OUT_DIR"), "/shaders.rs"));
+}

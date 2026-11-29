@@ -1,0 +1,14 @@
+# The Rust saya is built and tested with. rustup reads this file from the working directory
+# upward, and installs this exact toolchain, its components and its targets the first time they're
+# needed: wasm32-unknown-unknown for a page, aarch64-apple-ios and aarch64-apple-ios-sim for the
+# iPhone and the iOS simulator on Apple silicon. Fetched on every machine, cloud containers too,
+# though only a Mac with Xcode can link for iOS.
+#
+# Pinned to the workspace's `rust-version` (Cargo.toml), so every machine builds, lints and formats
+# with the same Rust; `saya new` copies this table into a project. Unpinned, a machine on a newer
+# stable can build a dependency an older one can't, and bring lints the other has never seen. Move
+# both together: saya-tools/test/version.test.ts checks they agree.
+[toolchain]
+channel = "1.93.1"
+components = ["rustfmt", "clippy"]
+targets = ["wasm32-unknown-unknown", "aarch64-apple-ios", "aarch64-apple-ios-sim"]

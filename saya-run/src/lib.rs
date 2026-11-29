@@ -1,0 +1,43 @@
+//! The loop, written once (graphics library plan, checkpoint 3).
+//!
+//! A project writes its app once, as an [`App`]: what it starts from, a frame, a resize, a
+//! pointer, a key, a capture. A runner for each platform drives it, the same app in each:
+//!
+//! - [`window`] (feature `window`): a desktop window through winit, and the same app headless
+//!   from the command line (`--check`, `--capture`, `--compare`); feature `headless` alone gives
+//!   the command line without the window or winit, as a phone's simulator runs it.
+//! - [`c`] (feature `c`): a plain C interface that a phone's shell calls, its common calls
+//!   exported under a project's names by [`c_interface!`].
+//! - [`web`] (feature `web`): a page's WebAssembly bindings, made by [`web_app!`] for a page's
+//!   script to drive.
+//!
+//! Under them, what every runner shares:
+//!
+//! - [`app`]: the [`App`] trait and what passes through it.
+//! - [`driver`]: the [`Driver`], which keeps what a runner must remember for its app and starts
+//!   it again when its device is lost.
+//! - [`drawing`]: the drawing's size for a view on screen, under the pixels per point an app
+//!   allows.
+//! - [`resolution`]: adaptive resolution, the [`Governor`], and the device's [`Heat`].
+//! - [`keys`]: a [`Key`] and its [`Modifiers`], as every platform's keys are read.
+
+pub mod app;
+pub mod drawing;
+pub mod driver;
+pub mod keys;
+pub mod resolution;
+
+#[cfg(feature = "c")]
+pub mod c;
+#[cfg(feature = "headless")]
+pub mod png;
+#[cfg(feature = "web")]
+pub mod web;
+#[cfg(feature = "headless")]
+pub mod window;
+
+pub use app::{App, Drawn, Phase, Pointer, PointerKind, Readback, Start, WheelMode};
+pub use drawing::{Drawing, View};
+pub use driver::{Driver, Restart};
+pub use keys::{Key, Modifiers};
+pub use resolution::{Governor, Heat};

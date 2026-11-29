@@ -1,0 +1,10 @@
+{
+  // The package's own type check: its tests against the hand-kept declarations (*.d.ts), as a
+  // project in TypeScript imports them. The modules themselves are plain JavaScript, which Node
+  // runs from anywhere, a package installed under node_modules included.
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["*.d.ts", "test"]
+}

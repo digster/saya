@@ -1,0 +1,86 @@
+# saya: a graphics library on wgpu, for projects that write their own passes and shaders on shared
+# plumbing, drawn in a desktop window, a page and an iOS app from one crate. Taken out of
+# Rubirium's renderer (github.com/digster/rubirium, its graphics library plan); a project depends
+# on it by tag (`saya-gfx = { git = "https://github.com/digster/saya", tag = "v0.1.0" }`).
+#
+#   saya-wgsl      shared WGSL libraries; WESL joining for build scripts, naga's checks for tests
+#   saya-gfx       the frame's plumbing on wgpu: the device and screen, targets, shadow maps, sky
+#                  light, sprite batches, far cards, builders, captures read back as pixels
+#   saya-view      the orbit camera, rays for picking, flights and the inspector; no GPU
+#   saya-assets    models read from files: a small GLB reader and smooth normals; no GPU
+#   saya-post      post-processing: GTAO, bloom, TRAA, depth of field, and the output pass with AgX
+#   saya-run       the loop, written once: what an app answers, its runners (a window, a page, a
+#                  phone's C interface), adaptive resolution
+#   saya-example   the example and the template `saya new` copies: a lit box and boulders on a
+#                  floor, in a window, a page and an iOS app
+#
+# The script halves are pnpm packages beside them: @saya/run (saya-run/web/) and @saya/tools
+# (saya-tools/). The guide is saya-guide/.
+[workspace]
+resolver = "3"
+members = [
+    "saya-wgsl",
+    "saya-gfx",
+    "saya-view",
+    "saya-assets",
+    "saya-post",
+    "saya-run",
+    "saya-example",
+]
+# A plain `cargo build` or `cargo test` leaves out the example: its binary opens a window, which
+# needs a display and a windowing library the crates never use. `--workspace` (as `pnpm test:rust`
+# runs) builds and tests it.
+default-members = [
+    "saya-wgsl",
+    "saya-gfx",
+    "saya-view",
+    "saya-assets",
+    "saya-post",
+    "saya-run",
+]
+
+[workspace.package]
+# A release is a tag of this version (`v0.1.0`), which projects depend on: move the version and
+# @saya/run's and @saya/tools's together (saya-tools/test/version.test.ts checks they agree).
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.93"
+license = "MIT"
+repository = "https://github.com/digster/saya"
+publish = false
+
+[workspace.dependencies]
+saya-wgsl = { path = "saya-wgsl" }
+saya-gfx = { path = "saya-gfx" }
+saya-view = { path = "saya-view" }
+saya-assets = { path = "saya-assets" }
+saya-post = { path = "saya-post" }
+saya-run = { path = "saya-run" }
+
+tracing = { version = "0.1.44", default-features = false, features = ["std"] }
+tracing-subscriber = { version = "0.3.23", default-features = false, features = ["registry", "std"] }
+serde_json = "1.0.151"
+wasm-bindgen = "=0.2.129"  # pinned: must match the installed wasm-bindgen CLI exactly
+js-sys = "0.3.106"
+
+# wgpu is pinned exactly: its major versions break their API every three months or so, and an
+# upgrade is a release of its own (docs/upgrading-wgpu.md). naga is wgpu's own shader compiler, at
+# the same version. A project uses the same wgpu, or its types and saya's don't meet. Each crate
+# turns on the backend it needs: `webgpu` for a page, `metal` and `vulkan` for a window.
+wgpu = { version = "=30.0.2", default-features = false, features = ["std", "wgsl"] }
+naga = { version = "=30.0.2", features = ["wgsl-in", "msl-out"] }
+# 0.4.0: the newest that builds with this workspace's rust-version (0.4.3 onwards need Rust 1.97).
+wesl = "=0.4.0"
+bytemuck = { version = "1.25.2", features = ["derive"] }
+glam = "0.34.3"
+wasm-bindgen-futures = "0.4.79"
+web-sys = "0.3.106"
+
+# dev only
+toml = "1.1.6"
+
+[profile.release]
+# A page ships the release build. These settings trade compile time for a smaller, faster .wasm.
+lto = true
+codegen-units = 1
+opt-level = 3

@@ -1,0 +1,112 @@
+# Drawing
+
+saya's parts, in the order a frame uses them, each with where a made project uses it (its
+`src/lib.rs` unless another file is named). The public items' doc comments hold the details.
+
+## The device and the screen (`saya_gfx::gpu`, `saya_gfx::screen`)
+
+`Gpu::request(&instance, surface, &GpuRequest { label, limits, optional_features })` finds an
+adapter that can draw to the surface (any, with none) and asks it for a device with exactly the
+limits given; an optional feature the adapter lacks is left out rather than refused. Ask for the
+limits your shaders and buffers need: a device gets WebGPU's defaults unless it asks, whatever the
+adapter offers, and some can't be raised at all. `Screen` configures the surface, resizes it, and
+gives a frame to draw into or skips one it can't.
+
+## A frame's targets (`saya_gfx::target`)
+
+`SceneTargets` holds the scene's light (HDR, `saya_post::HDR_FORMAT`, `Rgba16Float`), its depth
+(`DEPTH_FORMAT`), and, where asked, copies of both for see-through surfaces to read. The light's
+alpha is a **glow mask**: what glows writes it, and bloom reads it, so only lights glow (a
+threshold on brightness can't tell a lava's orange from sunlit snow). A surface that doesn't glow
+writes 0.
+
+## Shadows (`saya_gfx::shadow`)
+
+`ShadowMaps` is an array of depth maps, one layer a light, with its pass; `directional_view_proj`
+frames a light's view round the scene's bounding sphere. Shaders read them with saya-wgsl's
+`shadows::shadow_lit` through a comparison sampler (`ShadowMaps::sampler`). Draw a shape's back
+faces into the map too (no culling in the shadow pass), so a surface turned from the light still
+casts. A sun only a little brighter than its sky leaves no shadow worth seeing: keep the sun
+several times the sky.
+
+## The sky's light (`saya_gfx::sky_light`, `saya_gfx::mips`)
+
+`SkyLight` takes a cube map of the sky, sums its diffuse light into nine numbers (spherical
+harmonics) on the GPU and builds its mip chain for reflections; a lit shader reads both through
+saya-wgsl's `sky_light`. The example paints its sky into the cube map once at start
+(`src/sky.rs`), all six faces in one encoder. `Mips` makes any texture's mip chain.
+
+## Post-processing and the output (`saya_post`)
+
+`Post` runs occlusion (GTAO), bloom, TRAA (temporal anti-aliasing) and depth of field on the
+scene's light, each set by `PostSettings` (the example's `look::POST`). TRAA needs the camera's
+projection jittered a little every frame (`saya_post::post::jittered`), and works out each pixel's
+motion from the depth and the camera, so the scene needs no motion vectors. `Focus` gives depth of
+field a distance and an amount. `OutputPass` then tone maps the light with AgX at an exposure onto
+the screen's (or a capture's) format, with an optional colour grade, and an optional `Spotlight`
+that darkens everything outside a circle round a point on the screen.
+
+## Sprites (`saya_gfx::sprites`, `saya_gfx::blend`)
+
+A `SpriteBatch` is an instance buffer of `Sprite`s (place and size, light, colour: three `vec4`s),
+rewritten each frame and drawn as one instanced strip of four corners facing the camera. The shader
+and pipeline are the project's (`src/motes.rs`, `shaders/motes.wesl`). The blend presets: `OVER`,
+`OVER_CLEARING`, `ADD`, and `ADD_GLOWING`, which adds a light's coverage to the glow mask too.
+
+## Far cards (`saya_gfx::far_cards`)
+
+A model far off costs every triangle for a few pixels. `FarCards::bake` draws each model once, at
+start, into 64 views on a hemisphere (an atlas of colour and normal), through the project's own bake
+pipeline; a card then shows the view nearest the way it's seen, lit from the normal the bake kept.
+The example bakes its boulder (`src/cards.rs`, `shaders/card_bake.wesl`, `shaders/card.wesl`) and
+places four far off.
+
+## Models (`saya_assets`)
+
+`glb::read_primitive` reads a binary glTF of one mesh and one primitive (no textures), its
+attributes looked up by exact name (`POSITION`, `NORMAL`, `COLOR_0`). `normals::smooth_normals`
+rounds a faceted model's normals at load: each corner takes the area-weighted mean of the normals
+of the triangles meeting at its point, within a group and across bends under a crease angle. The
+example's boulder is written by code (`assets/boulder.py`, a uv script) and embedded with
+`include_bytes!`, so every platform has it without loading files (`src/model.rs`).
+
+## The camera (`saya_view`)
+
+`OrbitCamera` orbits a target: drag to turn, wheel and pinch to zoom, with limits
+(`OrbitSettings`); its `view_proj` is what a frame's block carries. `saya_view` also has rays for
+picking, flights between poses, and the inspector, which flies to a face, orbits its centre, and
+flies back.
+
+## Builders (`saya_gfx::pipeline`)
+
+`LayoutBuilder` makes a bind-group layout entry by entry, and `PipelineBuilder` a render pipeline,
+saying only what differs from the usual (groups, vertex buffers, targets, culling, topology,
+depth):
+
+```rust
+let module = shader(&device, "scene", shaders::SCENE);
+let pipeline = PipelineBuilder::new("scene", &module)
+    .groups(&[&frame_layout])
+    .vertex("vs", &[Vertex::layout()])
+    .fragment("fs", &[HDR_FORMAT.into()])
+    .cull(wgpu::Face::Back)
+    .depth(DEPTH_FORMAT, true, wgpu::CompareFunction::Less)
+    .build(&device);
+```
+
+Every pipeline in a pass with a depth attachment must name that depth format, even one that
+doesn't test depth (the backdrop: `.depth(DEPTH_FORMAT, false, CompareFunction::Always)`).
+
+## Captures, timing and the census (`saya_gfx::capture`, `timer`, `census`, `kept`)
+
+A capture draws a frame into its own texture and reads it back as RGBA (`Readback`), the same on
+the web and natively: the stills and `--capture` are made this way. The GPU timer reads each pass's
+time where the device has timestamp queries; the census counts what textures hold, from the GPU's
+side. `kept` holds pipelines a part builds once and reuses.
+
+## A frame, in order
+
+As the example draws one: write the frame's block (camera, sun, sky) → the shadow pass → the
+backdrop (the sky) → the scene → far cards → sprites → post-processing → the output pass onto the
+screen's frame → present. A capture runs the same passes into its own targets, with no jitter and
+no history.

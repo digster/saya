@@ -1,0 +1,98 @@
+# saya
+
+A graphics library on [wgpu](https://wgpu.rs), for a scene drawn the same in a web page, a desktop
+window and an iOS app from one Rust crate. It grew out of
+[Rubirium](https://github.com/digster/rubirium)'s renderer, and draws with what that renderer
+needed: shadows from a sun, a sky that lights the scene, post-processing (occlusion, bloom,
+temporal anti-aliasing, depth of field, AgX), sprites, far cards, models read from files, and an
+orbit camera. It's a library, not an engine: a project writes its own passes and shaders on shared
+plumbing.
+
+**Start with [the guide](saya-guide/README.md)**: it makes a project and walks it to a scene of
+your own without asking you to read saya's source.
+
+## What's here
+
+| Folder         | What it holds                                                                                                                                        |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `saya-gfx`     | The device and the screen, a frame's targets, shadow maps, a sky's light, mip chains, sprites, far cards, blend presets, builders, captures          |
+| `saya-wgsl`    | The shared WGSL library, joining WESL shaders at build time, checking shaders in tests                                                               |
+| `saya-post`    | The output pass (exposure, AgX, a grade, a spotlight) and the post-processing passes before it                                                       |
+| `saya-view`    | The orbit camera, rays, flights and the inspector; no GPU                                                                                            |
+| `saya-assets`  | Reading models (GLB) and smooth normals; no GPU                                                                                                      |
+| `saya-run`     | The loop: what an app answers, and a runner for a window, a page and a phone's C interface (its script half, `@saya/run`, in `web/`)                 |
+| `saya-example` | [The example](saya-example/README.md): a lit box and boulders on a floor, in a window, a page and an iOS app; the template every project starts from |
+| `saya-tools`   | [`@saya/tools`](saya-tools/README.md): the `saya` command (`new`, `serve`, `build`, `ios`) and the stills' plumbing                                  |
+| `saya-guide`   | [The guide](saya-guide/README.md)                                                                                                                    |
+| `tests`        | The example's page, its stills and a made project in Chromium; the Mac's and the iOS simulator's checks                                              |
+| `docs`         | [Upgrading wgpu](docs/upgrading-wgpu.md)                                                                                                             |
+
+How the parts fit, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## A project on saya
+
+From a checkout at a release's tag:
+
+```bash
+git clone --branch v0.1.0 https://github.com/digster/saya ~/lab/saya
+```
+
+```bash
+cd ~/lab/saya && pnpm install
+```
+
+```bash
+node ~/lab/saya/saya-tools/bin/saya.js new ~/lab/orbit
+```
+
+The project depends on saya by that tag (`saya-gfx = { git = "https://github.com/digster/saya",
+tag = "v0.1.0" }`, `"@saya/tools": "github:digster/saya#v0.1.0&path:/saya-tools"`), so it needs
+the checkout only to be made. [Getting started](saya-guide/1-getting-started.md) has the rest.
+
+## Working on saya
+
+Requirements: Rust through rustup (`rust-toolchain.toml` pins the version and its targets), the
+wasm-bindgen CLI at the lockfile's version (`cargo install wasm-bindgen-cli --version 0.2.129
+--locked`), Node.js 24 and pnpm 10, and Xcode on a Mac for the iOS app.
+
+```bash
+pnpm install
+```
+
+| Command                                         | What it does                                                                                       |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `pnpm example`                                  | The example in a desktop window (`--check`, `--capture f.png`, `--compare a.png b.png` after `--`) |
+| `pnpm example:web`                              | The example's page at http://localhost:5180/, rebuilt and reloaded on a save                       |
+| `pnpm test`                                     | The crates' tests and the packages' tests                                                          |
+| `pnpm test:example`                             | The example's page, its five stills and a made project, in Chromium on SwiftShader                 |
+| `pnpm lint`, `pnpm fmt:check`, `pnpm typecheck` | oxlint and clippy (native and wasm32), oxfmt and cargo fmt, the packages' declarations             |
+| `pnpm check`                                    | All of the above                                                                                   |
+| `pnpm check:mac`                                | On a Mac: the example's `--check` through Metal, the GPU tests on the Mac's GPU                    |
+| `pnpm check:ios`                                | On a Mac with Xcode: the example and a made project in the iOS simulator                           |
+
+GPU tests draw where there's an adapter: a Mac, Linux with a GPU, or Linux with lavapipe
+(`VK_ICD_FILENAMES` pointing at its ICD). Elsewhere they print "no GPU here" and pass;
+`SAYA_REQUIRE_GPU=1` makes them fail instead. The stills draw on SwiftShader, Chromium's software
+GPU, so a still comes out the same on any machine of an OS; `PLAYWRIGHT_CHROMIUM_PATH` names a
+Chromium other than Playwright's own. See [.env.example](.env.example).
+
+A change to the example reaches every new project: `pnpm test:example` makes one and checks it
+builds, passes its tests and draws the example's opening still, and `pnpm test:unit` checks the
+guide's walk-through still finds the code it changes. Re-record the stills only for a change meant
+to alter the look (`pnpm --filter @saya/e2e test --update-snapshots`), and look at each.
+
+## Releases
+
+A release is a tag, `v<version>`, of the one version the crates and packages share. To make one:
+move the version in `Cargo.toml`, `saya-run/web/package.json` and `saya-tools/package.json`, and
+`@saya/tools`'s spec for `@saya/run`, together (a test holds them); run `pnpm check`, and on a Mac
+`pnpm check:mac` and `pnpm check:ios`; commit; tag; push the tag. Projects move by changing their
+tags. A wgpu upgrade is a release of its own: [docs/upgrading-wgpu.md](docs/upgrading-wgpu.md).
+
+| Release  | What it holds                                                                                                                                    |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `v0.1.0` | The crates, packages, example, template and guide as Rubirium's graphics library plan built them, moved here at its checkpoint 8, on wgpu 30.0.2 |
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).

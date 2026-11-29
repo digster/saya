@@ -1,0 +1,26 @@
+{
+  "name": "@saya/run",
+  "version": "0.1.0",
+  "private": true,
+  "description": "saya's page runner, its script half: the canvas's size, the DOM's events, the animation frames and a lost device's restart, for a class saya-run's web_app! made; and the WebGPU fill a page runs before wgpu reads WebGPU.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/digster/saya",
+    "directory": "saya-run/web"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./runner.d.ts",
+      "default": "./runner.js"
+    },
+    "./fill": {
+      "types": "./fill.d.ts",
+      "default": "./fill.js"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  }
+}

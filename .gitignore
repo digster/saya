@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+
+# Rust build output
+target/
+
+# The example's module for its page (pnpm example:web, saya build)
+saya-example/web/pkg/
+
+# Build output
+dist/
+*.tsbuildinfo
+
+# Test output
+tests/test-results/
+tests/playwright-report/
+coverage/
+
+# Environment and local overrides
+.env
+.env.*
+!.env.example
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# Python bytecode from the asset scripts
+__pycache__/
+
+# Playwright MCP sessions (screenshots, console logs)
+.playwright-mcp/
+
+# The example's iOS app (saya-example/ios/): your signing for a device (copy
+# Config/Local.example.xcconfig), and what Xcode keeps per user. Builds go to Xcode's DerivedData,
+# outside the repository.
+saya-example/ios/Config/Local.xcconfig
+# `saya ios`'s builds of the example's app (saya-tools/ios.js).
+saya-example/ios/build/
+xcuserdata/
+*.xcuserstate

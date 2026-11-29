@@ -1,0 +1,18 @@
+[package]
+name = "saya-wgsl"
+description = "Shared WGSL libraries and the tools round them: WESL joining for build scripts, naga's checks for tests. Generic: knows nothing about Rubirium's cube."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# Never a normal dependency of anything that ships: rubi-render takes it as a build-dependency
+# (to join its shaders) and a dev-dependency (to check them). So WESL and naga stay out of the
+# browser's module and the native library, and need no features to keep them out.
+[dependencies]
+wesl.workspace = true
+naga.workspace = true
+
+[dev-dependencies]
+toml.workspace = true

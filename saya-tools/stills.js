@@ -1,0 +1,137 @@
+// @saya/tools/stills: a saya project's stills (graphics library plan, checkpoint 6; it was the
+// lab's `tests/playwright.config.ts` and the example's `tests/example.config.ts` and stills).
+//
+// A still is a page's frame, compared pixel for pixel with the picture recorded before. It's
+// drawn on WebGPU on SwiftShader, Chromium's software GPU, asked for by flag, so it comes out the
+// same on any machine (a real GPU's rounding differs) and on a machine with no GPU at all. A test
+// checks that's what it got: a browser that ignored the flags would draw on the real GPU and
+// differ only on another machine. The page draws offscreen, into a capture, since a headless
+// browser's software WebGPU loses its device once a canvas frame is shown.
+//
+// For Playwright, which a project installs itself (an optional peer): a project of stills, a
+// page served for them, and what a still's test does. Nothing here imports Playwright.
+
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import pngjs from "pngjs";
+
+/** What a still's browser is launched with: WebGPU, and every GPU path on SwiftShader. */
+export const SOFTWARE_GPU_ARGS = Object.freeze([
+  "--enable-unsafe-webgpu",
+  "--use-webgpu-adapter=swiftshader",
+  "--use-angle=swiftshader",
+  "--enable-unsafe-swiftshader",
+  "--ignore-gpu-blocklist",
+]);
+
+/** What the adapter calls itself on SwiftShader. */
+export const SOFTWARE_GPU = "swiftshader";
+
+/** Where pictures are kept: by platform, since a still on SwiftShader matches on any one OS. */
+export const SNAPSHOT_PATHS = "{testDir}/screenshots/{platform}/{arg}{ext}";
+
+/** A few stray pixels (a sub-pixel edge) may differ; a changed look moves thousands. */
+export const STILL_MATCH = Object.freeze({ threshold: 0.1, maxDiffPixelRatio: 0.002 });
+
+/**
+ * Playwright's `use` for a browser on the software GPU: full Chromium (the headless shell has no
+ * WebGPU), the one at `executablePath` if given (a machine with its own build), else Playwright's.
+ */
+export function softwareGpu({ executablePath = process.env["PLAYWRIGHT_CHROMIUM_PATH"] } = {}) {
+  return {
+    ...(executablePath ? {} : { channel: "chromium" }),
+    launchOptions: {
+      args: [...SOFTWARE_GPU_ARGS],
+      ...(executablePath ? { executablePath } : {}),
+    },
+  };
+}
+
+/**
+ * A Playwright project of stills: `testDir`'s `testMatch`, each drawn at `viewport` one device
+ * pixel to a CSS pixel on the software GPU, against `baseURL`, compared by {@link STILL_MATCH}.
+ * `use` is laid under it (a device's settings). `workers` draw at once; each has `timeout`.
+ */
+export function stillsProject({
+  name = "stills",
+  testDir,
+  testMatch,
+  viewport,
+  baseURL,
+  use = {},
+  workers,
+  timeout,
+  expectTimeout,
+}) {
+  return {
+    name,
+    testDir,
+    ...(testMatch ? { testMatch } : {}),
+    fullyParallel: true,
+    ...(workers ? { workers } : {}),
+    ...(timeout ? { timeout } : {}),
+    expect: {
+      ...(expectTimeout ? { timeout: expectTimeout } : {}),
+      toMatchSnapshot: { ...STILL_MATCH },
+    },
+    snapshotPathTemplate: SNAPSHOT_PATHS,
+    use: { ...use, ...softwareGpu(), viewport, deviceScaleFactor: 1, baseURL },
+  };
+}
+
+/** The `saya` command, beside this file. */
+export const SAYA_BIN = join(dirname(fileURLToPath(import.meta.url)), "bin", "saya.js");
+
+/**
+ * Playwright's `webServer` for a project's page: `saya serve` on `port`, without watching (the
+ * page exactly as on disk), the module built first (minutes the first time, hence the timeout).
+ */
+export function pageServer({ dir, port, release = false }) {
+  return {
+    command: `node "${SAYA_BIN}" serve "${dir}" --port ${port} --no-watch${release ? " --release" : ""}`,
+    url: `http://127.0.0.1:${port}/`,
+    reuseExistingServer: false,
+    timeout: 600_000,
+    stdout: "pipe",
+  };
+}
+
+/** What the page's WebGPU adapter calls itself ("" with none). */
+export function adapterArchitecture(page) {
+  return page.evaluate(async () => (await navigator.gpu.requestAdapter())?.info.architecture ?? "");
+}
+
+/** Throws unless the page draws on the software GPU, as a still must. */
+export async function assertSoftwareGpu(page) {
+  const architecture = await adapterArchitecture(page);
+  if (architecture !== SOFTWARE_GPU) {
+    throw new Error(
+      `a still must be drawn on WebGPU on SwiftShader, but the adapter is "${architecture}": ` +
+        "was the browser launched with softwareGpu()?",
+    );
+  }
+}
+
+/** The pixels on the page's 2D canvas (`selector`), as RGBA bytes: an offscreen page's capture. */
+export function canvasRgba(page, selector = "canvas") {
+  return page.evaluate((query) => {
+    const canvas = document.querySelector(query);
+    if (!(canvas instanceof HTMLCanvasElement)) throw new Error(`no canvas at ${query}`);
+    const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+    return Array.from(data);
+  }, selector);
+}
+
+/**
+ * `rgba` (width × height × 4 bytes) as a PNG. With `alpha` false it's written as RGB, which pngjs
+ * does by laying each pixel over white by its alpha: for a capture whose alpha isn't coverage (as
+ * Rubirium's glow mask), and how Rubirium's stills have always been recorded.
+ */
+export function png(rgba, width, height, { alpha = true } = {}) {
+  if (rgba.length !== width * height * 4) {
+    throw new Error(`${rgba.length} bytes aren't a ${width} × ${height} RGBA picture`);
+  }
+  const picture = new pngjs.PNG({ width, height });
+  picture.data = Buffer.from(rgba);
+  return alpha ? pngjs.PNG.sync.write(picture) : pngjs.PNG.sync.write(picture, { colorType: 2 });
+}
