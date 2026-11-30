@@ -62,3 +62,8 @@ elsewhere: `web/` with `web/pkg/` and `@saya/run`'s folder beside it.
   Xcode has.
 - The device's heat (`set_heat`) reaches only a phone's app: a governor lowers the drawing's size
   as it heats.
+- The pointer's look (`cursor`) is shown only by the window's runner, as the window's cursor. A
+  page sets its canvas's CSS `cursor` from the app, and a phone's shell draws its own: iPadOS has
+  no hand cursor to ask for, so an app that wants one hides the system pointer over its view
+  (`UIPointerStyle.hidden()`) and draws a hand where a `UIHoverGestureRecognizer` says the pointer
+  is.

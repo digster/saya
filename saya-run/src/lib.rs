@@ -36,7 +36,7 @@ pub mod web;
 #[cfg(feature = "headless")]
 pub mod window;
 
-pub use app::{App, Drawn, Phase, Pointer, PointerKind, Readback, Start, WheelMode};
+pub use app::{App, Cursor, Drawn, Phase, Pointer, PointerKind, Readback, Start, WheelMode};
 pub use drawing::{Drawing, View};
 pub use driver::{Driver, Restart};
 pub use keys::{Key, Modifiers};

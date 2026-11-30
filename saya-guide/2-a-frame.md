@@ -24,6 +24,7 @@ logical pixels):
 | `key(key, modifiers) -> bool`          | A key; return whether the app used it (a window closes on an Escape no app wanted)     |
 | `set_active(active)`                   | Going away (hidden, backgrounded) or back. Back, the first frame's interval is none, not the time away |
 | `set_heat(heat)`                       | The device's heat changed (iOS's thermal state): draw smaller, or less often           |
+| `cursor() -> Cursor`                   | What the pointer shows over the view now (`Cursor`: `Default`, `Pointer`, `Grab`, `Grabbing`, as CSS names them). The window's runner asks after each batch of events and frames and shows it; a page or a phone asks the app itself. A mouse's hover is a `Move` with no button down |
 | `capture(width, height)`               | Draw a frame into a texture and read it back as RGBA (`Readback`, a future), without touching the screen |
 | `setup_again(&setup) -> Setup`         | After a lost device, the setup to start again from: by default the first. Carry over what you can (the example keeps where its camera is) |
 

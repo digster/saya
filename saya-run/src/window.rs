@@ -258,13 +258,23 @@ mod desktop {
     };
     use winit::event_loop::{ActiveEventLoop, EventLoop};
     use winit::keyboard::{Key as WinitKey, ModifiersState, NamedKey};
-    use winit::window::{Window, WindowId};
+    use winit::window::{CursorIcon, Window, WindowId};
 
     use super::{MOUSE_ID, WindowApp};
-    use crate::app::{Phase, Pointer, PointerKind, Start, WheelMode};
+    use crate::app::{Cursor, Phase, Pointer, PointerKind, Start, WheelMode};
     use crate::drawing::View;
     use crate::driver::Driver;
     use crate::keys::{Key, Modifiers};
+
+    /// winit's cursor for what the app asks the pointer to show.
+    pub(super) fn icon_of(cursor: Cursor) -> CursorIcon {
+        match cursor {
+            Cursor::Default => CursorIcon::Default,
+            Cursor::Pointer => CursorIcon::Pointer,
+            Cursor::Grab => CursorIcon::Grab,
+            Cursor::Grabbing => CursorIcon::Grabbing,
+        }
+    }
 
     /// The window's view: its size in logical pixels at its scale.
     fn view_of(window: &Window) -> View {
@@ -330,6 +340,8 @@ mod desktop {
         opened: Instant,
         /// Where the mouse is, in points.
         cursor: (f32, f32),
+        /// What the window's cursor shows now: the app's, as last asked ([`App::cursor`]).
+        shown: Cursor,
         modifiers: ModifiersState,
         error: Option<String>,
     }
@@ -510,6 +522,19 @@ mod desktop {
                 _ => {}
             }
         }
+
+        /// After each batch of events and frames: the window's cursor follows what the app asks
+        /// for, set only when that changes.
+        fn about_to_wait(&mut self, _: &ActiveEventLoop) {
+            let (Some(window), Some(driver)) = (&self.window, &self.driver) else {
+                return;
+            };
+            let wanted = driver.app().cursor();
+            if wanted != self.shown {
+                window.set_cursor(icon_of(wanted));
+                self.shown = wanted;
+            }
+        }
     }
 
     pub(super) fn window<A: WindowApp>(setup: A::Setup, size: (u32, u32)) -> Result<(), String> {
@@ -521,6 +546,7 @@ mod desktop {
             driver: None,
             opened: Instant::now(),
             cursor: (0.0, 0.0),
+            shown: Cursor::Default,
             modifiers: ModifiersState::empty(),
             error: None,
         };
@@ -616,5 +642,24 @@ mod tests {
         assert_eq!(key_of(&WinitKey::Named(NamedKey::Tab)), None);
         let held = modifiers_of(ModifiersState::SUPER | ModifiersState::SHIFT, true);
         assert!(held.command && held.shift && held.repeat && !held.alt);
+    }
+
+    #[cfg(feature = "window")]
+    #[test]
+    fn shows_each_cursor_as_winits_own() {
+        use winit::window::CursorIcon;
+
+        use super::desktop::icon_of;
+        use crate::app::Cursor;
+
+        assert_eq!(icon_of(Cursor::Default), CursorIcon::Default);
+        assert_eq!(icon_of(Cursor::Pointer), CursorIcon::Pointer);
+        assert_eq!(icon_of(Cursor::Grab), CursorIcon::Grab);
+        assert_eq!(icon_of(Cursor::Grabbing), CursorIcon::Grabbing);
+        assert_eq!(
+            Cursor::default(),
+            Cursor::Default,
+            "the platform's own, unless asked"
+        );
     }
 }
