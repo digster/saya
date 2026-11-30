@@ -34,7 +34,7 @@ How the parts fit, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 From a checkout at a release's tag:
 
 ```bash
-git clone --branch v0.1.0 https://github.com/digster/saya ~/lab/saya
+git clone --branch v0.2.0 https://github.com/digster/saya ~/lab/saya
 ```
 
 ```bash
@@ -46,7 +46,7 @@ node ~/lab/saya/saya-tools/bin/saya.js new ~/lab/orbit
 ```
 
 The project depends on saya by that tag (`saya-gfx = { git = "https://github.com/digster/saya",
-tag = "v0.1.0" }`, `"@saya/tools": "github:digster/saya#v0.1.0&path:/saya-tools"`), so it needs
+tag = "v0.2.0" }`, `"@saya/tools": "github:digster/saya#v0.2.0&path:/saya-tools"`), so it needs
 the checkout only to be made. [Getting started](saya-guide/1-getting-started.md) has the rest.
 
 ## Working on saya
@@ -92,6 +92,7 @@ tags. A wgpu upgrade is a release of its own: [docs/upgrading-wgpu.md](docs/upgr
 | Release  | What it holds                                                                                                                                    |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `v0.1.0` | The crates, packages, example, template and guide as Rubirium's graphics library plan built them, moved here at its checkpoint 8, on wgpu 30.0.2 |
+| `v0.2.0` | An app says what the pointer shows (`saya_run::Cursor`, `App::cursor`), and the window's runner shows it as the window's cursor                  |
 
 ## Licence
 

@@ -16,7 +16,7 @@
   the checkout. Below, `~/lab/saya` stands for yours:
 
   ```bash
-  git clone --branch v0.1.0 https://github.com/digster/saya ~/lab/saya
+  git clone --branch v0.2.0 https://github.com/digster/saya ~/lab/saya
   ```
 
   ```bash
@@ -35,7 +35,7 @@ The name comes from the folder (`--name` gives another): lowercase words joined 
 makes `orbit/`, a copy of saya's own example renamed for it: a box and a boulder on a floor under a
 low sun, a painted sky, far boulders, glowing motes and post-processing, under an orbit camera.
 It depends on saya by the checkout's release tag (`saya-gfx = { git =
-"https://github.com/digster/saya", tag = "v0.1.0" }` for each crate in `Cargo.toml`, and
+"https://github.com/digster/saya", tag = "v0.2.0" }` for each crate in `Cargo.toml`, and
 `@saya/tools` in `package.json` from the same tag), so the checkout can go once it's made. Its
 first build fetches the tag. `saya new` warns if the checkout has moved past its tag, since the
 project would copy a newer example than the crates it builds on.

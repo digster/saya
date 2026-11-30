@@ -14,3 +14,7 @@ i will check later, you can mark it done for now. i have also created https://gi
 (Asked in Rubirium.) Now work on a change where we change the cursor pointer to a hand for deployments on devices wherever a cursor pointer is involved.
 
 (Answers to the questions that followed: the iPad with a pointer and the Mac window; over the cube and the app's buttons, and on iPadOS a hand the whole time if feasible. The Mac window's half needs saya: an app couldn't set the window's cursor.)
+
+## 394. 2026-11-30
+
+(Asked in Rubirium, to "Push saya 0.2.0: fast-forward main to cursor, tag v0.2.0, push both?") Yes, push it

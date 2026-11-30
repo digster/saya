@@ -7,7 +7,7 @@ simulator, and the `saya` command over them. saya's example and every project ma
 of it; Rubirium's lab uses the build, the watch and the stills.
 
 A project installs it from saya's repository at a release's tag
-(`"@saya/tools": "github:digster/saya#v0.1.0&path:/saya-tools"`); it brings `@saya/run` from the
+(`"@saya/tools": "github:digster/saya#v0.2.0&path:/saya-tools"`); it brings `@saya/run` from the
 same tag.
 
 Plain JavaScript modules with hand-kept declarations (`*.d.ts`), as `@saya/run` is: Node runs them
@@ -71,7 +71,7 @@ stills' config and first still, its README and `.gitignore`) are `template/`.
 The crate becomes a workspace of its own: the workspace's package fields and dependency specs are
 written into its manifest, with the workspace's release profile. saya's crates come from saya's
 repository at this checkout's release tag (`{ git = "https://github.com/digster/saya", tag =
-"v0.1.0" }`), and `@saya/tools` from the same tag; with `--local` both come from this checkout by
+"v0.2.0" }`), and `@saya/tools` from the same tag; with `--local` both come from this checkout by
 path instead (relative from beside it, absolute from elsewhere), for working on saya itself, as
 saya's own tests make projects. A checkout that isn't at its tag warns, since the project would
 copy a newer example than the crates it builds on. The lockfile is the workspace's, trimmed by
