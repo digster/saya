@@ -18,3 +18,7 @@ i will check later, you can mark it done for now. i have also created https://gi
 ## 394. 2026-11-30
 
 (Asked in Rubirium, to "Push saya 0.2.0: fast-forward main to cursor, tag v0.2.0, push both?") Yes, push it
+
+## 395. 2026-12-07
+
+I want to create a low-poly 3d game. Let me know if the tools in the repo are good enough to use to create one, and if not, what things are missing.
