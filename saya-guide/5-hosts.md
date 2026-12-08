@@ -105,8 +105,11 @@ elsewhere: `web/` with `web/pkg/` and `@saya/run`'s folder beside it.
   Swift files to its folders (synchronized groups).
 - The simulator's Metal passes 15 inter-stage values, not WebGPU's 16, and gives no device asked for
   more: ask for what your shaders use ([shaders](3-shaders.md)).
-- An iOS app's main thread has 1 MB of stack (the simulator's 8 MB): start the app off it if its
-  start is deep. The C runner starts it on a larger stack.
+- An iOS app's main thread has 1 MB of stack (the simulator's 8 MB). A deep start goes on a larger
+  stack switched to on that thread, never on a thread of its own: a start configures the surface,
+  which sets the `CAMetalLayer`'s properties, and Core Animation commits that from whichever thread
+  did it, laying out UIKit's windows there (an iPad stops the app for it). The C runner's start
+  does this for you (`saya_run::c::on_large_stack`).
 - Xcode 27 has no Simulator app: Device Hub shows simulators. `pnpm ios` opens whichever this
   Xcode has.
 - The device's heat (`set_heat`) reaches only a phone's app: a governor lowers the drawing's size

@@ -34,6 +34,11 @@ const ALLOWED: &[(&str, &str)] = &[
         "png",
         "the window's --capture and --compare (feature `window`) only",
     ),
+    (
+        "stacker",
+        "the C interface's runner (feature `c`) only: a start's large stack, on the shell's \
+         own thread",
+    ),
     ("wasm-bindgen", "the page's runner (feature `web`) only"),
     (
         "wasm-bindgen-futures",
@@ -99,6 +104,7 @@ fn each_runners_dependencies_are_optional() {
         "js-sys",
         "web-sys",
         "tracing-subscriber",
+        "stacker",
     ] {
         let optional = deps
             .get(name)

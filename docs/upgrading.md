@@ -193,6 +193,31 @@ modifiers)` and `KeyEvent::release(code)`.
 - **To look at**: nothing draws differently. The cascades are there for Rubirium's larger scenes
   when it wants them: `saya_gfx::shadow::cascades` and a `CascadeBlock` in its frame's block.
 
+### The C runner's large stack (checkpoint 12)
+
+- **What changed**: `saya_run::c::on_large_stack` runs its work on an 8 MB stack switched to on
+  the calling thread (the stacker crate: mapped with a guard page, unmapped after), no longer on a
+  thread of its own (`saya-work`) while the caller waits. A start and a restart after a lost
+  device go through it, as before. `c::start` and `c::frame` no longer ask the app and its setup
+  to be `Send`, since nothing crosses to another thread. Why: a start configures the surface,
+  which sets the `CAMetalLayer`'s properties, and that opens Core Animation's transaction on
+  whichever thread does it. The worker thread, which had no run loop, committed it as it ended,
+  and the commit laid out UIKit's windows from that thread. The walk on an iPad (iPadOS 26.5),
+  whose view is first responder so a keyboard's keys reach it, then stopped at once: "Modifications
+  to the layout engine must not be performed from a background thread after it has been accessed
+  from the main thread", thrown on `saya-work` as it exited. The simulator's UI tests passed all
+  along. On the main thread its run loop commits the transaction, as UIKit expects.
+- **What a project does**: nothing to build. A project's own calls to `on_large_stack` keep
+  working, and now run on the main thread; their closures needn't be `Send`.
+- **Rubirium**: `core/rubi-ios/src/lib.rs:297` starts through `c::start::<Phone>`, and
+  `core/rubi-ios/src/lib.rs:146` runs a frame that reloads content through `c::on_large_stack`.
+  Nothing to change. Its view becomes first responder in `didMoveToWindow`, before its start
+  (`apps/ios/Rubirium/CubeView.swift:130`), as the walk's does, so on 0.3 it's open to the same
+  crash; taking 0.4 closes it. Not tried: its app on the iPad that showed the walk's crash wouldn't
+  open, its free provisioning profile having run out. The lockfile gains `stacker` and `psm`.
+- **To look at**: a reload frame maps and unmaps an 8 MB stack on the main thread, where the
+  thread it replaced mapped one of its own: about the same cost.
+
 ### New, to take or leave
 
 What 0.4 adds that changes nothing a project has, by crate, with where each is described; those

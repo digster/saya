@@ -19,7 +19,8 @@
 //! - **The log.** To stderr, which Xcode's console shows.
 //! - **The stack.** iOS gives an app's main thread 1 MB, less than building pipelines can need
 //!   (naga's WGSL front end recurses through each expression), so a start, and a restart after a
-//!   lost device, run on a larger thread while the main thread waits ([`on_large_stack`]).
+//!   lost device, run on a larger stack switched to on the main thread itself, never on a thread
+//!   of their own: they touch the app's layer, which is the main thread's ([`on_large_stack`]).
 //! - **A lost device.** The app starts again on a new surface from the same layer, before the
 //!   next frame ([`frame`]).
 //!
@@ -162,26 +163,19 @@ pub fn start_log() {
 /// with threads of each size, 19 November 2026), before UIKit's own frames below it.
 pub const WORK_STACK: usize = 8 << 20;
 
-/// Runs `work` to its end on a thread with [`WORK_STACK`] of stack while the calling thread
-/// waits, so the shell still sees one call on its main thread. A panic inside comes back out
-/// here, where [`guarded`] turns it into the call's failure.
+/// Runs `work` to its end on a fresh stack of [`WORK_STACK`], switched to on the calling thread
+/// (stacker: the stack is mapped, with a guard page, and unmapped after). A panic inside comes
+/// back out here, where [`guarded`] turns it into the call's failure.
 ///
-/// The work may draw to the app's `CAMetalLayer` from that thread (configuring it, a frame):
-/// Metal and Core Animation allow it, and the main thread is blocked meanwhile, so nothing
-/// touches the layer at the same time.
-pub fn on_large_stack<T: Send>(
-    work: impl FnOnce() -> Result<T, String> + Send,
-) -> Result<T, String> {
-    std::thread::scope(|scope| {
-        let worker = std::thread::Builder::new()
-            .name("saya-work".into())
-            .stack_size(WORK_STACK)
-            .spawn_scoped(scope, work)
-            .map_err(|e| format!("no thread to run on: {e}"))?;
-        worker
-            .join()
-            .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
-    })
+/// On the calling thread, not one of its own, because the work touches the app's `CAMetalLayer`
+/// (a start configures its surface) and that belongs to the shell's main thread. Setting a
+/// layer's properties opens Core Animation's transaction on whichever thread does it. The main
+/// thread's run loop commits its own; a thread without one commits it as it ends, which lays out
+/// UIKit's windows from that thread, and iOS 26 stops the app with an exception for it (the walk
+/// on an iPad, whose view takes the keyboard: the additions plan, checkpoint 12). So nothing here
+/// leaves the main thread, and anything a start touches is touched where UIKit expects.
+pub fn on_large_stack<T>(work: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    stacker::grow(WORK_STACK, work)
 }
 
 // ----- the surface -----
@@ -272,15 +266,15 @@ pub unsafe fn with<A: App, T>(
 pub unsafe fn start<A>(
     layer: *mut c_void,
     view: View,
-    setup: impl FnOnce() -> Result<A::Setup, String> + Send,
+    setup: impl FnOnce() -> Result<A::Setup, String>,
 ) -> *mut Handle<A>
 where
-    A: App + Send,
-    A::Setup: Send,
+    A: App,
 {
     start_log();
     guarded(std::ptr::null_mut(), || {
-        // The surface is made here, on the thread that owns the layer; the rest on a large stack.
+        // The surface is made here, the rest on a large stack: all on the thread that owns the
+        // layer.
         // SAFETY: the caller's promise for the layer.
         let start = unsafe { start_on(layer, view) }?;
         let driver = on_large_stack(move || {
@@ -300,11 +294,7 @@ where
 ///
 /// # Safety
 /// `handle` is NULL or a live pointer from [`start`], whose layer still lives.
-pub unsafe fn frame<A>(handle: *mut Handle<A>, seconds: f64) -> i32
-where
-    A: App + Send,
-    A::Setup: Send,
-{
+pub unsafe fn frame<A: App>(handle: *mut Handle<A>, seconds: f64) -> i32 {
     // SAFETY: the caller's promise.
     let Some(handle) = (unsafe { handle_mut(handle) }) else {
         return -1;
@@ -324,11 +314,7 @@ where
 ///
 /// # Safety
 /// `handle.layer` is NULL or a `CAMetalLayer` that still lives.
-unsafe fn restart<A>(handle: &mut Handle<A>) -> Result<(), String>
-where
-    A: App + Send,
-    A::Setup: Send,
-{
+unsafe fn restart<A: App>(handle: &mut Handle<A>) -> Result<(), String> {
     let driver = handle.driver.take().expect("checked by the caller");
     // SAFETY: the caller's promise for the layer.
     let start = unsafe { start_on(handle.layer, driver.view()) };
@@ -701,4 +687,63 @@ macro_rules! c_interface {
             }
         )?
     };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The work runs on the thread that called it: on iOS the shell's main thread, which owns the
+    /// app's `CAMetalLayer`. A start configures the surface, which sets the layer's properties,
+    /// and that opens Core Animation's transaction on the thread doing it. On the main thread its
+    /// run loop commits it. On a thread of its own (as the work once ran) the transaction was
+    /// committed as that thread ended, laying out UIKit's windows off the main thread, which iOS
+    /// 26 stops with an exception: the walk on an iPad, the additions plan's checkpoint 12.
+    #[test]
+    fn the_work_runs_on_the_calling_thread() {
+        let caller = std::thread::current().id();
+        let worker = on_large_stack(|| Ok(std::thread::current().id())).expect("no error");
+        assert_eq!(worker, caller, "the work ran on another thread");
+    }
+
+    /// Recursion far deeper than the calling thread's stack fits inside the work: at least 1 MB of
+    /// frames (more in a debug build, which copies each frame's array) called from a thread of
+    /// 256 KB, as a start's pipelines need more than iOS's 1 MB main thread.
+    #[test]
+    fn the_work_has_a_large_stack() {
+        /// Uses at least 4 KB of stack in each of `depth` frames, and adds after the call, so it
+        /// can't become a loop.
+        fn deep(depth: u32) -> u64 {
+            let frame = std::hint::black_box([u8::try_from(depth % 251).expect("small"); 4096]);
+            if depth == 0 {
+                0
+            } else {
+                deep(depth - 1) + u64::from(frame[depth as usize % 4096])
+            }
+        }
+        let expected: u64 = (1..=256_u32).map(|depth| u64::from(depth % 251)).sum();
+        let total = std::thread::Builder::new()
+            .stack_size(256 << 10)
+            .spawn(|| on_large_stack(|| Ok(deep(256))))
+            .expect("a thread")
+            .join()
+            .expect("no panic")
+            .expect("no error");
+        assert_eq!(total, expected);
+    }
+
+    /// A panic inside the work comes back out of the call, where [`guarded`] turns it into the
+    /// call's failure.
+    #[test]
+    fn a_panic_in_the_work_comes_back_out() {
+        let failed = guarded(-1, || on_large_stack(|| panic!("inside the work")));
+        assert_eq!(failed, -1);
+        let why = LAST_ERROR
+            .with(|last| last.borrow().clone())
+            .expect("a reason");
+        assert_eq!(
+            why.to_str().expect("UTF-8"),
+            "the library panicked: inside the work"
+        );
+    }
 }

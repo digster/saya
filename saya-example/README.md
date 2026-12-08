@@ -67,7 +67,10 @@ Open `saya-example/ios/SayaExample.xcodeproj` in Xcode 26 or newer, pick the **S
 scheme and an iPhone simulator, and run (⌘R). The first build compiles the example's Rust for the
 simulator (`Config/build-rust.sh`, a few minutes). Drag to orbit, pinch to zoom. For a device,
 put your team and a bundle identifier in `Config/Local.xcconfig` (git-ignored):
-`DEVELOPMENT_TEAM = …` and `SAYA_BUNDLE_ID = …`.
+`DEVELOPMENT_TEAM = …` and `SAYA_BUNDLE_ID = …`. Xcode makes the provisioning profile itself, but
+only with your Apple account signed in (Xcode → Settings → Accounts); without one a build stops at
+"No Accounts". The first time a team's app goes onto a device, trust its developer there
+(Settings → General → VPN & Device Management) before it opens.
 
 The app is a SwiftUI shell round the example's C interface (`ios/include/saya_example.h`, which
 `tests/interface.rs` holds to `src/ios.rs`): a view whose layer is a `CAMetalLayer`, a display

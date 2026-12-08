@@ -19,8 +19,9 @@ window = ["headless", "dep:winit"]
 # Gamepads in the window, through gilrs (additions plan, checkpoint 2). Off unless asked for: on
 # Linux it needs libudev's headers to build (`apt-get install libudev-dev`).
 pads = ["window", "dep:gilrs"]
-# The C interface's runner, for a phone's shell. Its log goes to stderr.
-c = ["dep:tracing-subscriber"]
+# The C interface's runner, for a phone's shell. Its log goes to stderr, and a start runs on a
+# larger stack on the shell's own thread (stacker).
+c = ["dep:tracing-subscriber", "dep:stacker"]
 # The page's runner: wasm-bindgen's bindings, on a canvas.
 web = ["dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:js-sys", "dep:web-sys", "wgpu/webgpu"]
 
@@ -40,6 +41,9 @@ wasm-bindgen = { workspace = true, optional = true }
 wasm-bindgen-futures = { workspace = true, optional = true }
 js-sys = { workspace = true, optional = true }
 web-sys = { workspace = true, features = ["HtmlCanvasElement", "Window", "Response"], optional = true }
+# The C runner's start and restart on an 8 MB stack, switched to on the calling thread (the
+# shell's main thread, which owns the layer) rather than run on a thread of their own.
+stacker = { version = "0.1.25", optional = true }
 
 # Natively a start, a restart and a capture's read-back are waited for on the calling thread.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
