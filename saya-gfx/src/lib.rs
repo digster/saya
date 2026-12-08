@@ -42,6 +42,8 @@ pub mod screen;
 pub mod settle;
 pub mod shadow;
 pub mod shapes;
+#[cfg(all(target_vendor = "apple", target_abi = "sim"))]
+mod simulator;
 pub mod sky_light;
 pub mod sprites;
 pub mod target;

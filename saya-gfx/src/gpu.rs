@@ -13,6 +13,10 @@
 //! between shader stages where WebGPU's default is 16, so a renderer that wants to start there
 //! asks for no more than its shaders use (`max_inter_stage_shader_variables`).
 //!
+//! **The iOS simulator.** wgpu 31.0.1 aborts there opening a device (a probe its fix, wgpu#11209,
+//! skips, unreleased); built for the simulator, [`Gpu::request`] first makes the call it aborts on
+//! answer nil (`simulator.rs`), so a device can be had there too.
+//!
 //! **The instance stays the caller's.** In a browser, dropping the [`wgpu::Instance`] aborts
 //! every GPU callback still pending (a capture's read-back fails), so whoever draws keeps the
 //! instance for as long as the device lives. This module only borrows it.
@@ -85,6 +89,9 @@ impl Gpu {
         surface: Option<&wgpu::Surface<'_>>,
         request: &GpuRequest<'_>,
     ) -> Result<Self, GpuError> {
+        // Before any device is opened: the simulator's Metal aborts on what wgpu 31.0.1 probes.
+        #[cfg(all(target_vendor = "apple", target_abi = "sim"))]
+        crate::simulator::refuse_indirect_command_buffers();
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions {
                 power_preference: wgpu::PowerPreference::HighPerformance,

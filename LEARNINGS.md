@@ -20,6 +20,15 @@ Rubirium (github.com/digster/rubirium, whose own LEARNINGS.md keeps them with th
 - **wgpu crates ship no changelog.** Read the old and new source side by side in cargo's registry
   (`diff` of the public `fn` and `struct` lines in `src/api/` finds most of it), then let the
   compiler find the rest. wgpu 31's one break for saya was a new field on `TextureDescriptor`.
+- **A wgpu upgrade can abort in the iOS simulator, which only the Mac shows.** wgpu 31.0.1's Metal
+  backend probes an indirect command buffer opening every device; the simulator's `MTLSimDevice`
+  aborts on that call instead of returning nil, so `pnpm check:ios` failed at every step from the
+  upgrade on, while everything here (lavapipe, SwiftShader, naga's Metal output, compiling for
+  `aarch64-apple-ios-sim`) passed. Reading a new wgpu's `wgpu-hal/src/metal/` for calls made at
+  device creation, and for which of them are guarded by `is_virtual` or `target_abi = "sim"`, finds
+  such a probe; then search wgpu's pull requests for a fix (here gfx-rs/wgpu#11209, merged after
+  31.0.1). saya's stopgap, until a release carries the fix, makes that one simulator method answer
+  nil (`saya-gfx/src/simulator.rs`).
 
 ## Its own repository (graphics library plan, checkpoint 8, 29 November)
 
