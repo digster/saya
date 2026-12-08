@@ -136,3 +136,16 @@ Yes, tag and push
 ## 417. 2026-12-08
 
 Yes, they're done
+
+## 416. 2026-12-08
+
+(Given by the checkpoint 12 session, as a session of its own on a branch of v0.4.0.)
+
+Two of the walk's page tests in `tests/walk/page.spec.ts` fail on a Mac and pass in the Linux container: "a held key walks the walker ahead, and its release stops them" (around line 70) and "walks by a key's place whatever it prints, as on a French keyboard" (around line 89). They hold a key for a wall-clock time (1000 ms, 600 ms) and then ask for a distance walked. The walk clamps its step to 0.25 s a frame (`frame` in `saya-walk/src/app.rs`). On the Mac, SwiftShader draws a frame more slowly than that, so the walker goes 0 to 0.6 m where the tests ask for more than 1 and more than 0.3. A press and release inside one frame can walk nothing at all.
+
+Make these tests hold a key until enough frames have run, not for a fixed time. For example, poll `window.__SAYA__.walker()` with `expect.poll`, or wait on a frame count if the page exposes one (read `saya-walk/web/main.js`; if you add anything to `window.__SAYA__`, keep the walk's page code's style and comments). Keep what each test means:
+- The walker goes ahead along where they faced.
+- The release stops them: no movement over the next frames, measured in frames rather than milliseconds.
+- On AZERTY, the key at Z's place walks nowhere over as many frames as the key at W's place walks. Make sure frames actually ran during the Z hold, so the "nowhere" isn't trivially true.
+
+Done when both pass on the Mac (`pnpm test:walk page.spec.ts -g "held key walks|French keyboard"`) and the whole `pnpm test:walk page.spec.ts` still passes there except nothing new. The stills (`stills.spec.ts`) are recorded on Linux only, so don't run or re-record them on the Mac. Follow the repository's `CLAUDE.md` (the browser suite runs in the background, and no source files are edited while it runs), add the lesson to `LEARNINGS.md` (it has an entry on these two tests to update), and append the prompt to `PROMPT.md` and a summary to `memory/2026-12-08.md`. Commit on this branch; don't push.

@@ -3,7 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 /**
  * saya's walk in a page (the additions plan, checkpoint 2), steered as a person would: real keys
  * held and released, the mouse held for looking or dragged, a gamepad, and the page losing the
- * keyboard. Each reads where the walker went from the page (`__SAYA__.walker()`).
+ * keyboard. Each reads where the walker went from the page (`__SAYA__.walker()`), and a key is
+ * held, or a stop watched, over the frames the page draws (`__SAYA__.frames()`), not the clock.
  */
 
 interface Saya {
@@ -29,21 +30,68 @@ async function open(page: Page, path: string): Promise<{ saya: Saya; errors: str
   return { saya, errors };
 }
 
+/** What the page says of the walker now, [x, y, z, yaw, pitch], or null while the walk starts
+ * again after a lost device. */
+function walkerNow(page: Page): Promise<number[] | null> {
+  return page.evaluate(() =>
+    (window as unknown as { __SAYA__: { walker(): number[] | null } }).__SAYA__.walker(),
+  );
+}
+
 /** Where the walker is, [x, y, z, yaw, pitch], once the page has an app to ask: what the poll saw,
  * since this browser's software GPU loses a live page's device about once a second. */
 async function walker(page: Page): Promise<number[]> {
-  const read = () =>
-    page.evaluate(() =>
-      (window as unknown as { __SAYA__: { walker(): number[] | null } }).__SAYA__.walker(),
-    );
   let seen: number[] | null = null;
-  await expect.poll(async () => (seen = await read()), { timeout: 30_000 }).not.toBeNull();
+  await expect.poll(async () => (seen = await walkerNow(page)), { timeout: 30_000 }).not.toBeNull();
   return seen!;
 }
 
 /** How far the walker's eye moved along the floor between two readings. */
 function walked(before: number[], after: number[]): number {
   return Math.hypot(after[0]! - before[0]!, after[2]! - before[2]!);
+}
+
+// The walk steps the walker once a frame, by the time since the last but a quarter of a second at
+// most (`frame` in saya-walk/src/app.rs). SwiftShader on a Mac holds the live page's fourth frame
+// or so up for seven seconds or more: a key held there for a second walks one clamped step, or
+// none. So a key is held until the walker has gone far enough, and a stop is watched over frames,
+// not milliseconds.
+
+/** How many frames the live page has drawn. */
+function framesDrawn(page: Page): Promise<number> {
+  return page.evaluate(() =>
+    (window as unknown as { __SAYA__: { frames(): number } }).__SAYA__.frames(),
+  );
+}
+
+/** The fewest frames a stop is watched over: at even 120 frames a second, a key still held would
+ * walk the walker 12 cm over them, past the 5 cm a stop allows. */
+const STILL_FRAMES = 6;
+
+/** Waits until the page has drawn `count` frames more than `since`. */
+async function framesAfter(page: Page, since: number, count: number): Promise<void> {
+  await expect
+    .poll(() => framesDrawn(page), { timeout: 60_000 })
+    .toBeGreaterThanOrEqual(since + count);
+}
+
+/** Waits, a key held, until the walker has gone more than `far` from `from`, as `measure`
+ * measures it: however many frames that takes this GPU. */
+async function walkedPast(
+  page: Page,
+  from: number[],
+  far: number,
+  measure: (from: number[], to: number[]) => number = walked,
+): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const at = await walkerNow(page);
+        return at ? measure(from, at) : 0;
+      },
+      { timeout: 60_000 },
+    )
+    .toBeGreaterThan(far);
 }
 
 /** The offscreen frame's pixels: how many are the box's orange. */
@@ -71,43 +119,46 @@ test("a held key walks the walker ahead, and its release stops them", async ({ p
   const { saya, errors } = await open(page, "/");
   expect(saya.ready).toBe(true);
   const start = await walker(page);
-  await page.keyboard.down("KeyW");
-  await page.waitForTimeout(1_000);
-  await page.keyboard.up("KeyW");
-  const stopped = await walker(page);
-  expect(walked(start, stopped)).toBeGreaterThan(1);
   // Ahead is where they faced: −Z turned by their yaw.
   const yaw = start[3]!;
-  const along =
-    (stopped[0]! - start[0]!) * -Math.sin(yaw) + (stopped[2]! - start[2]!) * -Math.cos(yaw);
-  expect(along).toBeGreaterThan(1);
-  await page.waitForTimeout(500);
+  const ahead = (from: number[], to: number[]) =>
+    (to[0]! - from[0]!) * -Math.sin(yaw) + (to[2]! - from[2]!) * -Math.cos(yaw);
+  // W held until it has walked them a metre ahead.
+  await page.keyboard.down("KeyW");
+  await walkedPast(page, start, 1, ahead);
+  await page.keyboard.up("KeyW");
+  const stopped = await walker(page);
+  expect(ahead(start, stopped)).toBeGreaterThan(1);
+  // Let go, it walks them nowhere over the frames after.
+  await framesAfter(page, await framesDrawn(page), STILL_FRAMES);
   expect(walked(stopped, await walker(page))).toBeLessThan(0.05);
   expect(errors.filter((error) => !/lost|destroy/i.test(error))).toEqual([]);
 });
 
 test("walks by a key's place whatever it prints, as on a French keyboard", async ({ page }) => {
   await open(page, "/");
-  /** Holds the key at `code`'s place, printing `key`, for `ms`. */
-  const hold = async (code: string, key: string, ms: number) => {
-    const send = (type: string) =>
-      page.evaluate(
-        (event: { type: string; code: string; key: string }) =>
-          window.dispatchEvent(new KeyboardEvent(event.type, { code: event.code, key: event.key })),
-        { type, code, key },
-      );
-    await send("keydown");
-    await page.waitForTimeout(ms);
-    await send("keyup");
-  };
-  // On AZERTY the key at Z's place prints w: it walks nowhere.
+  /** Sends the key at `code`'s place, printing `key`, going down or up; says how many frames the
+   * page had drawn as it went. */
+  const send = (type: "keydown" | "keyup", code: string, key: string) =>
+    page.evaluate(
+      (event: { type: string; code: string; key: string }) => {
+        window.dispatchEvent(new KeyboardEvent(event.type, { code: event.code, key: event.key }));
+        return (window as unknown as { __SAYA__: { frames(): number } }).__SAYA__.frames();
+      },
+      { type, code, key },
+    );
+  // On AZERTY the key at W's place prints z: held, it walks them.
   const start = await walker(page);
-  await hold("KeyZ", "w", 600);
+  const pressed = await send("keydown", "KeyW", "z");
+  await walkedPast(page, start, 0.3);
+  const walking = (await send("keyup", "KeyW", "z")) - pressed;
+  // And the key at Z's place prints w: held over as many frames as W walked in, and a stop's
+  // worth at least, so it had frames to walk in, it walks nowhere.
   const after = await walker(page);
-  expect(walked(start, after)).toBeLessThan(0.05);
-  // And the key at W's place prints z: it walks.
-  await hold("KeyW", "z", 600);
-  expect(walked(after, await walker(page))).toBeGreaterThan(0.3);
+  const down = await send("keydown", "KeyZ", "w");
+  await framesAfter(page, down, Math.max(walking, STILL_FRAMES));
+  await send("keyup", "KeyZ", "w");
+  expect(walked(after, await walker(page))).toBeLessThan(0.05);
 });
 
 test("a key held as the window loses the keyboard is released", async ({ page }) => {

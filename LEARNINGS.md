@@ -130,11 +130,19 @@ Rubirium (github.com/digster/rubirium, whose own LEARNINGS.md keeps them with th
   process (`com.apple.WebKit.GPU`), so the page's GPU time shows there, beside its 2% CPU. No
   Instruments, no permission. Safari's own timeline only covers the page: its script took 0.85 ms
   a frame, and its screenshots instrument slowed frames from 60 ms to 138.
-- **The walk's key tests hold a key by the clock, and fail on the Mac.** Two of `tests/walk/page.spec.ts`'s
-  tests hold W for 1 s or 600 ms and ask for a distance walked; the walk steps at most 0.25 s a
-  frame, and on a Mac SwiftShader draws its frame more slowly than that, so the walker goes
-  less far (0 to 0.6 m against more than 1). They pass in the Linux container. On the Mac, read
-  them as the machine's, not the change's: run them at the change's parent to tell.
+- **A walk test holds a key over frames, never the clock.** Two of `tests/walk/page.spec.ts`'s
+  tests held W for 1 s or 600 ms and asked for a distance walked: they passed in the Linux
+  container and failed on the Mac (0 to 0.6 m against more than 1). The walk steps at most
+  0.25 s a frame (`frame` in `saya-walk/src/app.rs`), and SwiftShader on the Mac holds the live
+  page's fourth frame or so up for 7 to 8 s just after it's ready, key or no key (no frames at
+  all meanwhile, though the page answers), then draws 7 or 8 a second. A hold that falls in the
+  stall walks one clamped step, or none. They now hold a key until the walker has gone far
+  enough (`walkedPast`) and watch a stop over frames (`framesAfter` on `__SAYA__.frames()`, which
+  the page counts), never fewer than `STILL_FRAMES`, enough that a key still held would walk past
+  the 5 cm a stop allows even at 120 fps. Each was run once with its mistake in (W never let go;
+  W's place held for Z's) and failed at its stop by more than 4 m. The blur's and the pad's tests
+  still wait on the clock and pass on the Mac, but have the same shape: should either fail
+  there, hold it over frames too.
 - **A test that's meant to catch a mistake is run once with the mistake in.** The instances GPU
   test passed first time; drawing the mirrored copies with the upright pipeline, then dropping the
   cofactor matrix's sign, each failed it at the mirrored copy, so it holds what it says.

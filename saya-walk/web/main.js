@@ -8,8 +8,9 @@
 // `window.__SAYA__` tells a test where the page is: `ready` once a frame is drawn, the adapter,
 // and with `?offscreen`, the captured frame's size, whether it was drawn as facets, the draws and
 // triangles its leaves took, what its readout said, and where a point of the world falls on it; on
-// the live page, where the walker is and which way they look, what the readout says, whether the
-// mouse is held, and a way to lose the GPU's device and count the starts after.
+// the live page, where the walker is and which way they look, how many frames it has drawn, what
+// the readout says, whether the mouse is held, and a way to lose the GPU's device and count the
+// starts after.
 
 import init, { WebWalk } from "./pkg/saya_walk.js";
 // saya's page runner (`@saya/run`, saya-run/web/), which `saya serve` serves here.
@@ -48,6 +49,11 @@ function fail(error) {
 
 /** What the WebGPU fills filled in, for the page's report. */
 let filled = [];
+
+/** How many frames the live page has drawn, across its starts again. The walker steps once a
+ * frame, by at most a quarter of a second (`frame` in `src/app.rs`), so a test holds a key over
+ * frames, not the clock: a software GPU can hold one frame up for seconds. */
+let frames = 0;
 
 /** An offscreen capture's size in device pixels: the canvas's CSS size at the screen's scale,
  * capped, and lowered toward one pixel a point where it would hold more than the budget, as the
@@ -103,6 +109,7 @@ async function start() {
     onCapture: showCapture,
     onError: fail,
     onFrame: (walk, first) => {
+      frames++;
       if (!first) return;
       window.__SAYA__ = {
         ready: true,
@@ -115,6 +122,7 @@ async function start() {
           const walker = Array.from(running.app().walker());
           return walker.length === 5 ? walker : null;
         },
+        frames: () => frames,
         mouseHeld: () => running.app().mouseHeld(),
         readout: () => running.app().readout(),
         lose: () => running.app().lose(),
