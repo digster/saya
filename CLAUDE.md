@@ -50,6 +50,12 @@ build nothing of it before. Its decisions are A1 to A15, and a comment that mean
 - When a checkpoint is built or a decision changes, edit the plan and commit it. A checkpoint is
   done only by the user's word.
 
+The user comments on the plan in its published copy, an artifact private to them:
+https://claude.ai/artifact/G7kBtbzP3NmNA1atTDNoE7 (slug `7a6a286d-5bdf-4053-b150-d277a3ff3af8`).
+The file here is the source: after a change to it, publish it there again, so what they comment on
+is what the repository holds. Read a comment they send with the artifact's tools, and answer it
+there.
+
 ## The loop: saya-run
 
 What an app answers (`App`), the driver (a lost device starts the app again from what it carries
