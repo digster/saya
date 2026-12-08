@@ -12,10 +12,14 @@
 //! [`WindowApp::setup`]. A `--` (which `pnpm <script> -- …` passes on) is skipped.
 //!
 //! In the window it turns winit's events into the app's calls: the mouse and touches as
-//! [`Pointer`]s in points, the wheel and a trackpad's pinch, keys as [`Key`]s, the window hidden
-//! (minimised, or behind others) as the app going away. It asks for a frame each time the last
-//! was drawn while the app is in front, closes on an Escape the app leaves alone or when a frame
-//! says so, and starts the app again on a new surface if its device is lost.
+//! [`Pointer`]s in points, the wheel and a trackpad's pinch, keys as [`KeyEvent`]s by their place
+//! with their releases, the window hidden (minimised, or behind others) as the app going away,
+//! and another window taking the keyboard as every held key's release. While the app asks
+//! ([`App::pointer_lock`]) it holds the mouse from the next press, passing its raw motion; with
+//! the `pads` feature it reads gamepads through gilrs before each frame. It asks for a frame each
+//! time the last was drawn while the app is in front, lets go of a held mouse or closes on an
+//! Escape the app leaves alone, closes when a frame says so, and starts the app again on a new
+//! surface if its device is lost.
 //!
 //! The headless modes make no window and need no display, so a machine without one (a container
 //! on lavapipe, `xcrun simctl spawn` in the iOS simulator) can check and capture. They're all a
@@ -190,11 +194,7 @@ pub fn run<A: WindowApp>(args: impl IntoIterator<Item = String>) -> ExitCode {
 
 /// `A` started with no window, drawing captures of `size` pixels (a view of `size` points at 1×).
 pub fn headless<A: App>(setup: A::Setup, size: (u32, u32)) -> Result<Driver<A>, String> {
-    let view = View {
-        width: size.0 as f32,
-        height: size.1 as f32,
-        scale: 1.0,
-    };
+    let view = View::new(size.0 as f32, size.1 as f32, 1.0);
     let start = Start {
         instance: wgpu::Instance::default(),
         surface: None,
@@ -254,17 +254,18 @@ mod desktop {
 
     use winit::application::ApplicationHandler;
     use winit::event::{
-        ElementState, KeyEvent, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent,
+        DeviceEvent, DeviceId, ElementState, KeyEvent as WinitKeyEvent, MouseButton,
+        MouseScrollDelta, TouchPhase, WindowEvent,
     };
     use winit::event_loop::{ActiveEventLoop, EventLoop};
-    use winit::keyboard::{Key as WinitKey, ModifiersState, NamedKey};
-    use winit::window::{CursorIcon, Window, WindowId};
+    use winit::keyboard::{Key as WinitKey, KeyCode, ModifiersState, NamedKey, PhysicalKey};
+    use winit::window::{CursorGrabMode, CursorIcon, Fullscreen, Window, WindowId};
 
     use super::{MOUSE_ID, WindowApp};
     use crate::app::{Cursor, Phase, Pointer, PointerKind, Start, WheelMode};
     use crate::drawing::View;
     use crate::driver::Driver;
-    use crate::keys::{Key, Modifiers};
+    use crate::keys::{Code, Key, KeyEvent, Modifiers};
 
     /// winit's cursor for what the app asks the pointer to show.
     pub(super) fn icon_of(cursor: Cursor) -> CursorIcon {
@@ -276,15 +277,15 @@ mod desktop {
         }
     }
 
-    /// The window's view: its size in logical pixels at its scale.
+    /// The window's view: its size in logical pixels at its scale. A desktop window has no insets.
     fn view_of(window: &Window) -> View {
         let scale = window.scale_factor() as f32;
         let inner = window.inner_size();
-        View {
-            width: inner.width as f32 / scale,
-            height: inner.height as f32 / scale,
+        View::new(
+            inner.width as f32 / scale,
+            inner.height as f32 / scale,
             scale,
-        }
+        )
     }
 
     /// A new instance and a surface on `window`, for a start or a restart at `view`.
@@ -310,7 +311,8 @@ mod desktop {
         }
     }
 
-    /// A window's key as an app reads it, or `None` for a key no app is told of.
+    /// What a window's key prints, as an app reads it, or `None` for one that prints nothing it's
+    /// told of (an arrow, Shift, a function key).
     pub fn key_of(key: &WinitKey) -> Option<Key> {
         match key {
             WinitKey::Named(NamedKey::Escape) => Some(Key::Escape),
@@ -325,6 +327,120 @@ mod desktop {
                 }
             }
             _ => None,
+        }
+    }
+
+    /// winit's key codes and saya's [`Code`]s, one for one: winit names them as the DOM does, but
+    /// for the Meta keys, which it calls Super. The match from saya's side is exhaustive, so a code
+    /// added to the table fails to build until it's here.
+    macro_rules! winit_codes {
+        ($($code:ident),* ; $($winit:ident => $ours:ident),*) => {
+            /// A key's place in a window, as saya's [`Code`] (Unidentified for one it doesn't
+            /// know).
+            pub fn code_of(key: &PhysicalKey) -> Code {
+                match key {
+                    $(PhysicalKey::Code(KeyCode::$code) => Code::$code,)*
+                    $(PhysicalKey::Code(KeyCode::$winit) => Code::$ours,)*
+                    _ => Code::Unidentified,
+                }
+            }
+
+            /// winit's key code for a [`Code`]: what [`code_of`] reads back as it.
+            #[cfg(test)]
+            pub(super) fn winit_of(code: Code) -> Option<KeyCode> {
+                match code {
+                    Code::Unidentified => None,
+                    $(Code::$code => Some(KeyCode::$code),)*
+                    $(Code::$ours => Some(KeyCode::$winit),)*
+                }
+            }
+        };
+    }
+
+    winit_codes! {
+        KeyA, KeyB, KeyC, KeyD, KeyE, KeyF, KeyG, KeyH, KeyI, KeyJ, KeyK, KeyL, KeyM, KeyN, KeyO,
+        KeyP, KeyQ, KeyR, KeyS, KeyT, KeyU, KeyV, KeyW, KeyX, KeyY, KeyZ,
+        Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9, Digit0,
+        Enter, Escape, Backspace, Tab, Space, Minus, Equal, BracketLeft, BracketRight, Backslash,
+        Semicolon, Quote, Backquote, Comma, Period, Slash, CapsLock,
+        F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12,
+        PrintScreen, ScrollLock, Pause, Insert, Home, PageUp, Delete, End, PageDown,
+        ArrowRight, ArrowLeft, ArrowDown, ArrowUp,
+        NumLock, NumpadDivide, NumpadMultiply, NumpadSubtract, NumpadAdd, NumpadEnter,
+        Numpad1, Numpad2, Numpad3, Numpad4, Numpad5, Numpad6, Numpad7, Numpad8, Numpad9, Numpad0,
+        NumpadDecimal, IntlBackslash, ContextMenu,
+        ControlLeft, ShiftLeft, AltLeft, ControlRight, ShiftRight, AltRight;
+        SuperLeft => MetaLeft, SuperRight => MetaRight
+    }
+
+    /// The connected pads, read from gilrs in the standard layout (feature `pads`).
+    #[cfg(feature = "pads")]
+    mod pads {
+        use gilrs::{Axis, Button, Gilrs};
+
+        use crate::pads::{Pad, PadButton};
+
+        /// gilrs's buttons in the standard layout's order.
+        const BUTTONS: [(PadButton, Button); 17] = [
+            (PadButton::South, Button::South),
+            (PadButton::East, Button::East),
+            (PadButton::West, Button::West),
+            (PadButton::North, Button::North),
+            (PadButton::LeftShoulder, Button::LeftTrigger),
+            (PadButton::RightShoulder, Button::RightTrigger),
+            (PadButton::LeftTrigger, Button::LeftTrigger2),
+            (PadButton::RightTrigger, Button::RightTrigger2),
+            (PadButton::Select, Button::Select),
+            (PadButton::Start, Button::Start),
+            (PadButton::LeftStick, Button::LeftThumb),
+            (PadButton::RightStick, Button::RightThumb),
+            (PadButton::Up, Button::DPadUp),
+            (PadButton::Down, Button::DPadDown),
+            (PadButton::Left, Button::DPadLeft),
+            (PadButton::Right, Button::DPadRight),
+            (PadButton::Home, Button::Mode),
+        ];
+
+        /// The pads, or none where gilrs couldn't start (no backend on this platform).
+        pub(super) struct Pads(Option<Gilrs>);
+
+        impl Pads {
+            pub(super) fn new() -> Self {
+                match Gilrs::new() {
+                    Ok(gilrs) => Self(Some(gilrs)),
+                    Err(error) => {
+                        tracing::warn!(target: "saya:run", "no gamepads: {error}");
+                        Self(None)
+                    }
+                }
+            }
+
+            /// Every connected pad as it is now, gilrs's events taken in first.
+            pub(super) fn read(&mut self) -> Vec<Pad> {
+                let Some(gilrs) = &mut self.0 else {
+                    return Vec::new();
+                };
+                while gilrs.next_event().is_some() {}
+                gilrs
+                    .gamepads()
+                    .filter(|(_, pad)| pad.is_connected())
+                    .map(|(id, pad)| {
+                        let mut out = Pad::at_rest(usize::from(id) as u32);
+                        for (ours, theirs) in BUTTONS {
+                            out.buttons[ours as usize] =
+                                pad.button_data(theirs).map_or(0.0, |data| data.value());
+                        }
+                        // gilrs's sticks are positive up; the standard layout's, down.
+                        out.axes = [
+                            pad.value(Axis::LeftStickX),
+                            -pad.value(Axis::LeftStickY),
+                            pad.value(Axis::RightStickX),
+                            -pad.value(Axis::RightStickY),
+                        ];
+                        out
+                    })
+                    .collect()
+            }
         }
     }
 
@@ -343,6 +459,12 @@ mod desktop {
         /// What the window's cursor shows now: the app's, as last asked ([`App::cursor`]).
         shown: Cursor,
         modifiers: ModifiersState,
+        /// Whether the mouse is held for the app's looking ([`App::pointer_lock`]).
+        locked: bool,
+        /// What the app last asked of the whole screen: the window acts when it changes.
+        fullscreen: bool,
+        #[cfg(feature = "pads")]
+        pads: pads::Pads,
         error: Option<String>,
     }
 
@@ -363,6 +485,42 @@ mod desktop {
                     event_loop,
                     format!("the GPU's device was lost, and the app couldn't start again: {error}"),
                 ),
+            }
+        }
+
+        /// Holds the mouse for the app: locked where the platform can (macOS, Wayland, Windows),
+        /// else kept inside the window (X11), and hidden either way.
+        fn lock(&mut self) {
+            let (Some(window), Some(driver)) = (&self.window, &mut self.driver) else {
+                return;
+            };
+            let held = window
+                .set_cursor_grab(CursorGrabMode::Locked)
+                .or_else(|_| window.set_cursor_grab(CursorGrabMode::Confined));
+            match held {
+                Ok(()) => {
+                    window.set_cursor_visible(false);
+                    self.locked = true;
+                    driver.app_mut().locked(true);
+                }
+                Err(error) => {
+                    tracing::warn!(target: "saya:run", "the mouse can't be held here: {error}");
+                }
+            }
+        }
+
+        /// Lets the mouse go, and tells the app.
+        fn unlock(&mut self) {
+            if !self.locked {
+                return;
+            }
+            self.locked = false;
+            if let Some(window) = &self.window {
+                let _ = window.set_cursor_grab(CursorGrabMode::None);
+                window.set_cursor_visible(true);
+            }
+            if let Some(driver) = &mut self.driver {
+                driver.app_mut().locked(false);
             }
         }
     }
@@ -396,6 +554,7 @@ mod desktop {
         fn window_event(&mut self, event_loop: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
             let now = self.opened.elapsed().as_secs_f64();
             let scale = self.window.as_ref().map_or(1.0, |w| w.scale_factor()) as f32;
+            let locked = self.locked;
             let Some(driver) = self.driver.as_mut() else {
                 if matches!(event, WindowEvent::CloseRequested) {
                     event_loop.exit();
@@ -427,11 +586,21 @@ mod desktop {
                         window.request_redraw();
                     }
                 }
+                // Another window took the keyboard: every key the app holds is released, and the
+                // mouse let go, as a browser lets it go when its tab loses focus.
+                WindowEvent::Focused(false) => {
+                    driver.release_keys();
+                    self.unlock();
+                }
                 WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers.state(),
                 WindowEvent::CursorMoved { position, .. } => {
                     self.cursor = (position.x as f32 / scale, position.y as f32 / scale);
-                    let at = pointer(MOUSE_ID, PointerKind::Mouse, 0, self.cursor, self.modifiers);
-                    driver.app_mut().pointer(Phase::Move, at);
+                    // A held mouse moves the app by motion alone (`device_event`).
+                    if !locked {
+                        let at =
+                            pointer(MOUSE_ID, PointerKind::Mouse, 0, self.cursor, self.modifiers);
+                        driver.app_mut().pointer(Phase::Move, at);
+                    }
                 }
                 WindowEvent::MouseInput { state, button, .. } => {
                     let button = match button {
@@ -451,7 +620,12 @@ mod desktop {
                         self.cursor,
                         self.modifiers,
                     );
+                    let wants_lock = phase == Phase::Down && !locked && driver.app().pointer_lock();
                     driver.app_mut().pointer(phase, at);
+                    // The hold is taken on a press, as a browser gives it.
+                    if wants_lock {
+                        self.lock();
+                    }
                 }
                 // winit's wheel is positive away from the person; a page's deltaY the other way.
                 WindowEvent::MouseWheel { delta, .. } => match delta {
@@ -484,21 +658,30 @@ mod desktop {
                 }
                 WindowEvent::KeyboardInput {
                     event:
-                        KeyEvent {
+                        WinitKeyEvent {
+                            physical_key,
                             logical_key,
-                            state: ElementState::Pressed,
+                            state,
                             repeat,
                             ..
                         },
                     ..
                 } => {
-                    let Some(key) = key_of(&logical_key) else {
-                        return;
+                    let key = KeyEvent {
+                        code: code_of(&physical_key),
+                        key: key_of(&logical_key),
+                        down: state == ElementState::Pressed,
+                        modifiers: modifiers_of(self.modifiers, repeat),
                     };
-                    let held = modifiers_of(self.modifiers, repeat);
-                    // An Escape the app has no use for closes the window.
-                    if !driver.app_mut().key(key, held) && key == Key::Escape {
-                        event_loop.exit();
+                    let used = driver.key(key);
+                    // An Escape press the app leaves alone lets go of the mouse if it's held, as a
+                    // browser's does, and otherwise closes the window.
+                    if !used && key.down && key.key == Some(Key::Escape) {
+                        if locked {
+                            self.unlock();
+                        } else {
+                            event_loop.exit();
+                        }
                     }
                 }
                 WindowEvent::RedrawRequested => {
@@ -508,6 +691,8 @@ mod desktop {
                     let Some(driver) = self.driver.as_mut() else {
                         return;
                     };
+                    #[cfg(feature = "pads")]
+                    driver.pads(&self.pads.read());
                     match driver.frame(now) {
                         Err(error) => return self.fail(event_loop, error),
                         Ok(drawn) if drawn.close => return event_loop.exit(),
@@ -523,16 +708,36 @@ mod desktop {
             }
         }
 
+        /// The mouse's own motion, unaccelerated where the platform gives it raw: the app's
+        /// looking round while the mouse is held.
+        fn device_event(&mut self, _: &ActiveEventLoop, _: DeviceId, event: DeviceEvent) {
+            if let (true, DeviceEvent::MouseMotion { delta }, Some(driver)) =
+                (self.locked, event, self.driver.as_mut())
+            {
+                driver.app_mut().motion(delta.0 as f32, delta.1 as f32);
+            }
+        }
+
         /// After each batch of events and frames: the window's cursor follows what the app asks
-        /// for, set only when that changes.
+        /// for, set only when that changes; the mouse is let go when the app no longer wants it
+        /// held; and the window goes to the whole screen and back as the app's answer changes.
         fn about_to_wait(&mut self, _: &ActiveEventLoop) {
             let (Some(window), Some(driver)) = (&self.window, &self.driver) else {
                 return;
             };
-            let wanted = driver.app().cursor();
+            let app = driver.app();
+            let wanted = app.cursor();
             if wanted != self.shown {
                 window.set_cursor(icon_of(wanted));
                 self.shown = wanted;
+            }
+            let fullscreen = app.fullscreen();
+            if fullscreen != self.fullscreen {
+                self.fullscreen = fullscreen;
+                window.set_fullscreen(fullscreen.then_some(Fullscreen::Borderless(None)));
+            }
+            if self.locked && !app.pointer_lock() {
+                self.unlock();
             }
         }
     }
@@ -548,6 +753,10 @@ mod desktop {
             cursor: (0.0, 0.0),
             shown: Cursor::Default,
             modifiers: ModifiersState::empty(),
+            locked: false,
+            fullscreen: false,
+            #[cfg(feature = "pads")]
+            pads: pads::Pads::new(),
             error: None,
         };
         event_loop.run_app(&mut host).map_err(|e| e.to_string())?;
@@ -642,6 +851,35 @@ mod tests {
         assert_eq!(key_of(&WinitKey::Named(NamedKey::Tab)), None);
         let held = modifiers_of(ModifiersState::SUPER | ModifiersState::SHIFT, true);
         assert!(held.command && held.shift && held.repeat && !held.alt);
+    }
+
+    #[cfg(feature = "window")]
+    #[test]
+    fn reads_every_keys_place_as_the_table_names_it() {
+        use winit::keyboard::{KeyCode, NativeKeyCode, PhysicalKey};
+
+        use super::desktop::{code_of, winit_of};
+        use crate::keys::Code;
+
+        for &code in Code::ALL {
+            let Some(key) = winit_of(code) else {
+                assert_eq!(code, Code::Unidentified);
+                continue;
+            };
+            assert_eq!(code_of(&PhysicalKey::Code(key)), code);
+            // winit names its codes as the DOM does, the table's names, but for Super.
+            let name = format!("{key:?}").replace("Super", "Meta");
+            assert_eq!(name, code.name());
+        }
+        assert_eq!(
+            code_of(&PhysicalKey::Code(KeyCode::SuperLeft)),
+            Code::MetaLeft
+        );
+        assert_eq!(
+            code_of(&PhysicalKey::Unidentified(NativeKeyCode::Unidentified)),
+            Code::Unidentified
+        );
+        assert_eq!(code_of(&PhysicalKey::Code(KeyCode::Fn)), Code::Unidentified);
     }
 
     #[cfg(feature = "window")]

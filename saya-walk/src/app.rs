@@ -1,0 +1,310 @@
+//! The walk as an app (the additions plan, checkpoint 2): what it answers saya-run's runners, once,
+//! for the desktop window (`src/main.rs`) and the page (`src/web.rs`). It's where the plan's input
+//! is used: keys by their place and their releases, the mouse held for looking, gamepads and the
+//! whole screen.
+
+use glam::Vec2;
+use saya_run::{
+    App, Code, Drawn, KeyEvent, Pad, Phase, Pointer, PointerKind, Readback, Start, View,
+};
+
+use crate::{Options, Walk, look};
+
+impl App for Walk {
+    type Setup = Options;
+
+    async fn start(start: Start, options: Options) -> Result<Self, String> {
+        let drawing = start.view.drawing(look::MAX_PIXEL_RATIO);
+        Walk::new(
+            start.instance,
+            start.surface,
+            (drawing.width, drawing.height),
+            drawing.pixel_ratio,
+            options,
+        )
+        .await
+        .map_err(|e| e.to_string())
+    }
+
+    fn device(&self) -> &wgpu::Device {
+        Walk::device(self)
+    }
+
+    /// The walker steps by the time since the last frame, then a frame is drawn. The first frame,
+    /// and the first after being away, has no interval.
+    fn frame(&mut self, now_sec: f64) -> Result<Drawn, String> {
+        let dt = self
+            .last_sec
+            .map_or(0.0, |last| (now_sec - last).clamp(0.0, 0.25));
+        self.last_sec = now_sec.is_finite().then_some(now_sec);
+        let before = self.frames();
+        Walk::frame(self, dt as f32).map_err(|e| e.to_string())?;
+        Ok(Drawn {
+            first: before == 0 && self.frames() == 1,
+            close: false,
+        })
+    }
+
+    fn resize(&mut self, view: View) {
+        let drawing = view.drawing(look::MAX_PIXEL_RATIO);
+        Walk::resize(self, drawing.width, drawing.height, drawing.pixel_ratio);
+    }
+
+    /// Where the mouse isn't held, its main button dragged looks round. While it's held its
+    /// presses do nothing more: the motion turns the walker.
+    fn pointer(&mut self, phase: Phase, pointer: Pointer) {
+        if pointer.kind != PointerKind::Mouse || self.mouse_held() {
+            return;
+        }
+        let at = Vec2::new(pointer.x, pointer.y);
+        let input = self.input();
+        match phase {
+            Phase::Down if pointer.button == 0 => input.drag_from(pointer.id, at),
+            Phase::Move => input.drag_to(pointer.id, at),
+            Phase::Up | Phase::Cancel => input.drag_end(pointer.id),
+            Phase::Down => {}
+        }
+    }
+
+    /// W, A, S and D (by their place), the arrows, Q and E, and Shift steer; F asks for the whole
+    /// screen or stops asking.
+    fn key(&mut self, event: KeyEvent) -> bool {
+        if event.code == Code::KeyF {
+            if event.down && !event.modifiers.repeat {
+                let fullscreen = !self.wants_fullscreen();
+                self.set_wants_fullscreen(fullscreen);
+            }
+            return true;
+        }
+        self.input().key(event)
+    }
+
+    /// The mouse is held for looking whenever the walk runs: a press over it takes the hold.
+    fn pointer_lock(&self) -> bool {
+        true
+    }
+
+    /// The press that took the hold began a drag, which the held mouse's motion replaces: it ends
+    /// there, so it can't carry on once the mouse is let go.
+    fn locked(&mut self, locked: bool) {
+        self.set_mouse_held(locked);
+        self.input().stop_drag();
+    }
+
+    fn motion(&mut self, dx: f32, dy: f32) {
+        self.input().motion(dx, dy);
+    }
+
+    fn fullscreen(&self) -> bool {
+        self.wants_fullscreen()
+    }
+
+    fn pads(&mut self, pads: &[Pad]) {
+        self.input().pads(pads);
+    }
+
+    fn set_active(&mut self, active: bool) {
+        // Back from away, the first frame steps by nothing rather than by the time away; and
+        // nothing held while away goes on by itself.
+        if !active {
+            self.last_sec = None;
+            self.input().release();
+        }
+    }
+
+    fn capture(&mut self, width: u32, height: u32) -> Result<Readback, String> {
+        let read = Walk::capture(self, width, height).map_err(|e| e.to_string())?;
+        Ok(Box::pin(
+            async move { read.await.map_err(|e| e.to_string()) },
+        ))
+    }
+
+    /// After a lost device the walker stands where they were, looking the same way.
+    fn setup_again(&self, options: &Options) -> Options {
+        let walker = self.walker();
+        let at = walker.position();
+        Options {
+            at: Some([at.x, at.z]),
+            yaw: Some(walker.yaw()),
+            pitch: Some(walker.pitch()),
+            ..*options
+        }
+    }
+}
+
+/// Reads `--no-post`, `--at x,z`, `--turn degrees` and `--pitch degrees` (the window's), or
+/// `post=off`, `at=x,z`, `turn=degrees` and `pitch=degrees` (the page's query, already split),
+/// into the options. A turn is to the left of facing −Z; a pitch up.
+fn options_from<'a>(
+    words: impl Iterator<Item = (&'a str, Option<&'a str>)>,
+) -> Result<Options, String> {
+    let mut options = Options::default();
+    for (name, value) in words {
+        let name = name.trim_start_matches("--");
+        match (name, value) {
+            ("post", Some("off")) | ("no-post", None) => options.post = false,
+            ("post", Some(_)) => {}
+            ("at", Some(text)) => options.at = Some(place_of(text)?),
+            ("turn", Some(text)) => options.yaw = Some(degrees_of(text)?.to_radians()),
+            ("pitch", Some(text)) => options.pitch = Some(degrees_of(text)?.to_radians()),
+            ("at" | "turn" | "pitch", None) => return Err(format!("--{name} needs a value")),
+            ("offscreen", _) => {}
+            (other, _) => return Err(format!("unknown argument {other}")),
+        }
+    }
+    Ok(options)
+}
+
+/// `x,z`: a place on the floor.
+fn place_of(text: &str) -> Result<[f32; 2], String> {
+    let parts: Vec<f32> = text
+        .split(',')
+        .map(|p| p.trim().parse().map_err(|_| format!("not a number: {p}")))
+        .collect::<Result<_, _>>()?;
+    match parts[..] {
+        [x, z] if x.is_finite() && z.is_finite() => Ok([x, z]),
+        _ => Err(format!("a place is x,z on the floor, not {text}")),
+    }
+}
+
+/// Degrees, finite.
+fn degrees_of(text: &str) -> Result<f32, String> {
+    text.trim()
+        .parse::<f32>()
+        .ok()
+        .filter(|d| d.is_finite())
+        .ok_or_else(|| format!("not a number of degrees: {text}"))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+mod window {
+    use glam::Vec3;
+    use saya_run::window::WindowApp;
+
+    use crate::{Image, Options, Walk};
+
+    impl WindowApp for Walk {
+        const NAME: &'static str = "saya-walk";
+        const USAGE: &'static str = "[--no-post] [--at x,z] [--turn degrees] [--pitch degrees]";
+        const TITLE: &'static str = env!("CARGO_PKG_NAME");
+        const HINT: &'static str = "Click to look round with the mouse, W A S D to walk, Shift to \
+                                    run, a gamepad's sticks, F for the whole screen; Esc lets go \
+                                    of the mouse, then closes.";
+        const CHECK_SIZE: (u32, u32) = (320, 200);
+
+        /// `--no-post`, and `--at`, `--turn` and `--pitch` with their values.
+        fn setup(args: &[String]) -> Result<Options, String> {
+            let mut words = Vec::new();
+            let mut args = args.iter();
+            while let Some(arg) = args.next() {
+                let takes = matches!(arg.as_str(), "--at" | "--turn" | "--pitch");
+                let value = takes.then(|| args.next()).flatten();
+                words.push((arg.as_str(), value.map(String::as_str)));
+            }
+            super::options_from(words.into_iter())
+        }
+
+        fn size(_: &Options) -> (u32, u32) {
+            (960, 600)
+        }
+
+        fn gpu(&self) -> String {
+            self.adapter()
+        }
+
+        /// From the opening place: the box's face toward the walker orange, the floor before it
+        /// lit and the sky above blue: the pipelines built, the sky painted, the light reached
+        /// the scene and the passes after it ran.
+        fn check(&self, frame: &Image) -> Result<String, String> {
+            let size = (frame.width, frame.height);
+            // A point the walker can't see from here (behind them, off the frame) is an error,
+            // not a pixel read past the frame's end.
+            let at = |p: Vec3, what: &str| {
+                let px = self.to_pixels(p, size);
+                let inside =
+                    px.x >= 0.0 && px.y >= 0.0 && px.x < size.0 as f32 && px.y < size.1 as f32;
+                let ahead = (p - self.walker().eye()).dot(self.walker().forward()) > 0.0;
+                (inside && ahead)
+                    .then(|| frame.pixel(px.x as u32, px.y as u32))
+                    .ok_or_else(|| format!("{what} isn't in the frame from here"))
+            };
+            let face = at(Vec3::new(0.1, 0.5, 0.5), "the box's face")?;
+            let floor = at(Vec3::new(-1.0, 0.0, 3.0), "the floor before the box")?;
+            let sky = frame.pixel(size.0 / 2, 2);
+            if !(face[0] > face[2] + 40 && face[0] > 60) {
+                return Err(format!("the box's face isn't orange: {face:?}"));
+            }
+            if floor[1] < 40 {
+                return Err(format!("the floor isn't lit: {floor:?}"));
+            }
+            if !(sky[2] > sky[0] && sky[2] > 60) {
+                return Err(format!("the sky isn't blue: {sky:?}"));
+            }
+            Ok(format!(
+                "ok on {} (post-processing {}): box {face:?}, floor {floor:?}, sky {sky:?}",
+                self.adapter(),
+                if self.post_processing() { "on" } else { "off" },
+            ))
+        }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+impl saya_run::web::WebApp for Walk {
+    const NAME: &'static str = "saya-walk";
+
+    /// `post=off`, `at=x,z`, `turn=degrees` and `pitch=degrees` from the page's address (commas
+    /// may come encoded).
+    fn setup(query: &str) -> Result<Options, String> {
+        let decoded = query.replace("%2C", ",").replace("%2c", ",");
+        options_from(
+            decoded
+                .split('&')
+                .filter(|pair| !pair.is_empty())
+                .map(|pair| match pair.split_once('=') {
+                    Some((name, value)) => (name, Some(value)),
+                    None => (pair, None),
+                }),
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn words<'a>(list: &[(&'a str, Option<&'a str>)]) -> Result<Options, String> {
+        options_from(list.iter().copied())
+    }
+
+    #[test]
+    fn reads_how_the_walk_opens() {
+        assert_eq!(words(&[]).unwrap(), Options::default());
+        let options = words(&[
+            ("--no-post", None),
+            ("--at", Some("2,-3.5")),
+            ("--turn", Some("90")),
+        ])
+        .unwrap();
+        assert!(!options.post);
+        assert_eq!(options.at, Some([2.0, -3.5]));
+        assert!((options.yaw.unwrap() - std::f32::consts::FRAC_PI_2).abs() < 1e-6);
+        let page = words(&[
+            ("post", Some("off")),
+            ("pitch", Some("-10")),
+            ("offscreen", None),
+        ])
+        .unwrap();
+        assert!(!page.post);
+        assert!(page.pitch.unwrap() < 0.0);
+    }
+
+    #[test]
+    fn says_what_was_wrong() {
+        assert!(words(&[("--at", Some("1"))]).is_err());
+        assert!(words(&[("at", Some("1,x"))]).is_err());
+        assert!(words(&[("turn", Some("north"))]).is_err());
+        assert!(words(&[("--pitch", None)]).unwrap_err().contains("--pitch"));
+        assert!(words(&[("--seed", None)]).unwrap_err().contains("seed"));
+    }
+}

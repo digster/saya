@@ -83,7 +83,7 @@ fn a_null_app_is_an_error_not_a_crash() {
         let none = std::ptr::null_mut();
         assert_eq!(saya_example_frame(none, 0.0), -1);
         assert!(last_error().contains("no app"));
-        assert!(!saya_example_key(none, 'r' as u32, 0));
+        assert!(!saya_example_key(none, 0x15, 'r' as u32, true, 0));
         assert!(!saya_example_heat(none, 0));
         let mut eye = [0.0f32; 3];
         assert!(!saya_example_eye(none, eye.as_mut_ptr()));
@@ -130,9 +130,10 @@ fn an_example_with_no_layer_draws_moves_and_stops() {
         assert!(saya_example_heat(app, 3));
         assert!(!saya_example_heat(app, 9));
         assert!(
-            !saya_example_key(app, 'x' as u32, 0),
+            !saya_example_key(app, 0x1B, 'x' as u32, true, 0),
             "the example has no keys"
         );
+        assert!(!saya_example_key(app, 0x1B, 0, false, 0));
         saya_example_resize(app, 200.0, 320.0, 3.0);
         saya_example_active(app, false);
         saya_example_active(app, true);

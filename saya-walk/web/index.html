@@ -1,0 +1,68 @@
+<!doctype html>
+<!--
+  saya's walk in a page (the additions plan, checkpoint 2): the same Rust that draws the desktop
+  window, through the browser's WebGPU. `saya serve saya-walk` builds the module into pkg/ and
+  serves this folder. `?offscreen` draws one frame into a capture and shows it on a 2D canvas
+  instead, for a headless browser whose software WebGPU can't present to a canvas. The viewport
+  covers a phone's whole screen, so its safe area reaches the walk as insets.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>saya walk</title>
+    <!-- No icon: an empty one, so the browser asks for no favicon.ico. -->
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        color-scheme: dark;
+        --ground: #0f1216;
+        --ink: #d6dde4;
+        --muted: #8b96a1;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--ground);
+        color: var(--ink);
+        font:
+          14px/1.5 system-ui,
+          sans-serif;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+      #note {
+        position: fixed;
+        left: max(16px, env(safe-area-inset-left));
+        bottom: max(12px, env(safe-area-inset-bottom));
+        margin: 0;
+        color: var(--muted);
+        pointer-events: none;
+      }
+      /* Laid out only when shown: a display rule here would beat the browser's own
+         [hidden] { display: none }, and an empty panel over the canvas takes every pointer. */
+      #fatal:not([hidden]) {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        margin: 0;
+        padding: 24px;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <p id="note">
+      saya walk · click to look round, W A S D to walk, Shift to run, F for the whole screen
+    </p>
+    <p id="fatal" hidden></p>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

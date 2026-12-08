@@ -1,9 +1,14 @@
 // saya's page runner, its script half (graphics library plan, checkpoints 3 and 4; L8). The
 // module's half is saya-run's `web_app!`, which makes the class this drives: `start`, `frame`,
-// `resize`, `pointer`, `wheel`, `magnify`, `key`, `setActive`, `capture`, `lost` and `restart`.
-// This file is what a browser does and the app doesn't: the canvas's size, the DOM's events turned
-// into those calls, the animation frames, the page hidden and shown, and a lost GPU device met by
-// starting again, what came meanwhile kept for the new app.
+// `resize`, `insets`, `pointer`, `wheel`, `magnify`, `key`, `blur`, `pointerLock`, `locked`,
+// `motion`, `fullscreen`, `pads`, `setActive`, `capture`, `lost` and `restart`. This file is what
+// a browser does and the app doesn't: the canvas's size and the screen's safe area over it, the
+// DOM's events turned into those calls (keys by their place, pressed and released, and released
+// when the window loses the keyboard), the mouse held for looking (pointer lock) and the whole
+// screen when the app asks, the gamepads before each frame, the animation frames, the page hidden
+// and shown, and a lost GPU device met by starting again, what came meanwhile kept for the new
+// app. (The additions plan's checkpoint 2 added the keys' releases, the hold, the screen, the
+// pads and the safe area.)
 //
 // It knows nothing of the app it runs. Two pages use it, saya's example and Rubirium's lab (the
 // `@saya/run` package, from checkpoint 4); checkpoint 6 publishes it with saya's other packages.
@@ -37,6 +42,69 @@ export const pageClock = () => performance.now() / 1000;
 
 /** The pointer's phases, as the app numbers them. */
 export const PHASE = { down: 0, move: 1, up: 2, cancel: 3 };
+
+/** The numbers one pad takes, flat: its index, the standard layout's 17 buttons, its 4 axes. */
+export const PAD_FLAT = 22;
+
+/**
+ * The connected pads in the standard layout, flat, as the app's `pads` reads them: from
+ * `navigator.getGamepads()`'s list, which holds `null` where a pad was. A pad in another layout
+ * isn't passed (its buttons could mean anything).
+ */
+export function padsFlat(gamepads) {
+  const pads = Array.from(gamepads ?? []).filter(
+    (pad) => pad && pad.connected !== false && pad.mapping === "standard",
+  );
+  const flat = new Float32Array(pads.length * PAD_FLAT);
+  pads.forEach((pad, n) => {
+    const at = n * PAD_FLAT;
+    flat[at] = pad.index;
+    for (let b = 0; b < 17; b++) flat[at + 1 + b] = pad.buttons[b]?.value ?? 0;
+    for (let a = 0; a < 4; a++) flat[at + 18 + a] = pad.axes[a] ?? 0;
+  });
+  return flat;
+}
+
+/**
+ * How far in from each of the canvas's edges, in CSS pixels, the screen is clear: the page's safe
+ * area (`env(safe-area-inset-*)`, insets from the viewport's edges) over the canvas's place in the
+ * viewport. A canvas away from an edge keeps none from it.
+ */
+export function insetsOf(rect, safe, viewport) {
+  return {
+    top: clearInset(safe.top - rect.top),
+    right: clearInset(rect.right - (viewport.width - safe.right)),
+    bottom: clearInset(rect.bottom - (viewport.height - safe.bottom)),
+    left: clearInset(safe.left - rect.left),
+  };
+}
+
+/** An inset kept finite and not below zero. */
+function clearInset(n) {
+  return Math.max(0, Number.isFinite(n) ? n : 0);
+}
+
+/** The page's safe area, read from CSS (`env(safe-area-inset-*)`, which a phone's browser fills in
+ * where the page's viewport says `viewport-fit=cover`); none where there's no document to ask. */
+function safeArea() {
+  const none = { top: 0, right: 0, bottom: 0, left: 0 };
+  if (typeof document?.createElement !== "function" || !document.body) return none;
+  const probe = document.createElement("div");
+  probe.style.cssText =
+    "position:fixed;inset:0;visibility:hidden;pointer-events:none;" +
+    "padding:env(safe-area-inset-top) env(safe-area-inset-right) " +
+    "env(safe-area-inset-bottom) env(safe-area-inset-left)";
+  document.body.appendChild(probe);
+  const style = getComputedStyle(probe);
+  const area = {
+    top: parseFloat(style.paddingTop) || 0,
+    right: parseFloat(style.paddingRight) || 0,
+    bottom: parseFloat(style.paddingBottom) || 0,
+    left: parseFloat(style.paddingLeft) || 0,
+  };
+  probe.remove();
+  return area;
+}
 
 /** The view: the canvas's size in CSS pixels, and the screen's device pixels for each. */
 export function viewOf(canvas) {
@@ -151,6 +219,47 @@ export async function run(start, canvas, options) {
 
   /** Seconds for a pointer event: the page's clock, or its own. */
   const pointerClock = clock ?? pageClock;
+
+  // The mouse held for the app's looking (pointer lock): taken on a press while the app wants
+  // it, since a browser gives it only then; let go when the app stops wanting it, and by the
+  // browser itself on Escape. The app hears each change.
+  const held = () => document.pointerLockElement === canvas;
+  let locked = false;
+  document.addEventListener?.("pointerlockchange", () => {
+    if (held() === locked) return;
+    locked = held();
+    deliver((running) => running.locked(locked));
+  });
+  // The whole screen, when the app's answer changes: entered on the next press or key (the only
+  // times a browser allows it), left at once. Left by the browser's own key, it stays left until
+  // the app's answer changes again.
+  let fullscreen = false;
+  let fullscreenWanted = false;
+  const enterFullscreen = () => {
+    if (!fullscreenWanted) return;
+    fullscreenWanted = false;
+    if (document.fullscreenElement) return;
+    document.documentElement?.requestFullscreen?.()?.catch?.(() => {});
+  };
+  /** After each frame: what the app asks of the mouse and the screen now. */
+  const askedAfterFrame = () => {
+    if (locked && !app.pointerLock()) document.exitPointerLock?.();
+    const wanted = app.fullscreen();
+    if (wanted === fullscreen) return;
+    fullscreen = wanted;
+    fullscreenWanted = wanted;
+    if (!wanted && document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {});
+  };
+  // Gamepads, before each frame: every one connected in the standard layout, and once more with
+  // none after the last goes.
+  let hadPads = false;
+  const readPads = () => {
+    const pads = padsFlat(navigator.getGamepads?.());
+    if (pads.length === 0 && !hadPads) return;
+    hadPads = pads.length > 0;
+    app.pads(pads);
+  };
+
   const loop = (stampMs) => {
     if (stopped) return;
     if (!restarting) {
@@ -162,9 +271,11 @@ export async function run(start, canvas, options) {
           // starts late, and timing it by the callback would read a 60 fps display as 54
           // (graphics library plan, checkpoint 4: the lab's bench).
           const now = clock ? clock() : stampMs / 1000;
+          readPads();
           beforeFrame?.(app, now);
           const first = app.frame(now);
           onFrame?.(app, first, now);
+          askedAfterFrame();
         } catch (error) {
           stop(error);
           return;
@@ -182,7 +293,18 @@ export async function run(start, canvas, options) {
   // What a pointer event says is read when it happens, so one kept for a new app is replayed as
   // it was.
   const pointer = (phase) => (event) => {
-    if (phase === PHASE.down) canvas.setPointerCapture(event.pointerId);
+    // Held, the mouse turns the app by its motion; its position stays where the hold began.
+    if (locked && phase === PHASE.move) {
+      const { movementX, movementY } = event;
+      deliver((running) => running.motion(movementX, movementY));
+      return;
+    }
+    if (phase === PHASE.down) {
+      canvas.setPointerCapture(event.pointerId);
+      enterFullscreen();
+      const asked = !locked && !restarting && !stopped && event.pointerType === "mouse";
+      if (asked && app.pointerLock()) canvas.requestPointerLock?.()?.catch?.(() => {});
+    }
     const args = [
       phase,
       event.pointerId,
@@ -228,24 +350,49 @@ export async function run(start, canvas, options) {
     },
     { passive: false },
   );
-  // Keys anywhere on the page, but those for what's focused; the page's own first; one the app
-  // used does nothing else. (One kept for a new app can't say in time, so the browser has it too.)
-  window.addEventListener("keydown", (event) => {
+  // Keys anywhere on the page, pressed and released, but those for what's focused; the page's own
+  // presses first; one the app used does nothing else. (One kept for a new app can't say in time,
+  // so the browser has it too.) The app reads a key by its place (`code`) or by what it prints
+  // (`key`).
+  const keyEvent = (down) => (event) => {
     if (keyForFocus(event)) return;
-    if (onKey?.(event)) return;
-    const { key } = event;
+    if (down) {
+      enterFullscreen();
+      if (onKey?.(event)) return;
+    }
+    const { code, key } = event;
     const bits = modifierBits(event);
-    if (deliver((running) => running.key(key, bits))) event.preventDefault();
-  });
+    if (deliver((running) => running.key(code, key, down, bits))) event.preventDefault();
+  };
+  window.addEventListener("keydown", keyEvent(true));
+  window.addEventListener("keyup", keyEvent(false));
+  // Another window or tab took the keyboard: every key the app holds is released.
+  window.addEventListener("blur", () => deliver((running) => running.blur()));
   // A hidden page asks for no frames (the browser stops sending them) and steps away, so the
   // first frame back has no interval.
   document.addEventListener("visibilitychange", () => {
     const visible = document.visibilityState === "visible";
     deliver((running) => running.setActive(visible));
   });
+  // The safe area over the canvas, now and whenever the canvas or the window changes size (a phone
+  // turned), passed only when it changes.
+  let insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  const passInsets = () => {
+    if (typeof canvas.getBoundingClientRect !== "function") return;
+    const next = insetsOf(canvas.getBoundingClientRect(), safeArea(), {
+      width: window.innerWidth,
+      height: window.innerHeight,
+    });
+    if (["top", "right", "bottom", "left"].every((edge) => next[edge] === insets[edge])) return;
+    insets = next;
+    deliver((running) => running.insets(next.top, next.right, next.bottom, next.left));
+  };
+  passInsets();
   new ResizeObserver(() => {
     const next = viewOf(canvas);
     deliver((running) => running.resize(next.width, next.height, next.scale));
+    passInsets();
   }).observe(canvas);
+  window.addEventListener("resize", passInsets);
   return { app: () => app, restarts: () => app.restarts() };
 }

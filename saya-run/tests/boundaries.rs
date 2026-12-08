@@ -27,6 +27,10 @@ const ALLOWED: &[(&str, &str)] = &[
     ),
     ("winit", "the window's runner (feature `window`) only"),
     (
+        "gilrs",
+        "the window's gamepads (feature `pads`) only: libudev on Linux, so asked for, never given",
+    ),
+    (
         "png",
         "the window's --capture and --compare (feature `window`) only",
     ),
@@ -88,6 +92,7 @@ fn each_runners_dependencies_are_optional() {
     let deps = manifest["dependencies"].as_table().expect("[dependencies]");
     for name in [
         "winit",
+        "gilrs",
         "png",
         "wasm-bindgen",
         "wasm-bindgen-futures",

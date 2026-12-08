@@ -21,6 +21,21 @@ Rubirium (github.com/digster/rubirium, whose own LEARNINGS.md keeps them with th
   (`diff` of the public `fn` and `struct` lines in `src/api/` finds most of it), then let the
   compiler find the rest. wgpu 31's one break for saya was a new field on `TextureDescriptor`.
 
+- **A key held across a lost device has to be pressed again for the new app.** The driver first
+  let every key go on a restart, as the plan's edge case allowed; on headless Chromium, whose
+  software GPU loses a live page's device about once a second, a walker holding W stopped dead
+  within a second, and the walk's test walked 0.4 m where it should have walked 1.5. The driver
+  now keeps the held keys over a restart and presses each again, with no print (a shortcut doesn't
+  fire twice), so the release reaches the new app.
+- **Headless Chromium gives pointer lock.** `canvas.requestPointerLock()` in a `pointerdown`
+  handler succeeds under Playwright, and `page.mouse.move` then arrives as `movementX`, so the
+  walk's test turns the walker with the held mouse's real motion.
+- **A new default method on a trait can take over an inherent method's calls.** The walk had
+  `fn locked(&self) -> bool` of its own; once `App` gained `fn locked(&mut self, bool)`, a call
+  `self.locked()` inside the walk's `App` impl (where `self` is `&mut Walk`) resolved to the trait's
+  method, whose receiver matched first, and failed to build. Name a project's own accessors apart
+  from the trait's calls (`mouse_held`).
+
 ## Its own repository (graphics library plan, checkpoint 8, 29 November)
 
 - **A `workspace:` dependency can't be installed from git.** pnpm installs one package of a git

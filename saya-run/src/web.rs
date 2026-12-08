@@ -28,9 +28,10 @@ pub use wasm_bindgen_futures;
 pub use web_sys;
 
 use crate::app::{App, Phase, Pointer, PointerKind, Start, WheelMode};
-use crate::drawing::View;
+use crate::drawing::{Insets, View};
 use crate::driver::{Driver, Restart};
-use crate::keys::{Key, Modifiers};
+use crate::keys::{Code, Key, KeyEvent, Modifiers};
+use crate::pads::Pad;
 
 /// What an app tells the page's runner about itself.
 pub trait WebApp: App {
@@ -148,6 +149,16 @@ impl<A: App> Page<A> {
             .transpose()
             .map(|drawn| drawn.is_some_and(|drawn| drawn.first))
             .map_err(js_error)
+    }
+
+    /// The view as the page last gave it, running or starting again; none for the moment a
+    /// restart takes the app out.
+    pub fn view(&self) -> Option<View> {
+        match &*self.held.borrow() {
+            Held::Running(driver) => Some(driver.view()),
+            Held::Restarting(restart) => Some(restart.view()),
+            Held::Gone => None,
+        }
     }
 
     /// The view changed; one that changes while the app starts again is the one it starts at.
@@ -284,7 +295,27 @@ pub fn wheel<A: App>(page: &Page<A>, delta_y: f32, mode: u32, pinch: bool) {
     page.with_app_mut(|app| app.wheel(delta_y, WheelMode::from_dom(mode), pinch));
 }
 
-/// A key as the DOM's `KeyboardEvent.key` names it, or `None` for a key no app is told of.
+/// The view is `width` × `height` CSS pixels at `scale` from now on, its insets as
+/// [`insets`] last gave them.
+pub fn resize<A: App>(page: &Page<A>, width: f32, height: f32, scale: f32) {
+    let insets = page.view().map_or(Insets::NONE, |view| view.insets);
+    page.resize(View {
+        insets,
+        ..View::new(width, height, scale)
+    });
+}
+
+/// How far in from each of the canvas's edges, in CSS pixels, the screen is clear (a page's
+/// `env(safe-area-inset-*)` over the canvas): the app is resized with them when they change.
+pub fn insets<A: App>(page: &Page<A>, top: f32, right: f32, bottom: f32, left: f32) {
+    let insets = Insets::clean(top, right, bottom, left);
+    if let Some(view) = page.view().filter(|view| view.insets != insets) {
+        page.resize(View { insets, ..view });
+    }
+}
+
+/// What a key prints as the DOM's `KeyboardEvent.key` names it, or `None` for one no app is told
+/// of (an arrow, Shift, a function key: their place is the event's code).
 pub fn key_of(name: &str) -> Option<Key> {
     match name {
         "Escape" => Some(Key::Escape),
@@ -300,13 +331,28 @@ pub fn key_of(name: &str) -> Option<Key> {
     }
 }
 
-/// A key and what's held: whether the app did anything with it.
-pub fn key<A: App>(page: &Page<A>, name: &str, modifiers: u32) -> bool {
-    let Some(key) = key_of(name) else {
-        return false;
+/// A key went down or up: its place as the DOM's `KeyboardEvent.code` names it, what it prints as
+/// its `key` does, and what's held. Whether the app did anything with it.
+pub fn key<A: App>(page: &Page<A>, code: &str, key: &str, down: bool, modifiers: u32) -> bool {
+    let event = KeyEvent {
+        code: Code::from_name(code),
+        key: key_of(key),
+        down,
+        modifiers: Modifiers::from_bits(modifiers),
     };
-    page.with_app_mut(|app| app.key(key, Modifiers::from_bits(modifiers)))
+    page.with_driver(|driver| driver.key(event))
         .unwrap_or(false)
+}
+
+/// The page lost the keyboard (the window blurred): every key the app holds is released.
+pub fn blur<A: App>(page: &Page<A>) {
+    page.with_driver(|driver| driver.release_keys());
+}
+
+/// The connected pads, flat ([`Pad::from_flat`]), as the page's script reads them before a frame.
+pub fn pads<A: App>(page: &Page<A>, values: &[f32]) {
+    let pads = Pad::from_flat(values);
+    page.with_driver(|driver| driver.pads(&pads));
 }
 
 /// A frame drawn off screen and read back: a promise of its RGBA bytes, top row first.
@@ -365,11 +411,7 @@ macro_rules! web_app {
                 offscreen: bool,
                 query: ::std::string::String,
             ) -> ::std::result::Result<$name, $crate::web::wasm_bindgen::JsError> {
-                let view = $crate::View {
-                    width,
-                    height,
-                    scale,
-                };
+                let view = $crate::View::new(width, height, scale);
                 $crate::web::Page::<$app>::start(canvas, view, offscreen, &query)
                     .await
                     .map(|page| $name { page })
@@ -408,11 +450,12 @@ macro_rules! web_app {
 
             /// The view is `width` × `height` CSS pixels at `scale` from now on.
             pub fn resize(&self, width: f32, height: f32, scale: f32) {
-                self.page.resize($crate::View {
-                    width,
-                    height,
-                    scale,
-                });
+                $crate::web::resize(&self.page, width, height, scale);
+            }
+
+            /// How far in from each of the canvas's edges, in CSS pixels, the screen is clear.
+            pub fn insets(&self, top: f32, right: f32, bottom: f32, left: f32) {
+                $crate::web::insets(&self.page, top, right, bottom, left);
             }
 
             /// A pointer: `phase` 0 down, 1 move, 2 up, 3 cancel; `kind` the DOM's
@@ -450,10 +493,49 @@ macro_rules! web_app {
                     .with_app_mut(|app| $crate::App::magnify(app, delta));
             }
 
-            /// A key, as the DOM's `KeyboardEvent.key` names it, and what's held (the
-            /// pointer's bits, and 8 when it repeats): whether the app did anything with it.
-            pub fn key(&self, key: &str, modifiers: u32) -> bool {
-                $crate::web::key(&self.page, key, modifiers)
+            /// A key went down (`down`) or up: the DOM's `KeyboardEvent.code` and `key`, and
+            /// what's held (the pointer's bits, and 8 when it repeats). Whether the app did
+            /// anything with it.
+            pub fn key(&self, code: &str, key: &str, down: bool, modifiers: u32) -> bool {
+                $crate::web::key(&self.page, code, key, down, modifiers)
+            }
+
+            /// The page lost the keyboard: every key the app holds is released.
+            pub fn blur(&self) {
+                $crate::web::blur(&self.page);
+            }
+
+            /// Whether the app wants the mouse held for looking round (pointer lock).
+            #[wasm_bindgen(js_name = pointerLock)]
+            pub fn pointer_lock(&self) -> bool {
+                self.page
+                    .with_app(|app| $crate::App::pointer_lock(app))
+                    .unwrap_or(false)
+            }
+
+            /// The page took the mouse's hold (true) or lost it.
+            pub fn locked(&self, locked: bool) {
+                self.page
+                    .with_app_mut(|app| $crate::App::locked(app, locked));
+            }
+
+            /// The held mouse moved: the DOM's `movementX` and `movementY`.
+            pub fn motion(&self, dx: f32, dy: f32) {
+                self.page
+                    .with_app_mut(|app| $crate::App::motion(app, dx, dy));
+            }
+
+            /// Whether the app wants the whole screen.
+            pub fn fullscreen(&self) -> bool {
+                self.page
+                    .with_app(|app| $crate::App::fullscreen(app))
+                    .unwrap_or(false)
+            }
+
+            /// The connected pads, flat: 22 numbers each (its index, 17 buttons, 4 axes), in
+            /// the standard layout; none once the last is gone.
+            pub fn pads(&self, values: &[f32]) {
+                $crate::web::pads(&self.page, values);
             }
 
             /// The page was hidden (false) or shown again.
@@ -519,6 +601,7 @@ mod tests {
         assert_eq!(key_of(" "), Some(Key::Character(' ')));
         assert_eq!(key_of("u"), Some(Key::Character('u')));
         assert_eq!(key_of("ArrowUp"), None);
+        assert_eq!(key_of("Shift"), None);
         assert_eq!(key_of(""), None);
     }
 }

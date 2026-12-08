@@ -42,11 +42,7 @@ pub unsafe extern "C" fn saya_example_start(
     scale: f32,
     post: bool,
 ) -> *mut Handle<Example> {
-    let view = saya_run::View {
-        width,
-        height,
-        scale,
-    };
+    let view = saya_run::View::new(width, height, scale);
     // SAFETY: the caller's promise for the layer.
     unsafe {
         c::start::<Example>(layer, view, move || {

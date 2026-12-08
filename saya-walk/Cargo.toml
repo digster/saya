@@ -1,0 +1,56 @@
+[package]
+name = "saya-walk"
+description = "saya's second example (the additions plan): a yard walked through with the keyboard, the mouse held for looking, a gamepad or touch, which proves each part the plan adds. Built only on saya's crates; saya-example stays the template."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# A library, which the page loads as WebAssembly and the tests drive, and a binary, the desktop
+# window with --capture and --check. The binary is empty on wasm32 (src/main.rs).
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+saya-gfx.workspace = true
+saya-post.workspace = true
+saya-view.workspace = true
+saya-assets.workspace = true
+wgpu.workspace = true
+bytemuck.workspace = true
+glam.workspace = true
+tracing.workspace = true
+
+# The loop: saya-run's window runner with gamepads (on Linux, libudev's headers to build) and
+# its C interface's, everywhere but a page and iOS. On iOS the command line runs without a window.
+[target.'cfg(not(any(target_arch = "wasm32", target_os = "ios")))'.dependencies]
+saya-run = { workspace = true, features = ["window", "c", "pads"] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+saya-run = { workspace = true, features = ["headless", "c"] }
+
+# The GPU tests wait on a capture's read-back.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+pollster = "0.4.0"
+
+# The native backends: Metal on Apple's platforms, Vulkan elsewhere.
+[target.'cfg(target_vendor = "apple")'.dependencies]
+wgpu = { workspace = true, features = ["metal"] }
+
+[target.'cfg(all(not(target_vendor = "apple"), not(target_arch = "wasm32")))'.dependencies]
+wgpu = { workspace = true, features = ["vulkan"] }
+
+# The page: saya-run's page runner, wasm-bindgen's bindings and the browser's WebGPU.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+saya-run = { workspace = true, features = ["web"] }
+wgpu = { workspace = true, features = ["webgpu"] }
+wasm-bindgen.workspace = true
+
+# Joins the shaders with saya-wgsl's library at build time, as every saya project does.
+[build-dependencies]
+saya-wgsl.workspace = true
+
+[dev-dependencies]
+saya-wgsl.workspace = true
+toml.workspace = true

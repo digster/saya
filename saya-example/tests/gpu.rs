@@ -178,11 +178,7 @@ fn settle(driver: &mut saya_run::Driver<Example>, mut t: f64) -> f64 {
 fn a_lost_device_starts_the_example_again_where_its_camera_stood() {
     use saya_run::{App, Modifiers, Phase, Pointer, PointerKind, View, WheelMode};
 
-    let view = View {
-        width: 480.0,
-        height: 300.0,
-        scale: 1.0,
-    };
+    let view = View::new(480.0, 300.0, 1.0);
     let Some(mut driver) = driven(view) else {
         return;
     };

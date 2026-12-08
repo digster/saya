@@ -16,6 +16,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::app::{App, Drawn, Start};
 use crate::drawing::View;
+use crate::keys::{Code, HeldKeys, KeyEvent, Modifiers};
+use crate::pads::Pad;
 use crate::resolution::Heat;
 
 /// An app, and what its runner remembers for it.
@@ -30,6 +32,11 @@ pub struct Driver<A: App> {
     lost: Arc<AtomicBool>,
     /// How many times the app has been started again.
     restarts: u32,
+    /// The keys the app was told went down and not yet up, by their place: released for it when
+    /// it loses the keyboard ([`Driver::release_keys`]).
+    held: HeldKeys,
+    /// Whether the app was last told of any pads, so it hears once when the last goes.
+    had_pads: bool,
 }
 
 /// Listens for `device` being lost: the flag is set when it is, for any reason. A device
@@ -61,6 +68,8 @@ impl<A: App> Driver<A> {
             heat: Heat::Nominal,
             lost,
             restarts: 0,
+            held: HeldKeys::default(),
+            had_pads: false,
         })
     }
 
@@ -94,6 +103,7 @@ impl<A: App> Driver<A> {
             active,
             heat,
             restarts,
+            mut held,
             ..
         } = self;
         let setup = app.setup_again(&setup);
@@ -105,6 +115,7 @@ impl<A: App> Driver<A> {
             active,
             heat,
             restarts,
+            held: held.take(),
         }
     }
 
@@ -136,10 +147,46 @@ impl<A: App> Driver<A> {
         self.view
     }
 
-    /// The app went away or came back.
+    /// The app went away or came back. Going away, every key it holds is released first.
     pub fn set_active(&mut self, active: bool) {
+        if !active {
+            self.release_keys();
+        }
         self.active = active;
         self.app.set_active(active);
+    }
+
+    /// A key went down or came up: whether the app did anything with it. The driver keeps which
+    /// keys the app holds, so a release reaches it once, after its press: a release for a key it
+    /// wasn't told went down (pressed before it started) is dropped, and a key held across a lost
+    /// device is pressed again for the app that starts after it. A key the table doesn't know and
+    /// that prints nothing isn't passed.
+    pub fn key(&mut self, event: KeyEvent) -> bool {
+        self.held.pass(&event) && self.app.key(event)
+    }
+
+    /// The app lost the keyboard (another window in front, the page hidden or blurred, the app
+    /// sent away): every key it holds is released, with no print, so nothing it does while a
+    /// key is held goes on by itself.
+    pub fn release_keys(&mut self) {
+        for code in self.held.take() {
+            self.app.key(KeyEvent::release(code));
+        }
+    }
+
+    /// The keys the app holds now, by their place.
+    pub fn held_keys(&self) -> &[Code] {
+        self.held.codes()
+    }
+
+    /// The connected pads, before a frame: passed while there are any, and once with none after
+    /// the last goes.
+    pub fn pads(&mut self, pads: &[Pad]) {
+        if pads.is_empty() && !self.had_pads {
+            return;
+        }
+        self.had_pads = !pads.is_empty();
+        self.app.pads(pads);
     }
 
     /// Whether the app is in front: a runner asks for frames only then.
@@ -193,6 +240,8 @@ pub struct Restart<A: App> {
     active: bool,
     heat: Heat,
     restarts: u32,
+    /// The keys the old app held: pressed again for the new one.
+    held: Vec<Code>,
 }
 
 impl<A: App> Restart<A> {
@@ -206,8 +255,10 @@ impl<A: App> Restart<A> {
         self.view = view;
     }
 
-    /// Starts the app again on `start`, and gives it back the heat and its place in front or
-    /// away. On failure this is kept, to try again.
+    /// Starts the app again on `start`, and gives it back the heat, its place in front or away,
+    /// and the keys still held: each pressed again, with no print (so a held W walks on and a
+    /// shortcut doesn't fire twice), so its release reaches the new app. On failure this is kept,
+    /// to try again.
     pub async fn start(&self, start: Start) -> Result<Driver<A>, String> {
         let mut driver = Driver::start(start, self.setup.clone()).await?;
         driver.restarts = self.restarts + 1;
@@ -216,6 +267,10 @@ impl<A: App> Restart<A> {
         }
         if !self.active {
             driver.set_active(false);
+        } else {
+            for &code in &self.held {
+                driver.key(KeyEvent::press(code, None, Modifiers::default()));
+            }
         }
         Ok(driver)
     }

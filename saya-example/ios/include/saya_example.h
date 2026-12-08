@@ -80,10 +80,12 @@ void saya_example_touch(SayaExample *app, int32_t phase, int32_t id, float x, fl
                         double seconds);
 
 /*
- * A key on an attached keyboard: `key` is the character it types (13 for Return, 8 or 127 for
- * Backspace, 27 for Escape), `modifiers` the SAYA_KEY_ bits. Returns whether it did anything.
+ * A key on an attached keyboard went down (`down`) or up: `code` is its USB HID usage (UIKey's
+ * keyCode), `key` the character it types (13 for Return, 8 or 127 for Backspace, 27 for Escape;
+ * 0 for none, as for an arrow or Shift), `modifiers` the SAYA_KEY_ bits. Returns whether it did
+ * anything.
  */
-bool saya_example_key(SayaExample *app, uint32_t key, uint32_t modifiers);
+bool saya_example_key(SayaExample *app, uint32_t code, uint32_t key, bool down, uint32_t modifiers);
 
 /*
  * The app is stepping back (false: going to the background, a call coming in) or has returned.

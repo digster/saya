@@ -7,10 +7,19 @@ export interface View {
   readonly scale: number;
 }
 
+/** How far in from each of a canvas's edges, in CSS pixels, the screen is clear. */
+export interface Insets {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
+}
+
 /** What the runner calls on an app: the class `web_app!` makes, as wasm-bindgen generates it. */
 export interface RunnerApp {
   frame(nowSec: number): boolean;
   resize(width: number, height: number, scale: number): void;
+  insets(top: number, right: number, bottom: number, left: number): void;
   pointer(
     phase: number,
     id: number,
@@ -23,7 +32,13 @@ export interface RunnerApp {
   ): void;
   wheel(deltaY: number, deltaMode: number, pinch: boolean): void;
   magnify(delta: number): void;
-  key(key: string, modifiers: number): boolean;
+  key(code: string, key: string, down: boolean, modifiers: number): boolean;
+  blur(): void;
+  pointerLock(): boolean;
+  locked(locked: boolean): void;
+  motion(dx: number, dy: number): void;
+  fullscreen(): boolean;
+  pads(values: Float32Array): void;
   setActive(active: boolean): void;
   capture(width: number, height: number): Promise<Uint8Array>;
   lost(): boolean;
@@ -88,6 +103,31 @@ export function modifierBits(event: {
 
 export function keyForFocus(event: KeyboardEvent): boolean;
 export function viewOf(canvas: HTMLCanvasElement): View;
+
+/** A gamepad as `navigator.getGamepads()` gives it, as far as the runner reads it. */
+export interface GamepadLike {
+  readonly index: number;
+  readonly connected?: boolean;
+  readonly mapping: string;
+  readonly buttons: readonly { readonly value: number }[];
+  readonly axes: readonly number[];
+}
+
+/** The connected pads in the standard layout, flat: `PAD_FLAT` numbers each. */
+export function padsFlat(gamepads: Iterable<GamepadLike | null> | null | undefined): Float32Array;
+export const PAD_FLAT: number;
+
+/** The safe area over a canvas: its rectangle, the page's safe area and the viewport's size. */
+export function insetsOf(
+  rect: {
+    readonly top: number;
+    readonly right: number;
+    readonly bottom: number;
+    readonly left: number;
+  },
+  safe: Insets,
+  viewport: { readonly width: number; readonly height: number },
+): Insets;
 export function pageClock(): number;
 
 export const RESTART_TRIES: number;

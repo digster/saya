@@ -6,7 +6,10 @@
 
 use saya_gfx::capture::{Readback as Read, capture_texture};
 use saya_gfx::gpu::{Gpu, GpuRequest};
-use saya_run::{App, Drawn, Driver, Heat, Phase, Pointer, Readback, Start, View};
+use saya_run::{
+    App, Code, Drawn, Driver, Heat, Insets, Key, KeyEvent, Modifiers, Pad, Phase, Pointer,
+    Readback, Start, View,
+};
 
 /// What the probe starts from, and carries over a restart.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -28,6 +31,10 @@ struct Probe {
     active: bool,
     heat: Heat,
     pointers: Vec<Phase>,
+    /// Every key the runner passed.
+    keys: Vec<KeyEvent>,
+    /// How many pads each call to `pads` had.
+    pads: Vec<usize>,
 }
 
 /// The colour a probe's capture is cleared to, as the read-back gives it.
@@ -53,6 +60,8 @@ impl App for Probe {
             active: true,
             heat: Heat::Nominal,
             pointers: Vec::new(),
+            keys: Vec::new(),
+            pads: Vec::new(),
         })
     }
 
@@ -83,6 +92,16 @@ impl App for Probe {
 
     fn set_active(&mut self, active: bool) {
         self.active = active;
+    }
+
+    /// It uses W, as a game walking forward does.
+    fn key(&mut self, event: KeyEvent) -> bool {
+        self.keys.push(event);
+        event.code == Code::KeyW
+    }
+
+    fn pads(&mut self, pads: &[Pad]) {
+        self.pads.push(pads.len());
     }
 
     fn set_heat(&mut self, heat: Heat) {
@@ -134,11 +153,7 @@ fn start_without_a_surface(view: View) -> Result<Start, String> {
     })
 }
 
-const VIEW: View = View {
-    width: 64.0,
-    height: 48.0,
-    scale: 1.0,
-};
+const VIEW: View = View::new(64.0, 48.0, 1.0);
 
 /// A probe started with no surface, or `None` (said) where there's no GPU.
 fn probe() -> Option<Driver<Probe>> {
@@ -185,9 +200,8 @@ fn a_lost_device_starts_the_app_again_as_it_was() {
     driver.frame(0.0).unwrap();
     driver.frame(0.016).unwrap();
     let turned = View {
-        width: 48.0,
-        height: 64.0,
-        scale: 2.0,
+        insets: Insets::clean(47.0, 0.0, 34.0, 0.0),
+        ..View::new(48.0, 64.0, 2.0)
     };
     driver.resize(turned);
     driver.set_heat(Heat::Serious);
@@ -218,6 +232,77 @@ fn a_lost_device_starts_the_app_again_as_it_was() {
     );
     assert!(driver.frame(1.0).unwrap().first, "a new app's first frame");
     assert_eq!(driver.capture_blocking(4, 4).unwrap().pixel(0, 0), CLEAR);
+}
+
+/// W pressed, with what it prints.
+fn w(down: bool) -> KeyEvent {
+    KeyEvent {
+        down,
+        ..KeyEvent::press(Code::KeyW, Some(Key::Character('w')), Modifiers::default())
+    }
+}
+
+#[test]
+fn a_key_is_released_once_after_its_press_and_when_the_app_goes_away() {
+    let Some(mut driver) = probe() else {
+        return;
+    };
+    assert!(driver.key(w(true)), "the app uses W");
+    assert!(driver.key(w(false)));
+    // A release with no press before it never reaches the app.
+    assert!(!driver.key(KeyEvent::release(Code::KeyA)));
+    // Held as the app goes away: released then, with nothing printed.
+    driver.key(w(true));
+    driver.key(KeyEvent::press(Code::ShiftLeft, None, Modifiers::default()));
+    assert_eq!(driver.held_keys().len(), 2);
+    driver.set_active(false);
+    assert!(driver.held_keys().is_empty());
+    let keys = &driver.app().keys;
+    assert_eq!(keys.len(), 6);
+    assert_eq!(keys[..2], [w(true), w(false)]);
+    let mut released: Vec<_> = keys[4..].iter().map(|k| (k.code, k.down, k.key)).collect();
+    released.sort_by_key(|(code, ..)| *code);
+    assert_eq!(
+        released,
+        [(Code::KeyW, false, None), (Code::ShiftLeft, false, None)]
+    );
+    // Its release after that is dropped: the app has already heard it.
+    assert!(!driver.key(w(false)));
+    assert_eq!(driver.app().keys.len(), 6);
+}
+
+#[test]
+fn a_key_held_across_a_lost_device_is_still_held_and_its_release_reaches_the_new_app() {
+    let Some(mut driver) = probe() else {
+        return;
+    };
+    driver.key(w(true));
+    lose(&driver);
+    let mut driver =
+        pollster::block_on(driver.restarted(start_without_a_surface)).expect("started again");
+    // The new app hears W pressed (with no print: a shortcut doesn't fire twice), so a walker
+    // holding it walks on; then its release.
+    assert_eq!(driver.held_keys(), [Code::KeyW]);
+    assert_eq!(
+        driver.app().keys,
+        [KeyEvent::press(Code::KeyW, None, Modifiers::default())]
+    );
+    assert!(driver.key(w(false)));
+    assert_eq!(driver.app().keys.len(), 2);
+    assert!(driver.held_keys().is_empty());
+}
+
+#[test]
+fn pads_are_passed_while_there_are_any_and_once_after() {
+    let Some(mut driver) = probe() else {
+        return;
+    };
+    driver.pads(&[]);
+    driver.pads(&[Pad::at_rest(0)]);
+    driver.pads(&[Pad::at_rest(0), Pad::at_rest(1)]);
+    driver.pads(&[]);
+    driver.pads(&[]);
+    assert_eq!(driver.app().pads, [1, 2, 0]);
 }
 
 #[test]
@@ -253,7 +338,9 @@ mod c {
         unsafe {
             assert_eq!(c::frame(none, 0.0), -1);
             assert!(last_error().contains("no app"));
-            assert!(!c::key(none, 'r' as u32, 0));
+            assert!(!c::key(none, 0x15, 'r' as u32, true, 0));
+            c::insets(none, 1.0, 0.0, 0.0, 0.0);
+            c::pads(none, std::ptr::null(), 0);
             assert!(!c::heat(none, 0));
             c::touch(none, 0, 1, 0.0, 0.0, 0.0);
             c::resize(none, 1.0, 1.0, 1.0);
@@ -287,9 +374,42 @@ mod c {
             assert!(c::heat(app, 2));
             assert!(!c::heat(app, 4));
             assert!(last_error().contains("heat 4"));
+            c::insets(app, 47.0, 0.0, 34.0, f32::NAN);
             c::resize(app, 32.0, 32.0, 3.0);
             let pointers = c::with(app, Vec::new(), |driver| Ok(driver.app().pointers.clone()));
             assert_eq!(pointers, [Phase::Down, Phase::Up]);
+            // A resize keeps the insets the shell last gave.
+            let view = c::with(app, VIEW, |driver| Ok(driver.app().view));
+            assert_eq!(view.width, 32.0);
+            assert_eq!(view.insets, Insets::clean(47.0, 0.0, 34.0, 0.0));
+
+            // W by its USB usage, pressed and released; Escape, which the app leaves alone.
+            assert!(c::key(app, 0x1A, 'w' as u32, true, 0));
+            assert!(c::key(app, 0x1A, 0, false, 0));
+            assert!(!c::key(app, 0x29, 27, true, 8));
+            // A key the table doesn't know that prints nothing isn't passed.
+            assert!(!c::key(app, 0x32, 0, true, 0));
+            let keys = c::with(app, Vec::new(), |driver| Ok(driver.app().keys.clone()));
+            assert_eq!(keys.len(), 3);
+            assert_eq!(keys[0], w(true));
+            assert_eq!(
+                (keys[1].code, keys[1].key, keys[1].down),
+                (Code::KeyW, None, false)
+            );
+            assert_eq!(keys[2].key, Some(Key::Escape));
+            assert!(keys[2].modifiers.repeat);
+
+            // Two pads, flat, then none.
+            let mut second = Pad::at_rest(4);
+            second.axes[0] = 0.5;
+            let flat: Vec<f32> = [Pad::at_rest(0), second]
+                .iter()
+                .flat_map(Pad::to_flat)
+                .collect();
+            c::pads(app, flat.as_ptr(), flat.len() as u32);
+            c::pads(app, std::ptr::null(), 0);
+            let pads = c::with(app, Vec::new(), |driver| Ok(driver.app().pads.clone()));
+            assert_eq!(pads, [2, 0]);
 
             // Lost: the next frame starts it again first, and it carries on as it was.
             c::with(app, (), |driver| {

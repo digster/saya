@@ -22,10 +22,11 @@ your own without asking you to read saya's source.
 | `saya-assets`  | Reading models (GLB) and smooth normals; no GPU                                                                                                      |
 | `saya-run`     | The loop: what an app answers, and a runner for a window, a page and a phone's C interface (its script half, `@saya/run`, in `web/`)                 |
 | `saya-example` | [The example](saya-example/README.md): a lit box and boulders on a floor, in a window, a page and an iOS app; the template every project starts from |
+| `saya-walk`    | The walk: saya's second example, a yard walked with the keys, the held mouse or a pad; shows each part the additions plan adds                       |
 | `saya-tools`   | [`@saya/tools`](saya-tools/README.md): the `saya` command (`new`, `serve`, `build`, `ios`) and the stills' plumbing                                  |
 | `saya-guide`   | [The guide](saya-guide/README.md)                                                                                                                    |
 | `tests`        | The example's page, its stills and a made project in Chromium; the Mac's and the iOS simulator's checks                                              |
-| `docs`         | [Upgrading wgpu](docs/upgrading-wgpu.md); [the additions plan](docs/plan/library-additions-plan.html), a proposal                                    |
+| `docs`         | [Upgrading](docs/upgrading.md) and [upgrading wgpu](docs/upgrading-wgpu.md); [the additions plan](docs/plan/library-additions-plan.html)             |
 
 How the parts fit, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -53,7 +54,8 @@ the checkout only to be made. [Getting started](saya-guide/1-getting-started.md)
 
 Requirements: Rust through rustup (`rust-toolchain.toml` pins the version and its targets), the
 wasm-bindgen CLI at the lockfile's version (`cargo install wasm-bindgen-cli --version 0.2.129
---locked`), Node.js 24 and pnpm 10, and Xcode on a Mac for the iOS app.
+--locked`), Node.js 24 and pnpm 10, and Xcode on a Mac for the iOS app. On Linux the walk's
+gamepads need libudev's headers (`apt-get install libudev-dev`).
 
 ```bash
 pnpm install
@@ -63,8 +65,10 @@ pnpm install
 | ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `pnpm example`                                  | The example in a desktop window (`--check`, `--capture f.png`, `--compare a.png b.png` after `--`) |
 | `pnpm example:web`                              | The example's page at http://localhost:5180/, rebuilt and reloaded on a save                       |
+| `pnpm walk`, `pnpm walk:web`                    | The walk in a window and its page (at http://localhost:5180/): W A S D, the mouse held, a pad      |
 | `pnpm test`                                     | The crates' tests and the packages' tests                                                          |
 | `pnpm test:example`                             | The example's page, its five stills and a made project, in Chromium on SwiftShader                 |
+| `pnpm test:walk`                                | The walk's page steered by keys, the mouse and a pad, and its stills, on SwiftShader               |
 | `pnpm lint`, `pnpm fmt:check`, `pnpm typecheck` | oxlint and clippy (native and wasm32), oxfmt and cargo fmt, the packages' declarations             |
 | `pnpm check`                                    | All of the above                                                                                   |
 | `pnpm check:mac`                                | On a Mac: the example's `--check` through Metal, the GPU tests on the Mac's GPU                    |

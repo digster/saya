@@ -55,5 +55,75 @@ upgrade to 31.0.1".
 
 ## From 0.3 to 0.4
 
-Nothing yet. 0.4.0 is the rest of the additions plan (`docs/plan/library-additions-plan.html`,
-checkpoints 2 to 11).
+0.4.0 is the rest of the additions plan (`docs/plan/library-additions-plan.html`, checkpoints 2
+to 11). Its entries are in the order they were made.
+
+### A key's place, its press and its release (checkpoint 2)
+
+- **What changed**: `App::key` takes one `saya_run::KeyEvent`: which key by its place
+  (`Code`, named as the DOM's `KeyboardEvent.code`, so W, A, S and D are the same four keys on any
+  layout), what it prints (`Option<Key>`: `Key` itself is unchanged), whether it went `down`, and
+  its `Modifiers`. It's called on a release too. A game holding W to walk needs the release, and a
+  key's place, which `Key` alone couldn't give; one call with both is clearer than two calls that
+  each say half of what one key did.
+- **What a project does**: `fn key(&mut self, key: Key, modifiers: Modifiers) -> bool` becomes
+  `fn key(&mut self, event: KeyEvent) -> bool`. To act as before (on a press, by what it
+  prints), start with `let Some(key) = event.pressed() else { return false };` and use
+  `event.modifiers`. A project that builds a `KeyEvent` in a test has `KeyEvent::press(code, key,
+modifiers)` and `KeyEvent::release(code)`.
+- **Rubirium**: its four apps, each `fn key(&mut self, key: Key, modifiers: Modifiers)`:
+  `rubi-app/src/app.rs:83` (the session: `action_for_key(key, modifiers)`, which needn't change),
+  `rubi-native/src/main.rs:391` (the Mac window's bench keys, then the session's),
+  `rubi-ios/src/lib.rs:170` and `rubi-wasm-lab/src/app.rs:96` (both pass on to the session). Each
+  reads `event.pressed()` and `event.modifiers` where it read `key` and `modifiers`, and ignores a
+  release, or every shortcut fires on the key's way up too.
+- **To look at**: the runners now release every held key when the app loses the keyboard (another
+  window in front, the page blurred or hidden, the app sent away), and press a held key again,
+  with no print, for the app a lost device starts again. Rubirium's keys are shortcuts, which read
+  only presses with a print, so neither should do anything; its tests that count a key's calls
+  would see the releases.
+
+### The C interface's key call (checkpoint 2)
+
+- **What changed**: the key call `c_interface!` exports takes the key's USB HID usage (UIKit's
+  `UIKey.keyCode`, read through the same table as the DOM's names) and whether it went down:
+  `key(app, code, key, down, modifiers)`, `key` 0 for a key that prints nothing. The macro also
+  takes two optional names after `stop`: `insets` (a phone's safe area) and `pads` (gamepads,
+  flat).
+- **What a project does**: its header's key declaration becomes
+  `bool x_key(X *app, uint32_t code, uint32_t key, bool down, uint32_t modifiers);`, and its shell
+  passes the press's `keyCode` beside its character, and calls it again on the release
+  (`pressesEnded`). Naming `insets` and `pads` is the project's choice.
+- **Rubirium**: `rubi-ios/include/rubi.h:171` (`rubi_key`) and the test in
+  `rubi-ios/src/lib.rs` that holds it to the exports; its Swift,
+  `apps/ios/Rubirium/Rubi.swift:528` (`rubi_key(app, character, modifiers)`) and
+  `CubeView.swift:602` (`pressesBegan`, which gains `pressesEnded` for the release).
+- **To look at**: nothing else in its `c_interface!` block (`rubi-ios/src/lib.rs:232`) changes.
+
+### The page's key call, and @saya/run (checkpoint 2)
+
+- **What changed**: the class `web_app!` makes has `key(code, key, down, modifiers)` in place of
+  `key(key, modifiers)`, and new bindings: `blur`, `pointerLock`, `locked`, `motion`,
+  `fullscreen`, `pads` and `insets`. `@saya/run` moves with it: keys pressed and released, the
+  window's blur, the mouse held on a press while the app asks, the whole screen, the gamepads before
+  each frame, and the safe area over the canvas.
+- **What a project does**: nothing, if its page drives its app through `@saya/run`'s `run`. A
+  page that calls `key` itself passes the event's `code` and `down` too.
+- **Rubirium**: nothing to write. The lab's page calls `run` (`lab/viewer/src/main.ts:380`), and
+  its TypeScript calls no binding the runner owns. Its `onKey` hook still sees a key's press first,
+  and now never its release, which reaches the session and is dropped there unless the session
+  heard the press.
+- **To look at**: the lab's panels' keys still win; Rubirium's session asks for no pointer lock and
+  no fullscreen (both default to no), so the page never asks the browser for either.
+
+### The view's insets (checkpoint 2)
+
+- **What changed**: `saya_run::View` has `insets: Insets`, how far in from each edge the view is
+  clear of a phone's notch, corners and home bar. `View::new(width, height, scale)` makes one with
+  none.
+- **What a project does**: a `View { width, height, scale }` literal becomes
+  `View::new(width, height, scale)`, or names `insets: Insets::NONE`.
+- **Rubirium**: five literals, `rubi-app/tests/gpu.rs:19`, `rubi-app/tests/game.rs:21`,
+  `rubi-native/src/main.rs:601`, `rubi-ios/src/lib.rs:290` and `rubi-wasm-lab/src/app.rs:210`.
+  (`rubi-app/tests/gpu.rs:909`, `View { scale: 2.0, ..VIEW }`, needs nothing.)
+- **To look at**: nothing; a desktop's insets are none.

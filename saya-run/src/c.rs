@@ -33,9 +33,10 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Once;
 
 use crate::app::{App, Phase, Pointer, PointerKind, Start};
-use crate::drawing::View;
+use crate::drawing::{Insets, View};
 use crate::driver::Driver;
-use crate::keys::{Key, Modifiers};
+use crate::keys::{Code, Key, KeyEvent, Modifiers};
+use crate::pads::Pad;
 use crate::resolution::Heat;
 
 /// An app as C sees it: opaque, behind a pointer.
@@ -352,7 +353,8 @@ where
     }
 }
 
-/// The view changed size or scale (a rotation, a new screen).
+/// The view changed size or scale (a rotation, a new screen). Its insets stay as [`insets`] last
+/// gave them.
 ///
 /// # Safety
 /// `handle` is NULL or a live pointer from [`start`].
@@ -360,11 +362,54 @@ pub unsafe fn resize<A: App>(handle: *mut Handle<A>, width: f32, height: f32, sc
     // SAFETY: the caller's promise.
     unsafe {
         with(handle, (), |driver| {
+            let insets = driver.view().insets;
             driver.resize(View {
-                width,
-                height,
-                scale,
+                insets,
+                ..View::new(width, height, scale)
             });
+            Ok(())
+        });
+    }
+}
+
+/// How far in from each edge, in points, the view is clear of the phone's notch, corners and home
+/// bar (UIKit's `safeAreaInsets`): the app is resized with them.
+///
+/// # Safety
+/// `handle` is NULL or a live pointer from [`start`].
+pub unsafe fn insets<A: App>(handle: *mut Handle<A>, top: f32, right: f32, bottom: f32, left: f32) {
+    // SAFETY: the caller's promise.
+    unsafe {
+        with(handle, (), |driver| {
+            let insets = Insets::clean(top, right, bottom, left);
+            if insets != driver.view().insets {
+                driver.resize(View {
+                    insets,
+                    ..driver.view()
+                });
+            }
+            Ok(())
+        });
+    }
+}
+
+/// The connected pads, before a frame: `count` numbers at `values`, [`Pad::FLAT`] for each pad
+/// ([`Pad::from_flat`]); none (NULL or 0) once the last is pulled out.
+///
+/// # Safety
+/// `handle` is NULL or a live pointer from [`start`]; `values` is NULL or `count` numbers that live
+/// for the call.
+pub unsafe fn pads<A: App>(handle: *mut Handle<A>, values: *const f32, count: u32) {
+    // SAFETY: the caller's promise.
+    unsafe {
+        with(handle, (), |driver| {
+            let pads = if values.is_null() || count == 0 {
+                Vec::new()
+            } else {
+                // SAFETY: the caller's promise for `values`.
+                Pad::from_flat(std::slice::from_raw_parts(values, count as usize))
+            };
+            driver.pads(&pads);
             Ok(())
         });
     }
@@ -404,21 +449,32 @@ pub unsafe fn touch<A: App>(
     }
 }
 
-/// A key on an attached keyboard: `key` the character it types (13 Return, 8 or 127 Backspace, 27
-/// Escape), `modifiers` [`Modifiers::from_bits`]'s bits. Whether the app did anything with it.
+/// A key on an attached keyboard went down (`down`) or up: `code` its USB HID usage (UIKit's
+/// `UIKey.keyCode`), `key` the character it types (13 Return, 8 or 127 Backspace, 27 Escape; 0
+/// for none, as for an arrow or Shift), `modifiers` [`Modifiers::from_bits`]'s bits. Whether the
+/// app did anything with it.
 ///
 /// # Safety
 /// `handle` is NULL or a live pointer from [`start`].
-pub unsafe fn key<A: App>(handle: *mut Handle<A>, key: u32, modifiers: u32) -> bool {
+pub unsafe fn key<A: App>(
+    handle: *mut Handle<A>,
+    code: u32,
+    key: u32,
+    down: bool,
+    modifiers: u32,
+) -> bool {
     // SAFETY: the caller's promise.
     unsafe {
         with(handle, false, |driver| {
-            let Some(c) = char::from_u32(key) else {
-                return Ok(false);
-            };
-            Ok(driver
-                .app_mut()
-                .key(Key::from_char(c), Modifiers::from_bits(modifiers)))
+            let key = char::from_u32(key)
+                .filter(|&c| c != '\0')
+                .map(Key::from_char);
+            Ok(driver.key(KeyEvent {
+                code: Code::from_usage(code),
+                key,
+                down,
+                modifiers: Modifiers::from_bits(modifiers),
+            }))
         })
     }
 }
@@ -470,7 +526,8 @@ pub unsafe fn stop<A: App>(handle: *mut Handle<A>) {
 }
 
 /// Exports the calls every app has, for `$app`, under a project's own names: what its header
-/// declares. A project writes its start and its own calls beside them.
+/// declares. A project writes its start and its own calls beside them. The last two, a phone's
+/// safe area and its pads (the additions plan, checkpoint 2), are a project's to leave out.
 ///
 /// ```ignore
 /// saya_run::c_interface! {
@@ -484,6 +541,8 @@ pub unsafe fn stop<A: App>(handle: *mut Handle<A>) {
 ///     heat: saya_example_heat,
 ///     free_text: saya_example_free_text,
 ///     stop: saya_example_stop,
+///     insets: saya_example_insets,
+///     pads: saya_example_pads,
 /// }
 /// ```
 #[macro_export]
@@ -498,7 +557,9 @@ macro_rules! c_interface {
         active: $active:ident,
         heat: $heat:ident,
         free_text: $free_text:ident,
-        stop: $stop:ident $(,)?
+        stop: $stop:ident
+        $(, insets: $insets:ident)?
+        $(, pads: $pads:ident)? $(,)?
     ) => {
         /// Why the last call that failed on this thread failed, or NULL if none has.
         #[unsafe(no_mangle)]
@@ -548,18 +609,21 @@ macro_rules! c_interface {
             unsafe { $crate::c::touch(app, phase, id, x, y, seconds) }
         }
 
-        /// A key, and what's held: whether it did anything.
+        /// A key went down or up: its USB usage, the character it types (0 for none), and
+        /// what's held. Whether it did anything.
         ///
         /// # Safety
         /// `app` is NULL or a live pointer from the start.
         #[unsafe(no_mangle)]
         pub unsafe extern "C" fn $key(
             app: *mut $crate::c::Handle<$app>,
+            code: u32,
             key: u32,
+            down: bool,
             modifiers: u32,
         ) -> bool {
             // SAFETY: the caller's promise.
-            unsafe { $crate::c::key(app, key, modifiers) }
+            unsafe { $crate::c::key(app, code, key, down, modifiers) }
         }
 
         /// The app stepping back (false) or returned.
@@ -601,5 +665,40 @@ macro_rules! c_interface {
             // SAFETY: the caller's promise.
             unsafe { $crate::c::stop(app) }
         }
+
+        $(
+            /// The safe area: how far in from each edge, in points, the view is clear.
+            ///
+            /// # Safety
+            /// `app` is NULL or a live pointer from the start.
+            #[unsafe(no_mangle)]
+            pub unsafe extern "C" fn $insets(
+                app: *mut $crate::c::Handle<$app>,
+                top: f32,
+                right: f32,
+                bottom: f32,
+                left: f32,
+            ) {
+                // SAFETY: the caller's promise.
+                unsafe { $crate::c::insets(app, top, right, bottom, left) }
+            }
+        )?
+
+        $(
+            /// The connected pads, before a frame: `count` numbers, 22 for each pad (its id, 17
+            /// buttons, 4 axes); none once the last is pulled out.
+            ///
+            /// # Safety
+            /// `app` is NULL or a live pointer from the start; `values` NULL or `count` numbers.
+            #[unsafe(no_mangle)]
+            pub unsafe extern "C" fn $pads(
+                app: *mut $crate::c::Handle<$app>,
+                values: *const f32,
+                count: u32,
+            ) {
+                // SAFETY: the caller's promise.
+                unsafe { $crate::c::pads(app, values, count) }
+            }
+        )?
     };
 }

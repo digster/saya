@@ -23,6 +23,12 @@ says how the parts fit.
   five stills on SwiftShader, and a project made from it by `saya new`). The example's look is
   `src/look.rs`; re-record its stills (`pnpm --filter @saya/e2e test --update-snapshots`) only for a
   change meant to alter it, and look at each.
+- The walk (`saya-walk`) is saya's second example: where the additions plan's parts are shown
+  working, never a template. It depends on saya alone and turns on saya-run's `pads` feature
+  (libudev's headers on Linux). A change to it is checked with `cargo test -p saya-walk` and
+  `pnpm test:walk` (its page steered by real keys, the mouse and a made-up pad, and its stills,
+  `tests/walk/`); re-record its stills (`pnpm test:walk --update-snapshots`) only for a change meant
+  to alter them, and look at each.
 - A project asks the device for the inter-stage variables its shaders use, never WebGPU's default
   16: the iOS simulator offers 15 and won't give a device asked for more. The example's is
   `saya_example::INTER_STAGE_VARIABLES`, under a test that counts its shaders.
@@ -114,8 +120,9 @@ The example's iOS app (`saya-example/ios/`) is kept by hand: Swift files in its 
 
 ## The browser suite
 
-- `pnpm test:example` draws on WebGPU on SwiftShader, Chromium's software GPU, asked for by flag
-  and checked, so a still comes out the same on any machine of an OS. Keep it there.
+- `pnpm test:example` and `pnpm test:walk` draw on WebGPU on SwiftShader, Chromium's software GPU,
+  asked for by flag and checked, so a still comes out the same on any machine of an OS. Keep them
+  there. Each has its own config and port (`tests/playwright.config.ts`, `tests/walk.config.ts`).
 - Run it in the background, and don't edit source files while it runs: `saya serve` builds what's
   on disk, and the template test copies the example as it stands.
 - A failed still leaves its expected, actual and diff images in `tests/test-results/`.

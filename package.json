@@ -11,19 +11,22 @@
   "scripts": {
     "example": "cargo run -p saya-example --",
     "example:web": "saya serve saya-example",
+    "walk": "cargo run -p saya-walk --",
+    "walk:web": "saya serve saya-walk",
     "typecheck": "pnpm --recursive --parallel --if-present typecheck",
     "lint": "pnpm lint:ts && pnpm lint:rust",
     "lint:ts": "oxlint --deny-warnings",
-    "lint:rust": "cargo clippy --workspace --all-targets -- -D warnings && cargo clippy -p saya-example --target wasm32-unknown-unknown --all-targets -- -D warnings && cargo clippy -p saya-run --features web --target wasm32-unknown-unknown --lib -- -D warnings",
+    "lint:rust": "cargo clippy --workspace --all-targets -- -D warnings && cargo clippy -p saya-example -p saya-walk --target wasm32-unknown-unknown --all-targets -- -D warnings && cargo clippy -p saya-run --features web --target wasm32-unknown-unknown --lib -- -D warnings",
     "fmt": "oxfmt && cargo fmt --all",
     "fmt:check": "oxfmt --check && cargo fmt --all --check",
     "test": "pnpm test:rust && pnpm test:unit",
     "test:rust": "cargo test --workspace",
     "test:unit": "vitest run",
     "test:example": "pnpm --filter @saya/e2e test",
+    "test:walk": "pnpm --filter @saya/e2e test:walk",
     "check:mac": "node tests/check-mac.ts",
     "check:ios": "node tests/ios.ts",
-    "check": "pnpm fmt:check && pnpm lint && pnpm typecheck && pnpm test && pnpm test:example"
+    "check": "pnpm fmt:check && pnpm lint && pnpm typecheck && pnpm test && pnpm test:example && pnpm test:walk"
   },
   "devDependencies": {
     "@saya/tools": "workspace:*",

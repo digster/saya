@@ -17,6 +17,15 @@ flags:
 
 The example adds `--no-post` and `--view x,y,z` (a direction to look from).
 
+Keys reach the app by their place and with their releases; another window taking the keyboard
+releases every held key. While the app wants the mouse held (`pointer_lock`), a press over the
+window takes it (locked where the platform can, kept inside the window on X11) and hides the
+pointer, and the mouse's raw motion comes as `motion`; an Escape the app leaves alone lets go
+first, and closes the window only when nothing is held. `fullscreen` makes the window borderless
+over the whole screen. With saya-run's `pads` feature the window reads gamepads through gilrs,
+which on Linux needs libudev's headers to build (`apt-get install libudev-dev`); saya's walk
+(`saya-walk`) turns it on.
+
 ## The page
 
 `pnpm dev` (`saya serve`): builds the module (`cargo build --target wasm32-unknown-unknown`, then
@@ -38,6 +47,19 @@ elsewhere: `web/` with `web/pkg/` and `@saya/run`'s folder beside it.
   phone's display link is.
 - `?offscreen` draws one frame into a capture and shows it on a 2D canvas, for a headless browser
   that can't present; the stills use it.
+- **Keys** come pressed and released, with the DOM's `code` (the key's place) and `key` (what it
+  prints); the window's blur releases every held one. A key for a text field or a focused button
+  reaches neither the page's `onKey` nor the app.
+- **The held mouse**: while the app's `pointer_lock` says so, the runner asks for pointer lock on a
+  mouse's press over the canvas (the only time a browser grants it), and passes `movementX` and
+  `movementY` as `motion`. The browser lets go on Escape by itself; the app hears `locked`.
+- **The whole screen**: when `fullscreen`'s answer changes to yes, the next press or key asks for
+  it (on the document, so the page's own panels stay).
+- **Gamepads**: `navigator.getGamepads()` before each frame, those in the standard layout only.
+  Some browsers show a pad only after one of its buttons is pressed.
+- **The safe area**: the runner reads `env(safe-area-inset-*)` and passes how much of it falls on
+  the canvas as the view's insets. A phone's browser fills them in only where the page's viewport
+  says `viewport-fit=cover`, as the walk's page does.
 
 ## The iOS app
 
@@ -45,7 +67,11 @@ elsewhere: `web/` with `web/pkg/` and `@saya/run`'s folder beside it.
 
 - `src/ios.rs` makes the C functions with `saya_run::c_interface!`, named for the project
   (`orbit_start`, `orbit_frame`, `orbit_resize`, `orbit_touch`, …), and `ios/include/<name>.h`
-  declares them; `tests/interface.rs` fails if the two differ. Swift imports them as a module
+  declares them; `tests/interface.rs` fails if the two differ. The key call takes the key's USB
+  usage (`UIKey.keyCode`), the character it types (0 for none), whether it went down, and what's
+  held; a shell calls it from `pressesBegan` and `pressesEnded`. Two names are a project's to add:
+  `insets` (`safeAreaInsets`, from `safeAreaInsetsDidChange`) and `pads` (GameController's
+  extended gamepads, flat, before each frame). Swift imports them as a module
   named `<Name>C` (a Swift app target and its C module can't share a name).
 - Xcode's first build phase (`ios/Config/build-rust.sh`) builds the crate as a static library for
   the simulator or the phone, asked of `cargo rustc --crate-type staticlib` so other builds don't

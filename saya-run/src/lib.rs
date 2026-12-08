@@ -19,12 +19,15 @@
 //! - [`drawing`]: the drawing's size for a view on screen, under the pixels per point an app
 //!   allows.
 //! - [`resolution`]: adaptive resolution, the [`Governor`], and the device's [`Heat`].
-//! - [`keys`]: a [`Key`] and its [`Modifiers`], as every platform's keys are read.
+//! - [`keys`]: a [`KeyEvent`]: which key by its place ([`Code`]), what it prints ([`Key`]),
+//!   whether it went down or up, and its [`Modifiers`], as every platform's keys are read.
+//! - [`pads`]: a [`Pad`] in the standard layout, as every platform's gamepads are read.
 
 pub mod app;
 pub mod drawing;
 pub mod driver;
 pub mod keys;
+pub mod pads;
 pub mod resolution;
 
 #[cfg(feature = "c")]
@@ -37,7 +40,8 @@ pub mod web;
 pub mod window;
 
 pub use app::{App, Cursor, Drawn, Phase, Pointer, PointerKind, Readback, Start, WheelMode};
-pub use drawing::{Drawing, View};
+pub use drawing::{Drawing, Insets, View};
 pub use driver::{Driver, Restart};
-pub use keys::{Key, Modifiers};
+pub use keys::{Code, HeldKeys, Key, KeyEvent, Modifiers};
+pub use pads::{Pad, PadButton};
 pub use resolution::{Governor, Heat};

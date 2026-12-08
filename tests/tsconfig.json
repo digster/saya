@@ -5,7 +5,9 @@
   },
   "include": [
     "playwright.config.ts",
+    "walk.config.ts",
     "example",
+    "walk",
     "check-mac.ts",
     "check-mac.test.ts",
     "ios.ts",

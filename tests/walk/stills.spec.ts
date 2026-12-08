@@ -1,0 +1,44 @@
+import { expect, test } from "@playwright/test";
+import { assertSoftwareGpu, canvasRgba, png } from "@saya/tools/stills";
+
+/**
+ * saya's walk's stills (the additions plan): its page drawn offscreen on WebGPU on SwiftShader,
+ * Chromium's software GPU (the config asks for it by flag), so a still comes out the same on any
+ * machine. Each is one capture, drawn alone with no history. A checkpoint that adds to the walk
+ * adds the stills that show it.
+ *
+ * Re-record after a change meant to alter the look with `pnpm test:walk --update-snapshots`, and
+ * look at every changed picture first.
+ */
+
+/** The stills' size: the viewport's, one device pixel to a CSS pixel. */
+const SIZE = { width: 960, height: 600 } as const;
+
+/** Each still: its name, and what the address adds to `?offscreen`. */
+const STILLS: readonly { readonly name: string; readonly query: string }[] = [
+  // Where the walk opens: the box ahead, the boulder beside it, far boulders as cards.
+  { name: "opening", query: "" },
+  // The same without the post-processing.
+  { name: "post-off", query: "post=off" },
+  // From out on the floor's far side, looking back across it.
+  { name: "far-side", query: "at=-8,9&turn=-40&pitch=-4" },
+];
+
+test.use({ viewport: SIZE, deviceScaleFactor: 1 });
+
+for (const still of STILLS) {
+  test(`still: ${still.name}`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(`/?offscreen${still.query ? `&${still.query}` : ""}`);
+    await assertSoftwareGpu(page);
+    await page.waitForFunction(() => "__SAYA__" in window, null, { timeout: 100_000 });
+    expect(errors).toEqual([]);
+    const rgba = await canvasRgba(page);
+    expect(rgba.length).toBe(SIZE.width * SIZE.height * 4);
+    expect(png(rgba, SIZE.width, SIZE.height)).toMatchSnapshot(`${still.name}.png`);
+  });
+}

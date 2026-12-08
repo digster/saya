@@ -6,6 +6,7 @@ target/
 
 # The example's module for its page (pnpm example:web, saya build)
 saya-example/web/pkg/
+saya-walk/web/pkg/
 
 # Build output
 dist/

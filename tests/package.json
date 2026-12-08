@@ -2,11 +2,12 @@
   "name": "@saya/e2e",
   "version": "0.1.0",
   "private": true,
-  "description": "saya's example in a real browser (Chromium's WebGPU on SwiftShader): its page, its stills and a project made from it by saya new; and the iOS and Mac checks' scripts.",
+  "description": "saya's two examples in a real browser (Chromium's WebGPU on SwiftShader): the example's page, its stills and a project made from it by saya new; the walk's page, steered, and its stills; and the iOS and Mac checks' scripts.",
   "license": "MIT",
   "type": "module",
   "scripts": {
     "test": "playwright test",
+    "test:walk": "playwright test -c walk.config.ts",
     "typecheck": "tsc -p ."
   },
   "devDependencies": {

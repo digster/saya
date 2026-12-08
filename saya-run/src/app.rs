@@ -16,7 +16,8 @@ use saya_gfx::capture::Image;
 pub use saya_view::{PointerKind, WheelMode};
 
 use crate::drawing::View;
-use crate::keys::{Key, Modifiers};
+use crate::keys::{KeyEvent, Modifiers};
+use crate::pads::Pad;
 use crate::resolution::Heat;
 
 /// What an app starts on.
@@ -144,10 +145,14 @@ pub trait App: Sized + 'static {
         let _ = delta;
     }
 
-    /// A key was pressed. Returns whether the app did anything with it: a window closes on an
-    /// Escape no app wanted.
-    fn key(&mut self, key: Key, modifiers: Modifiers) -> bool {
-        let _ = (key, modifiers);
+    /// A key went down or came up (additions plan, checkpoint 2: until then, a press alone).
+    /// Returns whether the app did anything with it: a window closes on an Escape press no app
+    /// wanted, and a page lets the browser have a key no app wanted. A game reads which keys are
+    /// held by [`KeyEvent::code`], their place; a shortcut reads what a press prints,
+    /// [`KeyEvent::pressed`]. A release comes once, after its press, and every held key is
+    /// released when the app loses the keyboard.
+    fn key(&mut self, event: KeyEvent) -> bool {
+        let _ = event;
         false
     }
 
@@ -169,6 +174,43 @@ pub trait App: Sized + 'static {
     /// platform's own.
     fn cursor(&self) -> Cursor {
         Cursor::Default
+    }
+
+    /// Whether the app wants the mouse held for looking round (pointer lock), asked as
+    /// [`App::cursor`] is. The runner takes the hold on the next press over the view while this
+    /// says so: a browser gives it only then, and every runner does the same. While held the
+    /// pointer is hidden, and the mouse comes as [`App::motion`] rather than moves; Escape (or
+    /// the app saying no) lets go. By default, never.
+    fn pointer_lock(&self) -> bool {
+        false
+    }
+
+    /// The runner took the mouse's hold (true) or lost it (false): Escape, the app going away,
+    /// the platform taking it back.
+    fn locked(&mut self, locked: bool) {
+        let _ = locked;
+    }
+
+    /// The held mouse moved `dx` right and `dy` down, in about a point each (unaccelerated where
+    /// the platform gives raw motion). Comes only while the hold is taken.
+    fn motion(&mut self, dx: f32, dy: f32) {
+        let _ = (dx, dy);
+    }
+
+    /// Whether the app wants the whole screen, asked as [`App::cursor`] is. The runner acts when
+    /// the answer changes; a page asks the browser on the next press or key, the only times it
+    /// may. Leaving it by the platform's own means (its key, a gesture) is the person's choice,
+    /// and is kept until the app's answer changes again. The view's resize follows either way.
+    /// By default, never.
+    fn fullscreen(&self) -> bool {
+        false
+    }
+
+    /// The connected pads, before a frame (additions plan, checkpoint 2): every pad each time,
+    /// and once with none after the last is pulled out. A pad in a layout other than the
+    /// standard one isn't passed.
+    fn pads(&mut self, pads: &[Pad]) {
+        let _ = pads;
     }
 
     /// Draws a frame into a texture of `width` × `height` pixels and reads it back, without

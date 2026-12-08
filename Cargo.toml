@@ -13,6 +13,8 @@
 #                  phone's C interface), adaptive resolution
 #   saya-example   the example and the template `saya new` copies: a lit box and boulders on a
 #                  floor, in a window, a page and an iOS app
+#   saya-walk      the second example (the additions plan): a yard walked through, which shows
+#                  each part the plan adds; never a template
 #
 # The script halves are pnpm packages beside them: @saya/run (saya-run/web/) and @saya/tools
 # (saya-tools/). The guide is saya-guide/.
@@ -26,10 +28,11 @@ members = [
     "saya-post",
     "saya-run",
     "saya-example",
+    "saya-walk",
 ]
-# A plain `cargo build` or `cargo test` leaves out the example: its binary opens a window, which
-# needs a display and a windowing library the crates never use. `--workspace` (as `pnpm test:rust`
-# runs) builds and tests it.
+# A plain `cargo build` or `cargo test` leaves out the two examples: their binaries open a window,
+# which needs a display and a windowing library the crates never use. `--workspace` (as
+# `pnpm test:rust` runs) builds and tests them.
 default-members = [
     "saya-wgsl",
     "saya-gfx",
