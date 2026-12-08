@@ -3,88 +3,85 @@
 //! page, from the app's bundle), decoded in Rust (saya-assets' `images`: the ground a JPEG, the
 //! sign a PNG) and put on the GPU with their mips (saya-gfx's `texture`).
 //!
-//! Both are drawn as copies of saya-gfx's plane through one pipeline, lit as everything else is:
-//! the ground lying over the whole floor, its gravel repeated every [`look::GROUND_TILE`] metres
-//! through a repeating, anisotropic sampler; the sign upright on its board (whose wood is among
-//! the things), its picture held at its edges. `assets/pictures.py` draws both files.
+//! Both are copies of saya-gfx's plane drawn as materials are (`src/materials.rs`), lit as
+//! everything else: the ground lying over the whole floor, its gravel repeated every
+//! [`look::GROUND_TILE`] metres through a repeating, anisotropic sampler; the sign upright on its
+//! board (whose wood is among the things), its picture held at its edges. `assets/pictures.py`
+//! draws both files. Each is read once while the walk runs, and kept for a start again after a
+//! lost device.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
 
 use glam::{Mat4, Vec3};
 use saya_assets::images;
 use saya_gfx::instances::{Instance, InstanceBatch};
-use saya_gfx::mesh::{MeshBuffers, MeshVertex};
-use saya_gfx::pipeline::{LayoutBuilder, PipelineBuilder, shader};
+use saya_gfx::mesh::MeshBuffers;
 use saya_gfx::shapes::plane;
-use saya_gfx::target::DEPTH_FORMAT;
-use saya_gfx::texture::{Sampling, Texture, TextureUse, sampler};
-use saya_post::HDR_FORMAT;
+use saya_gfx::texture::{Sampling, Texture, TextureUse};
 
-use crate::{WalkError, look, scene, shaders, things};
+use crate::materials::{Material, MaterialBlock, Pipelines, Seen};
+use crate::{WalkError, look, scene, things};
 
 /// One picture on one copy of a plane.
 struct Picture {
     mesh: MeshBuffers,
     copy: InstanceBatch<Instance>,
-    group: wgpu::BindGroup,
+    material: Material,
 }
 
-/// The ground and the sign, and the pipeline that draws them.
+/// The ground and the sign.
 pub struct Pictures {
-    pipeline: wgpu::RenderPipeline,
     ground: Picture,
     sign: Picture,
 }
 
-/// The file named `name`, read and decoded; an error names it.
-async fn read_picture(name: &str) -> Result<images::Pixels, WalkError> {
+thread_local! {
+    /// Every picture read so far, by name, kept for a start again after a lost device.
+    static READ: RefCell<HashMap<String, Rc<images::Pixels>>> = RefCell::default();
+}
+
+/// The file named `name`, read and decoded (or as it was kept); an error names it.
+async fn read_picture(name: &str) -> Result<Rc<images::Pixels>, WalkError> {
+    if let Some(pixels) = READ.with(|read| read.borrow().get(name).cloned()) {
+        return Ok(pixels);
+    }
     let bytes = saya_run::files::read(name)
         .await
         .map_err(|e| WalkError::Picture(e.to_string()))?;
-    images::decode(&bytes).map_err(|e| WalkError::Picture(format!("{name}: {e}")))
+    let pixels =
+        Rc::new(images::decode(&bytes).map_err(|e| WalkError::Picture(format!("{name}: {e}")))?);
+    READ.with(|read| {
+        read.borrow_mut()
+            .insert(name.to_owned(), Rc::clone(&pixels))
+    });
+    Ok(pixels)
 }
 
 impl Pictures {
-    /// Reads both pictures and makes everything that draws them, in the scene pass (whose group 0
-    /// is `frame_layout`).
+    /// Reads both pictures and makes their materials (bound by `material_layout`) and planes.
     pub async fn load(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        frame_layout: &wgpu::BindGroupLayout,
+        material_layout: &wgpu::BindGroupLayout,
     ) -> Result<Self, WalkError> {
-        let layout = LayoutBuilder::new("picture")
-            .float_texture(
-                0,
-                wgpu::ShaderStages::FRAGMENT,
-                wgpu::TextureViewDimension::D2,
-            )
-            .sampler(
-                1,
-                wgpu::ShaderStages::FRAGMENT,
-                wgpu::SamplerBindingType::Filtering,
-            )
-            .build(device);
-        let module = shader(device, "pictures", shaders::SCENE);
-        let pipeline = PipelineBuilder::new("pictures", &module)
-            .groups(&[frame_layout, &layout])
-            .vertex("textured_vs", &[MeshVertex::layout(), Instance::layout()])
-            .fragment("textured_fs", &[HDR_FORMAT.into()])
-            .cull(wgpu::Face::Back)
-            .depth(DEPTH_FORMAT, true, wgpu::CompareFunction::Less)
-            .build(device);
-
         // The ground: the floor's plane, its uv repeated a tile every GROUND_TILE metres.
         let side = 2.0 * scene::FLOOR_HALF;
         let tiles = side / look::GROUND_TILE;
         let ground_mesh =
             plane(f64::from(side), f64::from(side), 1, 1).with_uv_scale([tiles, tiles]);
+        let [r, g, b, roughness] = look::GROUND_TINT;
         let ground = Self::picture(
             device,
             queue,
-            &layout,
+            material_layout,
             "ground",
-            &read_picture(look::GROUND_PICTURE).await?,
+            &*read_picture(look::GROUND_PICTURE).await?,
             Sampling::LINEAR_REPEAT.anisotropic(look::GROUND_ANISOTROPY),
+            MaterialBlock::plain([r, g, b], roughness),
             &ground_mesh,
-            Instance::new(Mat4::IDENTITY, look::GROUND_TINT),
+            Mat4::IDENTITY,
         )?;
 
         // The sign: a plane stood upright facing +Z, on its board where the things put it.
@@ -96,32 +93,30 @@ impl Pictures {
         let sign = Self::picture(
             device,
             queue,
-            &layout,
+            material_layout,
             "sign",
-            &read_picture(look::SIGN_PICTURE).await?,
+            &*read_picture(look::SIGN_PICTURE).await?,
             Sampling::LINEAR_CLAMP.anisotropic(4),
+            MaterialBlock::plain([1.0, 1.0, 1.0], 0.7),
             &sign_mesh,
-            Instance::new(sign_place, [1.0, 1.0, 1.0, 0.7]),
+            sign_place,
         )?;
-        Ok(Self {
-            pipeline,
-            ground,
-            sign,
-        })
+        Ok(Self { ground, sign })
     }
 
-    /// `pixels` as a colour texture with its mips, bound with a sampler for `sampling`, on one
-    /// copy of `mesh` placed as `copy` says.
+    /// `pixels` as a colour texture with its mips, sampled as `sampling` by a material of
+    /// `block`, on one copy of `mesh` at `place`.
     #[allow(clippy::too_many_arguments)]
     fn picture(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        layout: &wgpu::BindGroupLayout,
+        material_layout: &wgpu::BindGroupLayout,
         label: &str,
         pixels: &images::Pixels,
         sampling: Sampling,
+        block: MaterialBlock,
         mesh: &saya_gfx::mesh::Mesh,
-        copy: Instance,
+        place: Mat4,
     ) -> Result<Picture, WalkError> {
         let texture = Texture::from_pixels(
             device,
@@ -133,35 +128,29 @@ impl Pictures {
             true,
         )
         .map_err(|e| WalkError::Picture(format!("{label}: {e}")))?;
-        let sampler = sampler(device, label, sampling);
-        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some(label),
-            layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(texture.view()),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&sampler),
-                },
-            ],
-        });
-        let mut batch = InstanceBatch::new(device, label, 1);
-        batch.write(device, queue, &[copy]);
+        let material = Material::new(
+            device,
+            material_layout,
+            label,
+            block,
+            &texture,
+            sampling,
+            Seen::Front,
+        );
+        let mut copy = InstanceBatch::new(device, label, 1);
+        copy.write(device, queue, &[Instance::new(place, [1.0; 4])]);
         Ok(Picture {
             mesh: MeshBuffers::new(device, label, mesh),
-            copy: batch,
-            group,
+            copy,
+            material,
         })
     }
 
     /// Draws the ground and the sign into the scene pass, whose group 0 is the frame's.
-    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
-        pass.set_pipeline(&self.pipeline);
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, pipelines: &Pipelines) {
+        pass.set_pipeline(&pipelines.front);
         for picture in [&self.ground, &self.sign] {
-            pass.set_bind_group(1, &picture.group, &[]);
+            pass.set_bind_group(1, &picture.material.group, &[]);
             picture.copy.draw(pass, &picture.mesh);
         }
     }

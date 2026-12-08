@@ -26,6 +26,9 @@ const STILLS: readonly { readonly name: string; readonly query: string }[] = [
   { name: "follow", query: "view=follow" },
   // And from straight above, the walker in the middle (an orthographic camera).
   { name: "above", query: "view=above" },
+  // The town (checkpoint 6): the house of Kenney's wall and roof pieces, its fountain's water
+  // blended, its props, each read from its own file.
+  { name: "town", query: "at=5,-2&turn=-35&pitch=-8" },
 ];
 
 test.use({ viewport: SIZE, deviceScaleFactor: 1 });

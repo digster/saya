@@ -19,7 +19,7 @@ your own without asking you to read saya's source.
 | `saya-wgsl`    | The shared WGSL library, joining WESL shaders at build time, checking shaders in tests                                                               |
 | `saya-post`    | The output pass (exposure, AgX, a grade, a spotlight) and the post-processing passes before it                                                       |
 | `saya-view`    | Cameras (orbit, first person, follow; perspective or orthographic), the frustum, rays, flights and the inspector; no GPU                             |
-| `saya-assets`  | Reading models (GLB), smooth normals, and PNG and JPEG decoded to pixels (`images`); no GPU                                                          |
+| `saya-assets`  | Reading models (one-primitive GLB, or whole glTF files behind `scenes`), smooth normals, PNG and JPEG (`images`); no GPU                             |
 | `saya-run`     | The loop: what an app answers, a runner for a window, a page and a phone's C interface (script half `@saya/run`), and files read by name             |
 | `saya-example` | [The example](saya-example/README.md): a lit box and boulders on a floor, in a window, a page and an iOS app; the template every project starts from |
 | `saya-walk`    | The walk: saya's second example, a yard walked with the keys, the held mouse, a pad or a finger, in three views; shows each part the plan adds       |

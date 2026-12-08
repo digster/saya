@@ -107,6 +107,30 @@ shapes give theirs that way (three's turned over, since three flips pictures as 
 `with_uv_scale` repeats a picture across a mesh. The walk's ground and sign
 (`saya-walk/src/pictures.rs`) are read by name at its start, drawn on planes lit as the rest.
 
+## Whole glTF files (`saya_assets::scenes`)
+
+saya-assets' `scenes` feature reads a whole GLB or `.gltf` with the gltf crate: its nodes (names,
+places, parents, custom `extras` as JSON text), meshes of several primitives (positions, normals,
+the first uv and colour sets, the index; normals made flat where a file has none, strips and fans
+made triangles), materials (colour and texture, metal and roughness, glow, cut-out or blended,
+two-sided, unlit, a texture's uv transform) and textures (pictures decoded as `images` does,
+their filters and wraps). `scenes::load` reads the file and what it names beside itself through
+a `read` of your own, so the same call works on every host:
+
+```rust
+let scene = saya_assets::scenes::load("kenney/town/cart.glb", |name| async move {
+    saya_run::files::read(&name).await.map_err(|e| e.reason)
+})
+.await?;
+for (mesh, world) in scene.placed_meshes() { /* each primitive, placed by `world` */ }
+```
+
+A file that needs what saya doesn't read is refused saying why: a required extension (Draco or
+meshopt compression, Basis textures), points or lines. One that names a file it can't find
+names it. The walk's `src/models.rs` turns each primitive into a `Mesh` and its material into a
+bound group (`src/materials.rs`), and draws hundreds of copies of each, culled, the blended ones
+after everything opaque, furthest first.
+
 ## Sprites (`saya_gfx::sprites`, `saya_gfx::blend`)
 
 A `SpriteBatch` is an instance buffer of `Sprite`s (place and size, light, colour: three `vec4`s),

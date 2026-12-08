@@ -14,8 +14,13 @@
 //! - `images`, behind the feature of its name (the additions plan, checkpoint 5): PNG and JPEG
 //!   decoded to RGBA pixels in Rust, so a window, a page and a phone get the same pixels from the
 //!   same bytes; saya-gfx's `texture` puts them on the GPU.
+//! - `scenes`, behind the feature of its name (the additions plan, checkpoint 6): whole glTF
+//!   files, their nodes, meshes of several primitives, materials and textures, read with the gltf
+//!   crate and whatever they name beside themselves read through the project's own `read`.
 
 pub mod glb;
 #[cfg(feature = "images")]
 pub mod images;
 pub mod normals;
+#[cfg(feature = "scenes")]
+pub mod scenes;

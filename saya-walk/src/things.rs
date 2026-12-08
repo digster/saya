@@ -1,20 +1,22 @@
-//! Things about the floor (the additions plan, checkpoint 4): several hundred copies of the
-//! boulder and of saya-gfx's shapes (boxes, balls, cylinders, cones, capsules), each with a place
-//! of its own, drawn through saya-gfx's instance batches, one call a kind.
+//! Things about the floor (the additions plan, checkpoint 4; the pack's models since checkpoint
+//! 6): several hundred copies of the boulder, each with a place of its own, drawn through
+//! saya-gfx's instance batches, and where Kenney's models are planted ([`scatter`]), which
+//! `src/models.rs` draws. saya-gfx's own box makes the sign's wood, and its capsule stands in for
+//! the walker where the camera isn't their eyes.
 //!
-//! Where they stand is worked out once, from a seed, the same on every platform ([`scatter`]):
-//! clear of the box, the opening place, the way between them and the far boulders, and apart from
-//! one another. Some are scaled unevenly and half the boulders are mirrored, which is what the
-//! transforms' normals and the mirrored pipeline are for. Every frame the copies the camera may
-//! see are kept ([`saya_gfx::instances::cull`], by saya-view's frustum) and written to each kind's
-//! batch, the upright before the mirrored; the shadow pass draws them all, from batches written
-//! once. A capsule stands in for the walker where the camera isn't their eyes.
+//! Where everything stands is worked out once, from a seed, the same on every platform: clear of
+//! the box, the opening place, the way between them, the sign, the town and the far boulders, and
+//! each keeping its room from the rest. Half the boulders are mirrored and each is a little taller
+//! or flatter than its model, which is what the transforms' normals and the mirrored pipeline are
+//! for. Every frame the copies the camera may see are kept ([`saya_gfx::instances::cull`], by
+//! saya-view's frustum) and written to each kind's batch, the upright before the mirrored; the
+//! shadow pass draws them all, from batches written once.
 
 use glam::{Mat4, Quat, Vec2, Vec3};
 use saya_gfx::instances::{Instance, InstanceBatch, cull, upright_first};
 use saya_gfx::mesh::{Mesh, MeshBuffers, MeshVertex};
 use saya_gfx::pipeline::{PipelineBuilder, shader};
-use saya_gfx::shapes::{capsule, cone, cuboid, cylinder, sphere};
+use saya_gfx::shapes::{capsule, cuboid};
 use saya_gfx::target::DEPTH_FORMAT;
 use saya_post::HDR_FORMAT;
 use saya_view::Frustum;
@@ -25,43 +27,19 @@ use crate::{look, scene, shaders};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {
     Boulder,
+    /// saya-gfx's box, a unit high: the sign's board and posts.
     Box,
-    Ball,
-    Cylinder,
-    Cone,
-    Capsule,
 }
 
 impl Kind {
     /// Every kind, in the order they're drawn.
-    pub const ALL: [Kind; 6] = [
-        Kind::Boulder,
-        Kind::Box,
-        Kind::Ball,
-        Kind::Cylinder,
-        Kind::Cone,
-        Kind::Capsule,
-    ];
+    pub const ALL: [Kind; 2] = [Kind::Boulder, Kind::Box];
 
-    /// The library's shapes, which the scatter picks among.
-    const SHAPES: [Kind; 5] = [
-        Kind::Box,
-        Kind::Ball,
-        Kind::Cylinder,
-        Kind::Cone,
-        Kind::Capsule,
-    ];
-
-    /// Its mesh, a unit high and standing on y = 0 (the boulder at its own size, resting there).
+    /// Its mesh, standing on y = 0 (the box a unit high, the boulder at its own size).
     pub fn mesh(self) -> Mesh {
-        let standing = |mesh: Mesh| mesh.transformed(Mat4::from_translation(Vec3::Y * 0.5));
         match self {
             Kind::Boulder => boulder_mesh(),
-            Kind::Box => standing(cuboid(1.0, 1.0, 1.0)),
-            Kind::Ball => standing(sphere(0.5, 24, 16)),
-            Kind::Cylinder => standing(cylinder(0.35, 0.35, 1.0, 20)),
-            Kind::Cone => standing(cone(0.4, 1.0, 20)),
-            Kind::Capsule => standing(capsule(0.25, 0.5, 6, 16)),
+            Kind::Box => cuboid(1.0, 1.0, 1.0).transformed(Mat4::from_translation(Vec3::Y * 0.5)),
         }
     }
 }
@@ -103,10 +81,6 @@ impl Seeded {
     fn between(&mut self, range: [f32; 2]) -> f32 {
         range[0] + (range[1] - range[0]) * self.unit()
     }
-
-    fn pick<T: Copy>(&mut self, items: &[T]) -> T {
-        items[(self.next() % items.len() as u64) as usize]
-    }
 }
 
 /// How far `point` is from the segment `a` to `b`.
@@ -115,80 +89,120 @@ fn distance_to_segment(point: Vec2, a: Vec2, b: Vec2) -> f32 {
     point.distance(a + (b - a) * along.clamp(0.0, 1.0))
 }
 
-/// Whether a thing may stand at `at` on the floor: inside it, and clear of the box, the opening
-/// place, the way between, the sign and the far boulders.
-pub fn may_stand(at: Vec2) -> bool {
-    let edge = scene::FLOOR_HALF - 0.6;
+/// Where the camera following the walker stands at the opening place: behind them, a little
+/// further out than its distance.
+fn behind_the_opening_place() -> Vec2 {
+    let back = Vec2::new(look::OPENING_YAW.sin(), look::OPENING_YAW.cos());
+    Vec2::from(look::OPENING_AT) + back * look::FOLLOW_DISTANCE * 1.1
+}
+
+/// Whether a thing may stand at `at` on the floor, keeping `room` round it: inside the floor, and
+/// clear of the box, the opening place, the way between, the way back to where the following
+/// camera stands, the sign, the town and the far boulders.
+pub fn may_stand(at: Vec2, room: f32) -> bool {
+    let edge = scene::FLOOR_HALF - 0.6 - room;
     let opening = Vec2::from(look::OPENING_AT);
     at.x.abs() < edge
         && at.y.abs() < edge
-        && at.length() > look::CLEAR_ROUND_BOX
-        && at.distance(opening) > look::CLEAR_ROUND_OPENING
-        && at.distance(Vec2::from(look::SIGN_AT)) > look::CLEAR_ROUND_SIGN
-        && distance_to_segment(at, opening, Vec2::ZERO) > look::CLEAR_ALONG_THE_WAY
+        && at.length() > look::CLEAR_ROUND_BOX + room
+        && at.distance(opening) > look::CLEAR_ROUND_OPENING + room
+        && at.distance(Vec2::from(look::SIGN_AT)) > look::CLEAR_ROUND_SIGN + room
+        && at.distance(Vec2::from(look::TOWN_AT)) > look::CLEAR_ROUND_TOWN + room
+        && distance_to_segment(at, opening, Vec2::ZERO) > look::CLEAR_ALONG_THE_WAY + room
+        && distance_to_segment(at, opening, behind_the_opening_place())
+            > look::CLEAR_ALONG_THE_WAY + room
         && look::FAR_BOULDERS.iter().all(|&[x, z, size, _]| {
-            at.distance(Vec2::new(x, z)) > size * look::CLEAR_ROUND_FAR_BOULDERS + 0.5
+            at.distance(Vec2::new(x, z)) > size * look::CLEAR_ROUND_FAR_BOULDERS + 0.5 + room
         })
 }
 
-/// Every thing about the floor, its kind and its copy: the boulders, then the shapes, each where
-/// a thing may stand and at least [`look::SCATTER_SPACING`] from the rest. The same every time.
-pub fn scatter() -> Vec<(Kind, Instance)> {
+/// One of Kenney's models planted: which planting (into [`look::PLANTINGS`]), where on the floor,
+/// its turn about the upright, and how tall it stands.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Planted {
+    pub planting: usize,
+    pub at: Vec2,
+    pub turn: f32,
+    pub height: f32,
+}
+
+/// The yard's scatter: the boulders' copies and the plantings.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Scattered {
+    pub boulders: Vec<Instance>,
+    pub planted: Vec<Planted>,
+}
+
+/// Everything scattered about the floor: the trees first (the roomiest), then the rest of the
+/// plantings in the look's order, then the boulders into the places left, each where a thing may
+/// stand and keeping its room from the rest. The same every time.
+pub fn scatter() -> Scattered {
     let mut numbers = Seeded(look::SCATTER_SEED);
-    let mut taken: Vec<Vec2> = Vec::new();
-    let mut things = Vec::new();
-    // The boulders first, then the shapes, into the places the boulders left.
-    for (boulders, count) in [
-        (true, look::SCATTERED_BOULDERS),
-        (false, look::SCATTERED_SHAPES),
-    ] {
-        let mut placed = 0;
-        // Plenty of tries: a place too near another is tried again elsewhere.
-        for _ in 0..count * 60 {
-            if placed == count {
-                break;
-            }
-            let edge = scene::FLOOR_HALF;
+    let mut taken: Vec<(Vec2, f32)> = Vec::new();
+    let edge = scene::FLOOR_HALF;
+    // A free place keeping `room`, or none after plenty of tries.
+    let place = |numbers: &mut Seeded, taken: &mut Vec<(Vec2, f32)>, room: f32| {
+        for _ in 0..400 {
             let at = Vec2::new(
                 numbers.between([-edge, edge]),
                 numbers.between([-edge, edge]),
             );
-            if !may_stand(at) || taken.iter().any(|t| t.distance(at) < look::SCATTER_SPACING) {
-                continue;
+            if may_stand(at, room) && taken.iter().all(|(t, r)| t.distance(at) >= r + room) {
+                taken.push((at, room));
+                return Some(at);
             }
-            taken.push(at);
-            placed += 1;
-            let turn = Quat::from_rotation_y(numbers.between([0.0, std::f32::consts::TAU]));
-            let place = Vec3::new(at.x, 0.0, at.y);
-            things.push(if boulders {
-                // Every other boulder mirrored, each a little taller or flatter than its model.
-                let size = numbers.between(look::SCATTERED_BOULDER_SIZE);
-                let mirror = if placed % 2 == 0 { -1.0 } else { 1.0 };
-                let scale = Vec3::new(mirror * size, size * numbers.between([0.7, 1.3]), size);
-                let shade = numbers.between([0.8, 1.1]);
-                (
-                    Kind::Boulder,
-                    Instance::placed(scale, turn, place).tinted([shade, shade, shade, 1.0]),
-                )
-            } else {
-                // A shape, its height from the look, a box sometimes stretched into a slab.
-                let kind = numbers.pick(&Kind::SHAPES);
-                let height = numbers.between(look::SCATTERED_SHAPE_SIZE);
-                let across = height * numbers.between([0.6, 1.0]);
-                let scale = match kind {
-                    Kind::Box => Vec3::new(
-                        across * numbers.between([0.8, 2.2]),
-                        height,
-                        across * numbers.between([0.5, 1.0]),
-                    ),
-                    _ => Vec3::new(across, height, across),
-                };
-                let tint = numbers.pick(&look::SHAPE_COLORS);
-                (kind, Instance::placed(scale, turn, place).tinted(tint))
+        }
+        None
+    };
+    let mut order: Vec<usize> = (0..look::PLANTINGS.len()).collect();
+    order.sort_by(|a, b| {
+        look::PLANTINGS[*b]
+            .room
+            .total_cmp(&look::PLANTINGS[*a].room)
+    });
+    let mut planted = Vec::new();
+    for planting in order {
+        let kind = look::PLANTINGS[planting];
+        for _ in 0..kind.count {
+            let Some(at) = place(&mut numbers, &mut taken, kind.room) else {
+                break;
+            };
+            planted.push(Planted {
+                planting,
+                at,
+                turn: numbers.between([0.0, std::f32::consts::TAU]),
+                height: numbers.between(kind.height),
             });
         }
     }
-    things
+    let mut boulders = Vec::new();
+    for placed in 1..=look::SCATTERED_BOULDERS {
+        let Some(at) = place(&mut numbers, &mut taken, look::BOULDER_ROOM) else {
+            break;
+        };
+        // Every other boulder mirrored, each a little taller or flatter than its model.
+        let turn = Quat::from_rotation_y(numbers.between([0.0, std::f32::consts::TAU]));
+        let size = numbers.between(look::SCATTERED_BOULDER_SIZE);
+        let mirror = if placed % 2 == 0 { -1.0 } else { 1.0 };
+        let scale = Vec3::new(mirror * size, size * numbers.between([0.7, 1.3]), size);
+        let shade = numbers.between([0.8, 1.1]);
+        boulders.push(
+            Instance::placed(scale, turn, Vec3::new(at.x, 0.0, at.y))
+                .tinted([shade, shade, shade, 1.0]),
+        );
+    }
+    Scattered { boulders, planted }
+}
+
+/// Where a piece of the town stands in the world: the town's place, turn and scale, then the
+/// piece's own place and quarter turns in kit units.
+pub fn town_place(piece: &look::Piece) -> Mat4 {
+    let [x, z] = look::TOWN_AT;
+    Mat4::from_translation(Vec3::new(x, 0.0, z))
+        * Mat4::from_rotation_y(look::TOWN_TURN)
+        * Mat4::from_scale(Vec3::splat(look::TOWN_SCALE))
+        * Mat4::from_translation(Vec3::from(piece.at))
+        * Mat4::from_rotation_y(f32::from(piece.quarters) * std::f32::consts::FRAC_PI_2)
 }
 
 /// Where the sign stands on the floor, turned to face the opening place: its own space's origin
@@ -271,7 +285,11 @@ impl Things {
         frame_layout: &wgpu::BindGroupLayout,
         shadow_layout: &wgpu::BindGroupLayout,
     ) -> Self {
-        let mut scattered = scatter();
+        let mut scattered: Vec<(Kind, Instance)> = scatter()
+            .boulders
+            .into_iter()
+            .map(|boulder| (Kind::Boulder, boulder))
+            .collect();
         scattered.extend(sign_parts());
         let copies = Kind::ALL
             .iter()
@@ -406,44 +424,90 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_scatter_is_the_same_every_time_and_has_every_thing_asked_for() {
-        let things = scatter();
-        assert_eq!(things, scatter());
-        let boulders = things.iter().filter(|(k, _)| *k == Kind::Boulder).count();
-        assert_eq!(boulders, look::SCATTERED_BOULDERS);
-        assert_eq!(
-            things.len(),
-            look::SCATTERED_BOULDERS + look::SCATTERED_SHAPES
-        );
-        for kind in Kind::SHAPES {
-            assert!(things.iter().any(|(k, _)| *k == kind), "{kind:?}");
+    fn the_scatter_is_the_same_every_time_and_has_everything_asked_for() {
+        let scattered = scatter();
+        assert_eq!(scattered, scatter());
+        assert_eq!(scattered.boulders.len(), look::SCATTERED_BOULDERS);
+        for (index, planting) in look::PLANTINGS.iter().enumerate() {
+            let planted: Vec<&Planted> = scattered
+                .planted
+                .iter()
+                .filter(|p| p.planting == index)
+                .collect();
+            assert_eq!(planted.len(), planting.count, "{}", planting.file);
+            for p in planted {
+                assert!((planting.height[0]..=planting.height[1]).contains(&p.height));
+            }
         }
-        // Half the boulders mirrored, and no shape.
-        let mirrored = things.iter().filter(|(_, i)| i.mirrored()).count();
+        // Half the boulders mirrored.
+        let mirrored = scattered.boulders.iter().filter(|i| i.mirrored()).count();
         assert_eq!(mirrored, look::SCATTERED_BOULDERS / 2);
     }
 
     #[test]
-    fn every_thing_stands_on_the_floor_clear_of_the_way_and_apart() {
-        let things = scatter();
-        let places: Vec<Vec2> = things
+    fn everything_stands_on_the_floor_clear_of_the_way_keeping_its_room() {
+        let scattered = scatter();
+        let mut places: Vec<(Vec2, f32)> = scattered
+            .boulders
             .iter()
-            .map(|(_, i)| {
+            .map(|i| {
                 let t = i.translation();
                 assert_eq!(t.y, 0.0);
-                Vec2::new(t.x, t.z)
+                (Vec2::new(t.x, t.z), look::BOULDER_ROOM)
             })
             .collect();
-        for (i, a) in places.iter().enumerate() {
-            assert!(may_stand(*a), "{a}");
-            for b in &places[i + 1..] {
-                assert!(a.distance(*b) >= look::SCATTER_SPACING, "{a} and {b}");
+        places.extend(
+            scattered
+                .planted
+                .iter()
+                .map(|p| (p.at, look::PLANTINGS[p.planting].room)),
+        );
+        for (i, (a, room_a)) in places.iter().enumerate() {
+            assert!(may_stand(*a, *room_a), "{a}");
+            for (b, room_b) in &places[i + 1..] {
+                assert!(a.distance(*b) >= room_a + room_b - 1e-5, "{a} and {b}");
             }
         }
-        // The opening view of the box, the floor the walk's check reads, and the sign, are clear.
-        assert!(!may_stand(Vec2::new(-1.0, 3.0)));
-        assert!(!may_stand(Vec2::from(look::OPENING_AT)));
-        assert!(!may_stand(Vec2::from(look::SIGN_AT)));
+        // The opening view of the box, the floor the walk's check reads, the sign and the town,
+        // are clear.
+        for clear in [
+            Vec2::new(-1.0, 3.0),
+            Vec2::from(look::OPENING_AT),
+            Vec2::from(look::SIGN_AT),
+            Vec2::from(look::TOWN_AT),
+            behind_the_opening_place(),
+        ] {
+            assert!(!may_stand(clear, 0.0), "{clear}");
+        }
+    }
+
+    #[test]
+    fn the_town_stands_round_its_place_inside_its_clear_ground() {
+        for piece in look::TOWN {
+            let at = town_place(piece).transform_point3(Vec3::ZERO);
+            let from = Vec2::new(at.x, at.z).distance(Vec2::from(look::TOWN_AT));
+            assert!(
+                from < look::CLEAR_ROUND_TOWN - 0.5,
+                "{} at {from} m",
+                piece.file
+            );
+            let edge = scene::FLOOR_HALF - 0.5;
+            assert!(
+                at.x.abs() < edge && at.z.abs() < edge,
+                "{} off the floor",
+                piece.file
+            );
+            assert!(at.y.abs() < 1e-4 || piece.at[1] > 0.0, "{}", piece.file);
+        }
+        // Its front (+Z, unturned) faces the opening place, near enough.
+        let unturned = look::Piece {
+            file: "",
+            at: [0.0; 3],
+            quarters: 0,
+        };
+        let front = town_place(&unturned).transform_vector3(Vec3::Z).normalize();
+        let toward = (Vec2::from(look::OPENING_AT) - Vec2::from(look::TOWN_AT)).normalize();
+        assert!(front.x * toward.x + front.z * toward.y > 0.99);
     }
 
     #[test]
@@ -460,12 +524,9 @@ mod tests {
     }
 
     #[test]
-    fn each_kind_stands_on_the_floor_a_unit_high() {
-        for kind in Kind::SHAPES {
-            let bounds = kind.mesh().bounds();
-            assert!(bounds.min.y.abs() < 1e-5, "{kind:?}: {bounds:?}");
-            assert!((bounds.max.y - 1.0).abs() < 1e-5, "{kind:?}: {bounds:?}");
-        }
+    fn each_kind_stands_on_the_floor() {
+        let bounds = Kind::Box.mesh().bounds();
+        assert!(bounds.min.y.abs() < 1e-5 && (bounds.max.y - 1.0).abs() < 1e-5);
         assert!(Kind::Boulder.mesh().bounds().min.y.abs() < 1e-5);
     }
 }

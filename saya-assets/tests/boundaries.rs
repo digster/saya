@@ -17,6 +17,10 @@ const ALLOWED: &[(&str, &str)] = &[
         "zune-jpeg",
         "JPEG decoded to pixels, behind `images` (the additions plan, A6)",
     ),
+    (
+        "gltf",
+        "whole glTF files read, behind `scenes` (the additions plan, A5)",
+    ),
 ];
 
 #[test]

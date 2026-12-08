@@ -16,8 +16,8 @@ crate-type = ["cdylib", "rlib"]
 saya-gfx.workspace = true
 saya-post.workspace = true
 saya-view.workspace = true
-# Models, and since checkpoint 5 the ground's and the sign's pictures, decoded in Rust.
-saya-assets = { workspace = true, features = ["images"] }
+# Models: the boulder, whole glTF files (checkpoint 6) and pictures (checkpoint 5), read in Rust.
+saya-assets = { workspace = true, features = ["images", "scenes"] }
 wgpu.workspace = true
 bytemuck.workspace = true
 glam.workspace = true

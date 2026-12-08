@@ -1,6 +1,7 @@
 // The walk's scene, the example's: the box, the boulder and the floor, lit by the sun (a directional light with its
 // shadow) and by the sky all round, and the sky drawn behind them, into the scene's linear HDR
-// light; and the things about the floor, copies of saya-gfx's meshes lit the same way. The post-processing and the output pass take it from there.
+// light; the things about the floor, copies of saya-gfx's meshes lit the same way; and textured
+// surfaces with their materials (the ground, the sign, Kenney's models). The post-processing and the output pass take it from there.
 //
 // The scene's alpha is its glow mask, as saya-post's bloom reads it: the sun's disc glows (1),
 // nothing else does (0).
@@ -91,22 +92,33 @@ fn things_vs(vertex: MeshIn, instance: Instance) -> VertexOut {
     return out;
 }
 
-/// A picture on a surface (the additions plan, checkpoint 5): the ground's gravel and the sign,
-/// read by name at the start (`src/pictures.rs`). Its colour is sRGB, which the texture's format
-/// turns to linear light as it's sampled.
-@group(1) @binding(0) var picture: texture_2d<f32>;
-@group(1) @binding(1) var picture_sampler: sampler;
+/// A material (`src/materials.rs`; the additions plan, checkpoints 5 and 6): the ground's gravel,
+/// the sign, and every material of Kenney's files. Its Rust twin is `MaterialBlock`, which a test
+/// holds to the same layout.
+struct MaterialBlock {
+    /// Linear RGBA, multiplied by the texture's, the vertices' and the copy's tint.
+    base_color: vec4f,
+    /// rgb: the glow it adds.
+    emissive: vec4f,
+    /// x: roughness; y: the alpha below which it's cut out (0 for none); z: 1 where it's blended.
+    params: vec4f,
+}
+
+@group(1) @binding(0) var<uniform> material: MaterialBlock;
+/// Its texture (one white pixel where it has none), sRGB, read back as linear light.
+@group(1) @binding(1) var material_texture: texture_2d<f32>;
+@group(1) @binding(2) var material_sampler: sampler;
 
 struct TexturedOut {
     @builtin(position) clip: vec4f,
     @location(0) world: vec3f,
     @location(1) normal: vec3f,
-    /// rgb: the tint the picture's colour is multiplied by; a: the surface's roughness.
+    /// The vertices' colour times the copy's tint.
     @location(2) color: vec4f,
     @location(3) uv: vec2f,
 }
 
-/// A copy of a mesh with a picture on it, placed by its transform as the things are.
+/// A copy of a textured mesh, placed by its transform as the things are.
 @vertex
 fn textured_vs(vertex: MeshIn, instance: Instance) -> TexturedOut {
     let model = instance_model(instance);
@@ -120,11 +132,23 @@ fn textured_vs(vertex: MeshIn, instance: Instance) -> TexturedOut {
     return out;
 }
 
+/// A material lit as everything else: cut out below its cut-off, its back faces (where they're
+/// drawn) lit as its front, its glow added. Opaque, it leaves the glow mask alone (0); blended,
+/// its alpha is the blend's.
 @fragment
-fn textured_fs(input: TexturedOut) -> @location(0) vec4f {
-    let albedo = textureSample(picture, picture_sampler, input.uv).rgb * input.color.rgb;
-    let lit = lit_surface(input.world, normalize(input.normal), albedo, input.color.a, input.clip.xy);
-    return vec4f(lit, 0.0);
+fn textured_fs(input: TexturedOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+    let texel = textureSample(material_texture, material_sampler, input.uv);
+    let color = material.base_color * input.color * texel;
+    if (material.params.y > 0.0 && color.a < material.params.y) {
+        discard;
+    }
+    var normal = normalize(input.normal);
+    if (!front) {
+        normal = -normal;
+    }
+    let lit = lit_surface(input.world, normal, color.rgb, material.params.x, input.clip.xy)
+        + material.emissive.rgb;
+    return vec4f(lit, select(0.0, color.a, material.params.z > 0.5));
 }
 
 @fragment

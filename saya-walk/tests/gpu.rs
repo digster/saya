@@ -204,21 +204,32 @@ fn every_view_draws_the_box_and_v_changes_between_them() {
     assert_eq!(driver.app().view(), WalkView::FirstPerson, "round again");
 }
 
+/// The things and the models' parts a driven walk drew last, and how many there are in all.
+fn seen(driver: &Driver<Walk>) -> (usize, usize) {
+    let (things, all_things) = driver.app().things_seen();
+    let (parts, all_parts) = driver.app().models_seen();
+    (things as usize + parts as usize, all_things + all_parts)
+}
+
 #[test]
 fn the_camera_draws_only_the_things_it_may_see() {
-    // From the opening place, looking along the floor: some of the things about it, not all.
+    // From the opening place, looking along the floor: some of the boulders and of Kenney's
+    // models' parts, not all.
     let Some(mut driver) = driven(Options::default()) else {
         return;
     };
     capture(&mut driver);
-    let (ahead, total) = driver.app().things_seen();
+    let (_, things) = driver.app().things_seen();
     assert_eq!(
-        total,
-        look::SCATTERED_BOULDERS + look::SCATTERED_SHAPES + saya_walk::things::sign_parts().len(),
-        "every thing scattered, and the sign's wood, is kept"
+        things,
+        look::SCATTERED_BOULDERS + saya_walk::things::sign_parts().len(),
+        "every boulder scattered, and the sign's wood, is kept"
     );
+    let (_, parts) = driver.app().models_seen();
+    assert!(parts > 200, "{parts} copies of the models' parts");
+    let (ahead, total) = seen(&driver);
     assert!(
-        ahead > 50 && (ahead as usize) < total * 2 / 3,
+        ahead > 30 && ahead < total * 2 / 3,
         "{ahead} of {total} seen ahead"
     );
     // Looking down at their feet, far fewer; from above, a part of the floor's.
@@ -229,7 +240,7 @@ fn the_camera_draws_only_the_things_it_may_see() {
         return;
     };
     capture(&mut down);
-    let (at_feet, _) = down.app().things_seen();
+    let (at_feet, _) = seen(&down);
     assert!(
         at_feet < ahead / 4,
         "{at_feet} at their feet, {ahead} ahead"
@@ -241,12 +252,9 @@ fn the_camera_draws_only_the_things_it_may_see() {
         return;
     };
     capture(&mut above);
-    let (below, _) = above.app().things_seen();
-    assert!(
-        below > 0 && (below as usize) < total,
-        "{below} of {total} below"
-    );
-    eprintln!("things drawn of {total}: {ahead} ahead, {at_feet} at the feet, {below} from above");
+    let (below, _) = seen(&above);
+    assert!(below > 0 && below < total, "{below} of {total} below");
+    eprintln!("drawn of {total}: {ahead} ahead, {at_feet} at the feet, {below} from above");
 }
 
 #[test]

@@ -192,7 +192,26 @@ test("reads its pictures by name, fetched from assets/ beside the page", async (
   const { saya, errors } = await open(page, "/?offscreen");
   expect(saya.ready).toBe(true);
   expect(errors).toEqual([]);
-  expect(fetched.toSorted()).toEqual(["/assets/ground.jpg 200", "/assets/sign.png 200"]);
+  expect(fetched).toContain("/assets/ground.jpg 200");
+  expect(fetched).toContain("/assets/sign.png 200");
+  // Kenney's models (checkpoint 6), and the palette each town file names beside itself.
+  expect(fetched).toContain("/assets/kenney/nature/tree_oak.glb 200");
+  expect(fetched).toContain("/assets/kenney/town/Textures/colormap.png 200");
+  expect(fetched.filter((f) => f.startsWith("/assets/kenney/")).length).toBeGreaterThan(40);
+  expect(fetched.filter((f) => !f.endsWith(" 200"))).toEqual([]);
+});
+
+test("a model missing from assets/, or a file it names beside itself, stops the walk saying which", async ({
+  page,
+}) => {
+  for (const missing of ["kenney/nature/tree_oak.glb", "kenney/town/Textures/colormap.png"]) {
+    await page.route(`**/assets/${missing}`, (route) => route.fulfill({ status: 404, body: "" }));
+    const { saya } = await open(page, "/?offscreen");
+    expect(saya.ready).toBe(false);
+    expect(saya.error).toContain(missing);
+    expect(saya.error).toContain("HTTP 404");
+    await page.unroute(`**/assets/${missing}`);
+  }
 });
 
 test("a picture missing from assets/ stops the walk, saying which", async ({ page }) => {

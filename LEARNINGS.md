@@ -62,6 +62,30 @@ Rubirium (github.com/digster/rubirium, whose own LEARNINGS.md keeps them with th
   from the target folder with only the `SIMCTL_CHILD_`-prefixed environment passed through, so
   `CARGO_MANIFEST_DIR` isn't set and nothing is beside the binary: `pnpm check:ios` gives each
   crate's binaries `SAYA_ASSETS`, one crate at a time so each gets its own folder.
+- **`@builtin(front_facing)` counts against the inter-stage limit.** The walk's textured fragment
+  shader took four locations and `front_facing`, and wgpu 31 refused all three of its pipelines
+  ("found 4 user-defined fragment shader input variables, which exceeds the limit (4)" with a
+  deduction for `FrontFacing`); the failed submit then read back as an all-white capture, sky
+  included. saya-wgsl's suite counts the built-in and named the fix, but only once run: run
+  `cargo test --test shaders` before the first capture after a shader change.
+- **Measure a kit's pieces before laying them out.** Kenney's roof pieces looked alike by name: a
+  `roof-gable-end` has a gable wall at +X and a hip at −X, a `roof-gable` a wall at both ends.
+  Two guesses at quarter turns gave an M-shaped roof; counting each piece's normals (which way its
+  vertical faces and slopes point) settled it in one step.
+- **A pack's site may not be reachable from the cloud, and its mirror may be.** kenney.nl and
+  poly.pizza answered 403 here, Quaternius's packs are Google Drive folders whose files said
+  "Quota exceeded", and OpenGameArt carried Kenney's own CC0 zips. Check each file's licence in
+  the zip itself (`License.txt`), and note where it came from beside it.
+- **A file's material numbers aren't always meant.** Kenney's Nature Kit marks every material
+  fully metal (`metallicFactor` 1) and lists `KHR_materials_unlit` without applying it; a
+  renderer honouring the metal would draw its trees dark. Read what's there faithfully
+  (saya-assets does) and decide in the renderer what to draw (the walk lights all as non-metal).
+- **A start that reads files is paid again at every lost device.** Headless Chromium's software GPU
+  loses a live page's device about once a second, and the walk's start began fetching, parsing and
+  decoding 44 files in an unoptimised module (the town's palette 15 times): it spent most of each
+  second starting, and a held W walked 0.25 m where 2.5 was due. The walk keeps what it has read
+  for its restarts (files don't change while a page is open), and saya-assets' `scenes::Loader`
+  decodes a picture several files name once; the suite went from 3.2 to 1.3 minutes.
 - **A test that's meant to catch a mistake is run once with the mistake in.** The instances GPU
   test passed first time; drawing the mirrored copies with the upright pipeline, then dropping the
   cofactor matrix's sign, each failed it at the mirrored copy, so it holds what it says.

@@ -92,14 +92,12 @@ pub const FAR_BOULDERS: [[f32; 4]; 8] = [
     [-11.0, 7.5, 1.5, 5.0],
 ];
 
-/// Things about the floor (the additions plan, checkpoint 4): copies of the boulder and of
-/// saya-gfx's shapes, each with a place of its own (`src/things.rs`). How many of each, a
-/// boulder's size and a shape's height (smallest and largest), and how far apart any two stand.
-pub const SCATTERED_BOULDERS: usize = 300;
-pub const SCATTERED_SHAPES: usize = 140;
+/// Boulders about the floor (the additions plan, checkpoint 4): copies of the boulder, each with a
+/// place of its own (`src/things.rs`). How many, their size (smallest and largest), and how far
+/// each keeps clear round it.
+pub const SCATTERED_BOULDERS: usize = 100;
 pub const SCATTERED_BOULDER_SIZE: [f32; 2] = [0.18, 0.55];
-pub const SCATTERED_SHAPE_SIZE: [f32; 2] = [0.3, 0.8];
-pub const SCATTER_SPACING: f32 = 0.8;
+pub const BOULDER_ROOM: f32 = 0.4;
 /// Where nothing is placed: round the box and the boulder beside it, round the opening place, and
 /// along the way between, so the first view of the box stays open; and round each far boulder,
 /// this many times its size.
@@ -108,15 +106,114 @@ pub const CLEAR_ROUND_OPENING: f32 = 2.2;
 pub const CLEAR_ALONG_THE_WAY: f32 = 1.4;
 pub const CLEAR_ROUND_FAR_BOULDERS: f32 = 0.9;
 /// The scatter's seed: the same yard every run, on every platform.
-pub const SCATTER_SEED: u64 = 0x5a7a_0004;
-/// The shapes' colours (linear rgb) and roughness (a), painted, matte to semi-gloss.
-pub const SHAPE_COLORS: [[f32; 4]; 6] = [
-    [0.62, 0.16, 0.12, 0.55],
-    [0.14, 0.36, 0.55, 0.45],
-    [0.80, 0.62, 0.20, 0.60],
-    [0.22, 0.45, 0.25, 0.70],
-    [0.55, 0.50, 0.46, 0.85],
-    [0.36, 0.22, 0.48, 0.50],
+pub const SCATTER_SEED: u64 = 0x5a7a_0006;
+
+/// One of Kenney's models planted about the yard (the additions plan, checkpoint 6): its file
+/// under `assets/`, how many copies, how tall each stands (smallest and largest, metres), and how
+/// far each keeps clear round it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Planting {
+    pub file: &'static str,
+    pub count: usize,
+    pub height: [f32; 2],
+    pub room: f32,
+}
+
+const fn planting(file: &'static str, count: usize, height: [f32; 2], room: f32) -> Planting {
+    Planting {
+        file,
+        count,
+        height,
+        room,
+    }
+}
+
+/// What's planted: trees, rocks and stones, bushes, grass, flowers and mushrooms, logs and
+/// stumps, from Kenney's Nature Kit.
+pub const PLANTINGS: &[Planting] = &[
+    planting("kenney/nature/tree_default.glb", 5, [3.5, 5.5], 1.0),
+    planting("kenney/nature/tree_default_fall.glb", 4, [3.5, 5.5], 1.0),
+    planting("kenney/nature/tree_oak.glb", 5, [3.0, 4.5], 1.0),
+    planting("kenney/nature/tree_oak_dark.glb", 4, [3.0, 4.5], 1.0),
+    planting("kenney/nature/tree_detailed.glb", 4, [3.5, 5.0], 1.0),
+    planting("kenney/nature/tree_fat.glb", 4, [2.5, 3.5], 1.0),
+    planting("kenney/nature/tree_tall.glb", 4, [4.5, 6.5], 0.9),
+    planting("kenney/nature/tree_simple.glb", 4, [4.0, 6.0], 0.8),
+    planting("kenney/nature/tree_pineDefaultA.glb", 5, [5.0, 7.0], 0.9),
+    planting("kenney/nature/tree_pineRoundA.glb", 4, [4.0, 6.0], 0.9),
+    planting(
+        "kenney/nature/tree_pineTallA_detailed.glb",
+        4,
+        [5.5, 7.5],
+        0.8,
+    ),
+    planting("kenney/nature/rock_largeA.glb", 4, [0.5, 0.9], 0.7),
+    planting("kenney/nature/rock_largeB.glb", 4, [0.7, 1.2], 0.7),
+    planting("kenney/nature/rock_tallA.glb", 3, [1.2, 2.0], 0.6),
+    planting("kenney/nature/rock_smallA.glb", 6, [0.25, 0.45], 0.35),
+    planting("kenney/nature/rock_smallFlatA.glb", 5, [0.08, 0.15], 0.35),
+    planting("kenney/nature/stone_largeA.glb", 3, [0.5, 0.9], 0.7),
+    planting("kenney/nature/stone_tallA.glb", 3, [1.0, 1.8], 0.6),
+    planting("kenney/nature/plant_bush.glb", 8, [0.5, 0.8], 0.4),
+    planting("kenney/nature/plant_bushLarge.glb", 6, [0.7, 1.1], 0.45),
+    planting("kenney/nature/plant_bushDetailed.glb", 6, [0.8, 1.2], 0.45),
+    planting("kenney/nature/grass_large.glb", 12, [0.35, 0.6], 0.3),
+    planting("kenney/nature/flower_redA.glb", 8, [0.3, 0.45], 0.2),
+    planting("kenney/nature/flower_yellowA.glb", 8, [0.3, 0.45], 0.2),
+    planting("kenney/nature/mushroom_red.glb", 5, [0.18, 0.3], 0.2),
+    planting("kenney/nature/mushroom_tanGroup.glb", 5, [0.2, 0.32], 0.2),
+    planting("kenney/nature/log.glb", 4, [0.35, 0.5], 0.6),
+    planting("kenney/nature/log_stack.glb", 2, [0.6, 0.9], 0.7),
+    planting("kenney/nature/stump_round.glb", 5, [0.35, 0.5], 0.4),
+];
+
+/// The town (the additions plan, checkpoint 6): a small house of the Fantasy Town Kit's wall and
+/// roof pieces and its props, each read from its own file. Where it stands on the floor (x, z),
+/// its turn about the upright (radians: its front, +Z, toward the opening place), how many metres
+/// a unit of the kit is, and how far round it the yard is kept clear.
+pub const TOWN_AT: [f32; 2] = [8.0, -8.5];
+pub const TOWN_TURN: f32 = -0.42;
+pub const TOWN_SCALE: f32 = 2.2;
+pub const CLEAR_ROUND_TOWN: f32 = 7.5;
+
+/// One piece of the town: its file, its place in kit units (x, z, and its height for a roof),
+/// and its turn in quarters (a wall stands on its cell's +X edge: one quarter puts it on −Z, two
+/// on −X, three on +Z).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Piece {
+    pub file: &'static str,
+    pub at: [f32; 3],
+    pub quarters: u8,
+}
+
+const fn piece(file: &'static str, at: [f32; 3], quarters: u8) -> Piece {
+    Piece { file, at, quarters }
+}
+
+/// The house at the back of its ground, two cells along x with its door to the front (+Z), and
+/// its props before it and to its sides.
+pub const TOWN: &[Piece] = &[
+    piece("kenney/town/wall-door.glb", [-0.5, 0.0, -1.0], 3),
+    piece("kenney/town/wall-window-glass.glb", [0.5, 0.0, -1.0], 3),
+    piece("kenney/town/wall-window-shutters.glb", [0.5, 0.0, -1.0], 0),
+    piece("kenney/town/wall-window-shutters.glb", [-0.5, 0.0, -1.0], 2),
+    piece("kenney/town/wall.glb", [-0.5, 0.0, -1.0], 1),
+    piece("kenney/town/wall-window-shutters.glb", [0.5, 0.0, -1.0], 1),
+    piece("kenney/town/roof-gable.glb", [-0.5, 1.0, -1.0], 0),
+    piece("kenney/town/roof-gable.glb", [0.5, 1.0, -1.0], 0),
+    piece("kenney/town/chimney.glb", [0.5, 1.0, -1.0], 0),
+    piece("kenney/town/fountain-round.glb", [0.0, 0.0, 1.4], 0),
+    piece("kenney/town/stall-red.glb", [-2.0, 0.0, 0.2], 1),
+    piece("kenney/town/stall-bench.glb", [-2.0, 0.0, 1.1], 0),
+    piece("kenney/town/cart.glb", [2.0, 0.0, 0.0], 1),
+    piece("kenney/town/wheel.glb", [2.3, 0.0, -0.9], 0),
+    piece("kenney/town/lantern.glb", [-1.1, 0.0, -0.2], 0),
+    piece("kenney/town/lantern.glb", [1.1, 0.0, -0.2], 0),
+    piece("kenney/town/banner-red.glb", [-1.3, 0.0, -0.9], 0),
+    piece("kenney/town/fence.glb", [-1.6, 0.0, 2.4], 1),
+    piece("kenney/town/fence.glb", [1.6, 0.0, 2.4], 1),
+    piece("kenney/town/hedge.glb", [-2.6, 0.0, -1.0], 0),
+    piece("kenney/town/hedge.glb", [2.6, 0.0, -1.0], 0),
 ];
 
 /// The ground (the additions plan, checkpoint 5): `assets/ground.jpg`, read by name at the start,
