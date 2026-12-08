@@ -56,3 +56,9 @@ i cant comment on the plan.
 - On "Compressed textures" in other ideas: Evaluate this for the current plan.
 - On "Particles by the thousand, moved on the GPU" in other ideas: Evaluate this for the current plan.
 - On A14's other way, "Upgrade first, so the new code is written once, against 31": use this.
+
+## 401. 2026-12-08
+
+(A comment in the same thread on "Particles by the thousand, moved on the GPU", in answer to my weighing it and leaving it out.)
+
+no, let's move it to the gpu.

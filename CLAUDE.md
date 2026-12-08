@@ -35,15 +35,15 @@ says how the parts fit.
 
 saya's own plans are in `docs/plan/`. The first is the additions plan
 (`docs/plan/library-additions-plan.html`): what a small 3D game still needs from the library, in
-eleven checkpoints built in the cloud, the first of them the move to wgpu 31, and one on the
+twelve checkpoints built in the cloud, the first of them the move to wgpu 31, and one on the
 user's Mac at the end, with an engine-lite layer, Windows and Android listed for future
 consideration. It's a proposal until the user approves it:
-build nothing of it before. Its decisions are A1 to A15, and a comment that means it says
+build nothing of it before. Its decisions are A1 to A16, and a comment that means it says
 "additions plan, checkpoint 3". Once it's approved:
 
 - Go from one checkpoint to the next without waiting for the user, and say at each what was built,
   what was checked and what's left for their Mac. Every check that needs the Mac, a phone or a pad
-  waits for checkpoint 12, and nothing is tagged before it.
+  waits for checkpoint 13, and nothing is tagged before it.
 - Shape a part for saya, not round Rubirium. Write each change that would reach Rubirium into
   `docs/upgrading.md`, in the commit that makes it: what changed, what a project does to follow,
   and where Rubirium would feel it. Rubirium's repository isn't edited: adapting it is a separate
