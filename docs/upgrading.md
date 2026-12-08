@@ -152,6 +152,24 @@ modifiers)` and `KeyEvent::release(code)`.
 - **To look at**: nothing draws differently. Rubirium could later draw its bodies as instances of
   one `MeshBuffers` rather than its own per-body buffers, which is its choice.
 
+### A project's own files (checkpoint 5)
+
+- **What changed**: a project reads its own files by name, `saya_run::files::read(name)`, from
+  its `assets/` folder: beside a window's binary or the crate's folder under cargo, fetched beside
+  a page, from an iOS app's bundle. For that, `saya serve` mounts `assets/` at `/assets/` and
+  reloads the page when it changes; `saya build` copies it to `web/assets/`; and the template's
+  iOS app copies it into the bundle (`ios/Config/copy-assets.sh`, a Run Script phase after its
+  sources). The template's `.gitignore` leaves out `web/assets/`.
+- **What a project does**: nothing, until it wants a file by name. A project made from 0.3's
+  template that does, on iOS, copies the example's `ios/Config/copy-assets.sh` beside its own and
+  adds the Run Script phase that runs it (the example's `project.pbxproj`, "Copy the assets"), and
+  adds `web/assets/` to its `.gitignore`.
+- **Rubirium**: doesn't build with `saya serve` or `saya build` (its lab's dev server takes only
+  `@saya/tools/build` and `@saya/tools/watch`), so nothing changes; its own `assets/` folders are
+  untouched.
+- **To look at**: a project whose page served files of its own from `web/assets/` finds
+  `saya serve` serving its `assets/` folder there instead, and `saya build` writing over them.
+
 ### The shadows module's text (checkpoint 7)
 
 - **What changed**: saya-wgsl's `shadows` gained the cascaded lookup (`Cascades`, `cascade_lit`,
@@ -168,3 +186,28 @@ modifiers)` and `KeyEvent::release(code)`.
   recorded again. Compare its native captures before and after first, as its LEARNINGS says.
 - **To look at**: nothing draws differently. The cascades are there for Rubirium's larger scenes
   when it wants them: `saya_gfx::shadow::cascades` and a `CascadeBlock` in its frame's block.
+
+### New, to take or leave
+
+What 0.4 adds that changes nothing a project has, by crate, with where each is described; those
+Rubirium might want are marked ◆.
+
+- **saya-run**: files by name (`files::read`, above); pads (`App::pads`, gilrs in the window behind
+  `pads`, the browser's on a page, the C interface's `pads` call for an iOS shell's
+  GameController), with the held mouse (`App::pointer_lock`, `locked`, `motion`) and the whole screen
+  (`App::fullscreen`). ◆ Rubirium's lab could take the held mouse for its inspector.
+- **saya-view**: `Camera` (perspective or orthographic, whoever steers it) with its `Frustum`,
+  `FirstPersonCamera` and `FollowCamera` (checkpoint 3).
+- **saya-gfx**: `mesh` and `shapes` (box, plane, sphere, cylinder, cone, capsule), `instances`
+  (copies in one call, culled by the caller's test) (checkpoint 4); `texture` (checkpoint 5);
+  `shadow::cascades` and `CascadeBlock` (checkpoint 7); `SceneTargets::multisampled`,
+  `DepthResolve`, `PipelineBuilder::samples` (checkpoint 8); `overlay`, `text` behind its feature,
+  `lines` (checkpoint 9); `skin` (checkpoint 10). ◆ Instances for Rubirium's bodies drawn per
+  body today; ◆ MSAA, cheaper than TRAA on a phone's GPU; ◆ cascades, should its scenes grow.
+- **saya-wgsl**: `transforms` (checkpoint 4); `shadows::cascaded_lit`, `lights::spot_light`,
+  `fog`, `facets` (checkpoint 7); `skin` (checkpoint 10).
+- **saya-assets**: `images` (PNG and JPEG, checkpoint 5); `scenes` (whole glTF files, checkpoint 6) and `rigs` with it (checkpoint 10).
+- **@saya/tools**: `saya serve` and `saya build` take a project's `assets/` (above).
+- **The guide**: its walked yard (`saya-guide/9-a-walked-yard.md`), from a new project to keys,
+  copies and a picture; and the walk (`saya-walk`), saya's second example, where every part above
+  is shown working in a window, a page and an iOS app.

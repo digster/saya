@@ -14,11 +14,12 @@ needs is here, and the rest is in the doc comments of the crates' public items.
 | [Getting started](1-getting-started.md)      | Installing what's needed, making a project, its four commands, its folders     |
 | [A frame](2-a-frame.md)                      | The app a project writes once, and the runners that drive it on each platform |
 | [Shaders](3-shaders.md)                      | WESL files, the one-call build, saya's shader library, checking shaders        |
-| [Drawing](4-drawing.md)                      | The device, targets, shadows, the sky's light, post-processing, sprites, far cards, models, the builders |
+| [Drawing](4-drawing.md)                      | The device, targets and MSAA, shadows and cascades, the sky's light, fog, post-processing, meshes and copies, pictures, glTF files and rigs, what's drawn over the frame, sprites, far cards, the camera, the builders |
 | [Hosts](5-hosts.md)                          | The desktop window, the page, the iOS app, and what each does differently     |
 | [Testing](6-testing.md)                      | The crate's tests, GPU tests, the stills on a software GPU                     |
 | [Lessons](7-lessons.md)                      | What wgpu, WebGPU, browsers and iOS taught along the way                       |
 | [A second example](8-a-second-example.md)    | From a new project to a scene of your own, step by step                        |
+| [A walked yard](9-a-walked-yard.md)          | From a new project to a scene you walk through: keys, a hundred copies, a picture underfoot |
 
 Read 1, then 8, to have a scene of your own running; read 2 to 6 as you change more of it.
 

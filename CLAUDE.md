@@ -99,9 +99,10 @@ console, outside `cli.js`.
 ## The guide
 
 `saya-guide/`. A change to saya's API or to how a project works updates the page that describes
-it, and a change to the example keeps the walk-through (`8-a-second-example.md`) quoting code a
-made project has: `saya-tools/test/guide.test.ts` fails when a step's "find" block no longer
-matches. Shader tests use saya-wgsl's `ShaderSuite` and `assert_same_layout!`; a crate's build
+it, and a change to the example keeps the walk-throughs (`8-a-second-example.md`,
+`9-a-walked-yard.md`) quoting code a made project has: `saya-tools/test/guide.test.ts` and
+`guide-yard.test.ts` fail when a step's "find" block no longer matches, the second also when the
+walk's shader code it quotes changes. Shader tests use saya-wgsl's `ShaderSuite` and `assert_same_layout!`; a crate's build
 script is `saya_wgsl::join::build(SHADERS, &[])`.
 
 ## Releases
