@@ -22,3 +22,10 @@ i will check later, you can mark it done for now. i have also created https://gi
 ## 395. 2026-12-07
 
 I want to create a low-poly 3d game. Let me know if the tools in the repo are good enough to use to create one, and if not, what things are missing.
+
+## 396. 2026-12-08
+
+* Considering saya as a graphics library, what missing pieces would you suggest to add(you have already suggested a few good additions above, would be nice to consolidate again with any other missing things)?
+* Considering another set of suggestions for an engine-lite sort of library, what would be some good additions?
+* saya's proposition is of a graphics library first, not a game engine, but we are also exploring to sort of make it a game engine-lite sort of library that is good enough to make  low poly/simple sort of 3D games. I would expect a lot of the other mature libs to do the heavy lifting for the other bits and pieces. saya's main draw is that it works cross-platform on web and mobile. 
+* Also, let me know if any of the new things would break [Rubyrium](https://github.com/digster/rubirium).
