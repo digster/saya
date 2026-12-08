@@ -68,3 +68,9 @@ no, let's move it to the gpu.
 (A comment in the same thread, after particles moved on the GPU had been planned as a checkpoint.)
 
 Actually, on reconsideration, let's go with your original decision and keep it out.
+
+## 403. 2026-12-08
+
+(A comment in the same thread, on the offer of a few thousand leaves placed on the CPU.)
+
+ok, i will take the smaller offer.
