@@ -5,16 +5,36 @@
 
 use glam::Vec2;
 use saya_run::{
-    App, Code, Drawn, KeyEvent, Pad, Phase, Pointer, PointerKind, Readback, Start, View,
+    App, Code, Drawing, Drawn, KeyEvent, Pad, Phase, Pointer, PointerKind, Readback, Start, View,
 };
 
 use crate::{Antialias, Options, View as WalkView, Walk, look};
+
+/// The drawing for `view`, at most `max_ratio` pixels a point, and fewer where that would hold more
+/// than `max_pixels`, though never fewer than `min_ratio` (nor more than the view's own ratio,
+/// where that's below it). Pixels go as the square of the ratio, so the ratio falls by the square
+/// root of the share over.
+fn drawing_for(view: View, min_ratio: f64, max_ratio: f64, max_pixels: f64) -> Drawing {
+    let full = view.drawing(max_ratio);
+    let drawn = f64::from(full.width) * f64::from(full.height);
+    if drawn <= max_pixels {
+        return full;
+    }
+    let full_ratio = f64::from(full.pixel_ratio);
+    let within = full_ratio * (max_pixels / drawn).sqrt();
+    view.drawing(within.max(min_ratio.min(full_ratio)))
+}
 
 impl App for Walk {
     type Setup = Options;
 
     async fn start(start: Start, options: Options) -> Result<Self, String> {
-        let drawing = start.view.drawing(look::MAX_PIXEL_RATIO);
+        let drawing = drawing_for(
+            start.view,
+            look::MIN_PIXEL_RATIO,
+            look::MAX_PIXEL_RATIO,
+            look::MAX_PIXELS,
+        );
         let mut walk = Walk::new(
             start.instance,
             start.surface,
@@ -48,7 +68,12 @@ impl App for Walk {
     }
 
     fn resize(&mut self, view: View) {
-        let drawing = view.drawing(look::MAX_PIXEL_RATIO);
+        let drawing = drawing_for(
+            view,
+            look::MIN_PIXEL_RATIO,
+            look::MAX_PIXEL_RATIO,
+            look::MAX_PIXELS,
+        );
         Walk::resize(self, drawing.width, drawing.height, drawing.pixel_ratio);
         self.set_insets(view.insets);
     }
@@ -367,6 +392,59 @@ mod tests {
 
     fn words<'a>(list: &[(&'a str, Option<&'a str>)]) -> Result<Options, String> {
         options_from(list.iter().copied())
+    }
+
+    /// A budget of pixels lowers the pixels a point only where the view would pass it, and the
+    /// drawing then holds no more than the budget (to the rounding of its sides).
+    #[test]
+    fn a_budget_of_pixels_lowers_the_pixels_a_point() {
+        let pixels = |d: saya_run::Drawing| f64::from(d.width) * f64::from(d.height);
+        // The iPad Air the numbers came from, upright: 820 × 1180 points at 2×, 3.9 million
+        // pixels; within a million it draws at a little over one pixel a point.
+        let ipad = View::new(820.0, 1180.0, 2.0);
+        let ipad_drawing = drawing_for(ipad, 1.0, 2.0, 1.0e6);
+        assert!(
+            (ipad_drawing.pixel_ratio - 1.015).abs() < 0.01,
+            "{ipad_drawing:?}"
+        );
+        assert!(pixels(ipad_drawing) <= 1.0e6 * 1.005, "{ipad_drawing:?}");
+        // An iPhone, 402 × 874 points at 3×: it keeps more of its sharpness.
+        let phone = drawing_for(View::new(402.0, 874.0, 3.0), 1.0, 2.0, 1.0e6);
+        assert!((phone.pixel_ratio - 1.687).abs() < 0.01, "{phone:?}");
+        assert!(pixels(phone) <= 1.0e6 * 1.005, "{phone:?}");
+        // The walk's window on a Mac, 960 × 600 points at 2× (2.3 million), within two million.
+        let window = drawing_for(View::new(960.0, 600.0, 2.0), 1.0, 2.0, 2.0e6);
+        assert!((window.pixel_ratio - 1.863).abs() < 0.01, "{window:?}");
+        assert!(pixels(window) <= 2.0e6 * 1.005, "{window:?}");
+        // A view already within the budget draws at its full ratio, as with no budget at all.
+        let small = View::new(400.0, 300.0, 2.0);
+        assert_eq!(drawing_for(small, 1.0, 2.0, 1.0e6), small.drawing(2.0));
+        assert_eq!(
+            drawing_for(ipad, 1.0, 2.0, f64::INFINITY),
+            ipad.drawing(2.0)
+        );
+        // A view with no size yet draws one pixel, as `View::drawing` gives it.
+        let none = View::new(0.0, 0.0, 2.0);
+        assert_eq!(drawing_for(none, 1.0, 2.0, 1.0e6), none.drawing(2.0));
+    }
+
+    /// The budget lowers the pixels a point no further than the floor: a view past the budget even
+    /// at one pixel a point draws at one and holds more than the budget, rather than blur.
+    #[test]
+    fn a_budget_stops_at_one_pixel_a_point() {
+        // Safari's window on the 5K screen the page's numbers came from: 2304 × 1180 points of
+        // page at 2×, 10.9 million pixels. Two million would be 0.86 pixels a point; it draws at
+        // one, 2.7 million.
+        let safari = View::new(2304.0, 1180.0, 2.0);
+        let drawing = drawing_for(safari, 1.0, 2.0, 2.0e6);
+        assert_eq!(drawing, safari.drawing(1.0), "{drawing:?}");
+        assert_eq!((drawing.width, drawing.height), (2304, 1180));
+        // A screen of one pixel a point already, past the budget: as it is, never above its own.
+        let plain = View::new(2304.0, 1180.0, 1.0);
+        assert_eq!(drawing_for(plain, 1.0, 2.0, 2.0e6), plain.drawing(2.0));
+        // A screen coarser than the floor keeps its own ratio: the floor never raises a drawing.
+        let coarse = View::new(2304.0, 1180.0, 0.5);
+        assert_eq!(drawing_for(coarse, 1.0, 2.0, 2.0e5), coarse.drawing(2.0));
     }
 
     #[test]

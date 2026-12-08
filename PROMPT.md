@@ -108,3 +108,23 @@ yes, tag and push it
 ## 410. 2026-12-08
 
 tag pushed
+
+## 411. 2026-12-08
+
+My iPad is connected. Read the last session’s notes and continue the remainder of the plan.
+
+## 412. 2026-12-08
+
+signed in, account shows in Xcode
+
+## 413. 2026-12-08
+
+trusted it, iPad is unlocked
+
+## 414. 2026-12-08
+
+No controller
+
+## 415. 2026-12-08
+
+I have attached the Safari screenshots in the order they were asked for. The walk timeline is in the downloads. For ipad, walking is usually 16.7 ms and about 200 frames and while rotating the camera it depends on the scene and how fast it moves, it's again 16.7 ms and between 100 to 250 frames.

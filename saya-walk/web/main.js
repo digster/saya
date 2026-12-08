@@ -23,9 +23,13 @@ const fatal = document.querySelector("#fatal");
  * (`?post=off`, `?at=x,z`, `?turn=degrees`, `?pitch=degrees`) is the walk's to read, in Rust
  * (`src/app.rs`). */
 const offscreen = new URLSearchParams(location.search).has("offscreen");
-/** The most device pixels a CSS pixel is drawn with, as the walk's `MAX_PIXEL_RATIO`: an
- * offscreen capture is drawn at this size. */
+/** The most device pixels a CSS pixel is drawn with, the fewest the budget lowers that to, and the
+ * most pixels the drawing holds, as the walk's `MAX_PIXEL_RATIO`, `MIN_PIXEL_RATIO` and
+ * `MAX_PIXELS` off iOS (`src/look.rs`): an offscreen capture is drawn at the size the walk would
+ * draw the page. */
 const MAX_PIXEL_RATIO = 2;
+const MIN_PIXEL_RATIO = 1;
+const MAX_PIXELS = 2e6;
 
 /** Shows why the walk can't run, in place of the drawing. */
 function fail(error) {
@@ -46,9 +50,15 @@ function fail(error) {
 let filled = [];
 
 /** An offscreen capture's size in device pixels: the canvas's CSS size at the screen's scale,
- * capped, as the walk draws. */
+ * capped, and lowered toward one pixel a point where it would hold more than the budget, as the
+ * walk draws (`drawing_for` in `src/app.rs`). */
 function captureSize({ width, height, scale }) {
-  const ratio = Math.min(scale, MAX_PIXEL_RATIO);
+  const full = Math.min(scale, MAX_PIXEL_RATIO);
+  const drawn = width * full * height * full;
+  const ratio =
+    drawn <= MAX_PIXELS
+      ? full
+      : Math.max(full * Math.sqrt(MAX_PIXELS / drawn), Math.min(MIN_PIXEL_RATIO, full));
   return {
     width: Math.max(1, Math.round(width * ratio)),
     height: Math.max(1, Math.round(height * ratio)),

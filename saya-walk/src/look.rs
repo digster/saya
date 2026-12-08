@@ -30,6 +30,32 @@ pub const SKY_SIZE: u32 = 128;
 /// no more (a 3× phone draws at 2×).
 pub const MAX_PIXEL_RATIO: f64 = 2.0;
 
+/// The fewest pixels a point [`MAX_PIXELS`] lowers the drawing to: one, never coarser than a plain
+/// screen. A view past the budget even at one pixel a point (a big window, a whole 5K screen)
+/// draws at one and asks more of the GPU, rather than blur.
+pub const MIN_PIXEL_RATIO: f64 = 1.0;
+
+/// The most pixels the drawing holds: where the view would pass them, it draws fewer pixels a
+/// point (down to [`MIN_PIXEL_RATIO`]) and is stretched to the view (the additions plan,
+/// checkpoint 12). A frame's cost goes with its pixels, everywhere it was measured.
+///
+/// On iOS a million. An iPad Air (A14) drew the walk in about 12 ms of GPU a million pixels: 50 ms
+/// at its full 2× (3.9 million, 20 frames a second, nearly 30 ms of it the occlusion), 11.5 ms at
+/// 1× (a steady 60, with room). A million keeps 60 there, and leaves a phone, fewer points on a
+/// faster GPU, more of its sharpness (an iPhone of 402 × 874 points draws at 1.7×).
+///
+/// Elsewhere, a desktop's window and a page, two million. On an M4 Pro, in a window of 2304 × 1269
+/// points: Safari drew the page at 2× (10.9 million pixels) in 60 ms a frame, the GPU busy the
+/// whole second though the page's own script took under 1 ms of each, and at one pixel a point
+/// (2.7 million) in a steady 16.7, about 14 ms of it the GPU's; the walk's own window drew at 2×
+/// in 26 ms and at one pixel a point in a steady 16.6, about 8 ms the GPU's. Two million leaves
+/// the walk's usual window (960 × 600 points) at 1.86×, where it has room. A page can't tell a
+/// phone's GPU from a desktop's, so a phone's browser takes this number too.
+#[cfg(target_os = "ios")]
+pub const MAX_PIXELS: f64 = 1.0e6;
+#[cfg(not(target_os = "ios"))]
+pub const MAX_PIXELS: f64 = 2.0e6;
+
 /// The output pass's exposure (1 leaves the light as it is).
 pub const EXPOSURE: f32 = 1.0;
 /// Each cascade's shadow map's texels a side, and the soft filter's radius in texels.

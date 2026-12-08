@@ -102,6 +102,39 @@ Rubirium (github.com/digster/rubirium, whose own LEARNINGS.md keeps them with th
   second starting, and a held W walked 0.25 m where 2.5 was due. The walk keeps what it has read
   for its restarts (files don't change while a page is open), and saya-assets' `scenes::Loader`
   decodes a picture several files name once; the suite went from 3.2 to 1.3 minutes.
+- **On iOS, nothing that touches a layer runs on a thread of its own** (checkpoint 12). The C
+  runner ran a start on a short-lived 8 MB thread (`saya-work`); configuring the surface sets the
+  `CAMetalLayer`'s properties, which opens Core Animation's implicit transaction on that thread,
+  and a thread without a run loop commits it as it ends (`CA::Transaction::release_thread` in
+  `_pthread_exit`). The commit laid out UIKit's text-effects window, there because the view was
+  first responder for a keyboard, from that thread, and iPadOS 26.5 threw "Modifications to the
+  layout engine must not be performed from a background thread" 3 ms after "saya walk ready". The
+  simulator's UI tests had passed every time: only a device showed it. The console's stack has
+  no symbols; the device's crash report does, and names the thread:
+  `xcrun devicectl device info files --domain-type systemCrashLogs`, then `device copy from`, and
+  read `threads[].frames[].symbol` in the `.ips` JSON. A large stack goes on the calling thread
+  instead (`stacker::grow`), which keeps everything where UIKit expects it.
+- **A frame's time on a device says little when the display caps it.** The walk's readout eases
+  the time between display-link frames, held at 60 Hz, so a reading of 16.7 ms says only that it
+  keeps up. Metal's HUD shows the GPU's own time each frame beside it: launch with
+  `MTL_HUD_ENABLED=1` in the environment (`devicectl device process launch -e` takes it as JSON),
+  and `devicectl device capture screenshot` brings the screen back to read. On the iPad, 50.4 ms
+  of GPU against 50.4 ms between frames said the GPU alone held it back.
+- **Compare two hosts' frame times at the same pixels.** Round 1 set Safari's 75 ms against the
+  walk's window's 16.7 and read Safari as slow; Safari's window was nearly five times the size, at
+  2× about 11 million pixels against 2.3. At the same window the native walk took 26 ms and Safari
+  60, and at one pixel a point both held 60. Read the canvas's size with the time.
+- **On a Mac, GPU time per process is in the I/O registry.** `ioreg -r -c AGXDeviceUserClient -a`
+  gives each Metal client's creating process and its `accumulatedGPUTime` in ns; sampled a second
+  apart, near 1000 ms a second means that process holds the GPU busy. Safari draws in its GPU
+  process (`com.apple.WebKit.GPU`), so the page's GPU time shows there, beside its 2% CPU. No
+  Instruments, no permission. Safari's own timeline only covers the page: its script took 0.85 ms
+  a frame, and its screenshots instrument slowed frames from 60 ms to 138.
+- **The walk's key tests hold a key by the clock, and fail on the Mac.** Two of `tests/walk/page.spec.ts`'s
+  tests hold W for 1 s or 600 ms and ask for a distance walked; the walk steps at most 0.25 s a
+  frame, and on a Mac SwiftShader draws its frame more slowly than that, so the walker goes
+  less far (0 to 0.6 m against more than 1). They pass in the Linux container. On the Mac, read
+  them as the machine's, not the change's: run them at the change's parent to tell.
 - **A test that's meant to catch a mistake is run once with the mistake in.** The instances GPU
   test passed first time; drawing the mirrored copies with the upright pipeline, then dropping the
   cofactor matrix's sign, each failed it at the mirrored copy, so it holds what it says.
