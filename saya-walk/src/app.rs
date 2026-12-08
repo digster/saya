@@ -78,7 +78,7 @@ impl App for Walk {
     }
 
     /// W, A, S and D (by their place), the arrows, Q and E, and Shift steer; F asks for the whole
-    /// screen or stops asking; V changes the view.
+    /// screen or stops asking; V changes the view; G draws surfaces as facets or not.
     fn key(&mut self, event: KeyEvent) -> bool {
         let pressed = event.down && !event.modifiers.repeat;
         match event.code {
@@ -93,6 +93,13 @@ impl App for Walk {
                 if pressed {
                     let next = self.view().next();
                     self.set_view(next);
+                }
+                true
+            }
+            Code::KeyG => {
+                if pressed {
+                    let facets = !self.facets();
+                    self.set_facets(facets);
                 }
                 true
             }
@@ -149,15 +156,16 @@ impl App for Walk {
             yaw: Some(walker.yaw()),
             pitch: Some(walker.pitch()),
             view: self.view(),
+            facets: self.facets(),
             ..*options
         }
     }
 }
 
-/// Reads `--no-post`, `--at x,z`, `--turn degrees`, `--pitch degrees` and `--view name` (the
-/// window's), or `post=off`, `at=x,z`, `turn=degrees`, `pitch=degrees` and `view=name` (the
-/// page's query, already split), into the options. A turn is to the left of facing −Z; a pitch
-/// up; a view `first`, `follow` or `above`.
+/// Reads `--no-post`, `--at x,z`, `--turn degrees`, `--pitch degrees`, `--view name` and
+/// `--facets` (the window's), or `post=off`, `at=x,z`, `turn=degrees`, `pitch=degrees`,
+/// `view=name` and `facets=on` (the page's query, already split), into the options. A turn is to
+/// the left of facing −Z; a pitch up; a view `first`, `follow` or `above`.
 fn options_from<'a>(
     words: impl Iterator<Item = (&'a str, Option<&'a str>)>,
 ) -> Result<Options, String> {
@@ -167,6 +175,9 @@ fn options_from<'a>(
         match (name, value) {
             ("post", Some("off")) | ("no-post", None) => options.post = false,
             ("post", Some(_)) => {}
+            ("facets", None | Some("on")) => options.facets = true,
+            ("facets", Some("off")) => options.facets = false,
+            ("facets", Some(text)) => return Err(format!("facets are on or off, not {text}")),
             ("at", Some(text)) => options.at = Some(place_of(text)?),
             ("turn", Some(text)) => options.yaw = Some(degrees_of(text)?.to_radians()),
             ("pitch", Some(text)) => options.pitch = Some(degrees_of(text)?.to_radians()),
@@ -214,15 +225,16 @@ mod window {
 
     impl WindowApp for Walk {
         const NAME: &'static str = "saya-walk";
-        const USAGE: &'static str =
-            "[--no-post] [--at x,z] [--turn degrees] [--pitch degrees] [--view first|follow|above]";
+        const USAGE: &'static str = "[--no-post] [--at x,z] [--turn degrees] [--pitch degrees] [--view first|follow|above] \
+             [--facets]";
         const TITLE: &'static str = env!("CARGO_PKG_NAME");
         const HINT: &'static str = "Click to look round with the mouse, W A S D to walk, Shift to \
-                                    run, a gamepad's sticks, V for another view, F for the whole \
-                                    screen; Esc lets go of the mouse, then closes.";
+                                    run, a gamepad's sticks, V for another view, G for facets, F \
+                                    for the whole screen; Esc lets go of the mouse, then closes.";
         const CHECK_SIZE: (u32, u32) = (320, 200);
 
-        /// `--no-post`, and `--at`, `--turn` and `--pitch` with their values.
+        /// `--no-post` and `--facets`, and `--at`, `--turn`, `--pitch` and `--view` with their
+        /// values.
         fn setup(args: &[String]) -> Result<Options, String> {
             let mut words = Vec::new();
             let mut args = args.iter();
@@ -283,8 +295,8 @@ mod window {
 impl saya_run::web::WebApp for Walk {
     const NAME: &'static str = "saya-walk";
 
-    /// `post=off`, `at=x,z`, `turn=degrees` and `pitch=degrees` from the page's address (commas
-    /// may come encoded).
+    /// `post=off`, `at=x,z`, `turn=degrees`, `pitch=degrees`, `view=name` and `facets=on` from
+    /// the page's address (commas may come encoded).
     fn setup(query: &str) -> Result<Options, String> {
         let decoded = query.replace("%2C", ",").replace("%2c", ",");
         options_from(
@@ -317,16 +329,20 @@ mod tests {
         ])
         .unwrap();
         assert!(!options.post);
+        assert!(!options.facets);
         assert_eq!(options.at, Some([2.0, -3.5]));
         assert!((options.yaw.unwrap() - std::f32::consts::FRAC_PI_2).abs() < 1e-6);
         let page = words(&[
             ("post", Some("off")),
             ("pitch", Some("-10")),
             ("view", Some("above")),
+            ("facets", Some("on")),
             ("offscreen", None),
         ])
         .unwrap();
         assert!(!page.post);
+        assert!(page.facets);
+        assert!(words(&[("--facets", None)]).unwrap().facets);
         assert!(page.pitch.unwrap() < 0.0);
         assert_eq!(page.view, WalkView::Above);
     }
@@ -342,6 +358,11 @@ mod tests {
                 .contains("above")
         );
         assert!(words(&[("--pitch", None)]).unwrap_err().contains("--pitch"));
+        assert!(
+            words(&[("facets", Some("maybe"))])
+                .unwrap_err()
+                .contains("maybe")
+        );
         assert!(words(&[("--seed", None)]).unwrap_err().contains("seed"));
     }
 }

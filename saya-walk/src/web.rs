@@ -1,7 +1,8 @@
 //! saya's walk in a page (the additions plan, checkpoint 2): the WebAssembly module's bindings,
 //! made by saya-run's page runner for the walk's app (`src/app.rs`), which `@saya/run` drives.
 //! Beside the runner's own bindings, a few of the walk's, for the page's report and its tests:
-//! where the walker is and which way they look, the adapter, the frames drawn, and the device
+//! where the walker is and which way they look, where a point of the world falls on a drawing,
+//! whether facets are drawn, the leaves' draws, the adapter, the frames drawn, and the device
 //! lost on purpose.
 
 use wasm_bindgen::prelude::*;
@@ -20,6 +21,34 @@ impl WebWalk {
                 let walker = app.walker();
                 let eye = walker.eye();
                 vec![eye.x, eye.y, eye.z, walker.yaw(), walker.pitch()]
+            })
+            .unwrap_or_default()
+    }
+
+    /// Where the world's point (`x`, `y`, `z`) falls on a drawing `width` × `height` pixels
+    /// big, from its top left; empty while the walk starts again.
+    #[wasm_bindgen(js_name = pixelOf)]
+    pub fn pixel_of(&self, x: f32, y: f32, z: f32, width: u32, height: u32) -> Vec<f32> {
+        self.page()
+            .with_app(|app| {
+                let at = app.to_pixels(glam::Vec3::new(x, y, z), (width, height));
+                vec![at.x, at.y]
+            })
+            .unwrap_or_default()
+    }
+
+    /// Whether surfaces are drawn as facets.
+    pub fn facets(&self) -> bool {
+        self.page().with_app(Walk::facets).unwrap_or(false)
+    }
+
+    /// The draws and the triangles the leaves took in the last frame or capture.
+    #[wasm_bindgen(js_name = leavesDrawn)]
+    pub fn leaves_drawn(&self) -> Vec<f64> {
+        self.page()
+            .with_app(|app| {
+                let (draws, triangles) = app.leaves_drawn();
+                vec![f64::from(draws), triangles as f64]
             })
             .unwrap_or_default()
     }

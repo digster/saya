@@ -151,3 +151,20 @@ modifiers)` and `KeyEvent::release(code)`.
   `PositionNormal`s itself and needn't change.
 - **To look at**: nothing draws differently. Rubirium could later draw its bodies as instances of
   one `MeshBuffers` rather than its own per-body buffers, which is its choice.
+
+### The shadows module's text (checkpoint 7)
+
+- **What changed**: saya-wgsl's `shadows` gained the cascaded lookup (`Cascades`, `cascade_lit`,
+  `cascaded_lit`), and its soft filter moved out of `shadow_lit` into `soft_shadow`, which both
+  lookups share. `shadow_lit` takes what it took and returns what it returned: the same taps,
+  the same disc, the same bias, so it draws the same. The example's captures before and after the
+  move are byte for byte the same, and its stills are unchanged. But every shader that imports
+  `shadows` now has different text, and so a different fingerprint.
+- **What a project does**: nothing to build. A project that holds its shaders' fingerprints (as
+  Rubirium does) records them again, in a commit of its own that shows its frames unchanged.
+- **Rubirium**: `rubi-render/shaders/frame.wesl:14` imports `shadows::{shadow_lit, pixel_angle}`,
+  so every shader lit through the frame (about thirty) moves in `rubi-render/tests/fingerprints.txt`
+  and `shaders_match_their_fingerprints` (`rubi-render/tests/shaders.rs:117`) fails until they're
+  recorded again. Compare its native captures before and after first, as its LEARNINGS says.
+- **To look at**: nothing draws differently. The cascades are there for Rubirium's larger scenes
+  when it wants them: `saya_gfx::shadow::cascades` and a `CascadeBlock` in its frame's block.

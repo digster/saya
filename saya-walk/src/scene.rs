@@ -14,8 +14,9 @@ use crate::look;
 pub const BOX_SIZE: f32 = 1.0;
 const BOX_RADIUS: f64 = 0.08;
 const BOX_SEGMENTS: usize = 4;
-/// Half the floor's side: a square 30 metres across, centred under the box, to walk about on.
-pub const FLOOR_HALF: f32 = 15.0;
+/// Half the floor's side: a square 100 metres across, centred under the box, to walk about on
+/// (30 until the additions plan's checkpoint 7).
+pub const FLOOR_HALF: f32 = 50.0;
 
 /// The box's colour (linear) and roughness: a warm orange plastic.
 const BOX_COLOR: [f32; 4] = [0.80, 0.30, 0.08, 0.45];
@@ -95,12 +96,6 @@ pub fn boulder_vertices() -> Vec<Vertex> {
         .collect()
 }
 
-/// The radius of a sphere at the origin round everything that casts or catches a shadow: the
-/// floor's corners, with room to spare.
-pub fn radius() -> f32 {
-    FLOOR_HALF * std::f32::consts::SQRT_2 + 0.1
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -120,15 +115,5 @@ mod tests {
             assert!(v.position[0].abs() <= BOX_SIZE / 2.0 + 1e-5);
             assert!(v.position[2].abs() <= BOX_SIZE / 2.0 + 1e-5);
         }
-    }
-
-    #[test]
-    fn every_vertex_lies_inside_the_shadow_sphere() {
-        let r = radius();
-        assert!(
-            vertices()
-                .iter()
-                .all(|v| glam::Vec3::from(v.position).length() < r)
-        );
     }
 }

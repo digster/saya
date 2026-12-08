@@ -17,8 +17,8 @@
 //! The walk says where each copy of a model stands ([`Models::place`]); a copy of a model is a copy
 //! of each of its parts, moved by the copy's transform after the part's own. Every frame the copies
 //! the camera may see are kept, part by part (saya-gfx's `cull`, by the part's sphere), the
-//! blended ones ordered furthest first; the shadow pass draws every opaque part's copies, from
-//! batches written once.
+//! blended ones ordered furthest first; and for each of the sun's cascades (checkpoint 7), the
+//! opaque copies its map may hold, by its own box.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -74,7 +74,8 @@ struct Part {
     local: Mat4,
     material: usize,
     all: Vec<Instance>,
-    shadow: InstanceBatch<Instance>,
+    /// The copies each of the sun's cascades may hold, one batch a cascade.
+    shadows: Vec<InstanceBatch<Instance>>,
     seen: InstanceBatch<Instance>,
 }
 
@@ -104,6 +105,7 @@ pub struct Models {
     materials: Vec<Material>,
     shadow_pipeline: wgpu::RenderPipeline,
     seen: u32,
+    cast: u32,
 }
 
 /// The sampling a file's texture asks for: its filter, and its u wrap for both axes.
@@ -210,6 +212,7 @@ impl Models {
             materials,
             shadow_pipeline,
             seen: 0,
+            cast: 0,
         })
     }
 
@@ -312,7 +315,7 @@ impl Models {
                     local,
                     material: first + material,
                     all: Vec::new(),
-                    shadow: InstanceBatch::new(device, name, 1),
+                    shadows: Vec::new(),
                     seen: InstanceBatch::new(device, name, 1),
                 });
             }
@@ -335,12 +338,7 @@ impl Models {
     }
 
     /// Stands `copies` (a model by index, its transform, its tint) about the yard, from now on.
-    pub fn place(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        copies: &[(usize, Mat4, [f32; 4])],
-    ) {
+    pub fn place(&mut self, copies: &[(usize, Mat4, [f32; 4])]) {
         for (index, model) in self.models.iter_mut().enumerate() {
             for part in &mut model.parts {
                 part.all = copies
@@ -348,34 +346,52 @@ impl Models {
                     .filter(|(m, _, _)| *m == index)
                     .map(|(_, place, tint)| Instance::new(*place * part.local, *tint))
                     .collect();
-                // A blended part casts no shadow (water, glass).
-                if self.materials[part.material].seen != Seen::Blended {
-                    part.shadow.write(device, queue, &part.all);
-                }
             }
         }
     }
 
-    /// Keeps the copies `frustum` may see, the blended ordered furthest from `eye` first.
+    /// Keeps the copies `frustum` may see, the blended ordered furthest from `eye` first, and
+    /// for each of the sun's cascades (by its box, `cascades`) the opaque copies its map may
+    /// hold: a blended part casts no shadow (water, glass).
     pub fn update(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         frustum: &Frustum,
         eye: Vec3,
+        cascades: &[Frustum],
     ) {
         self.seen = 0;
+        self.cast = 0;
         for model in &mut self.models {
             for part in &mut model.parts {
+                let blended = self.materials[part.material].seen == Seen::Blended;
                 let mut seen = part.all.clone();
                 cull(&mut seen, part.mesh.sphere(), |centre, radius| {
                     frustum.sees_sphere(centre, radius)
                 });
-                if self.materials[part.material].seen == Seen::Blended {
+                if blended {
                     back_to_front(&mut seen, eye);
                 }
                 part.seen.write(device, queue, &seen);
                 self.seen += seen.len() as u32;
+
+                while part.shadows.len() < cascades.len() {
+                    part.shadows
+                        .push(InstanceBatch::new(device, &model.name, 1));
+                }
+                for (shadow, cascade) in part.shadows.iter_mut().zip(cascades) {
+                    let mut cast = if blended {
+                        Vec::new()
+                    } else {
+                        part.all.clone()
+                    };
+                    cull(&mut cast, part.mesh.sphere(), |centre, radius| {
+                        cascade.sees_sphere(centre, radius)
+                    });
+                    shadow.write(device, queue, &cast);
+                    self.cast += cast.len() as u32;
+                }
             }
         }
     }
@@ -404,14 +420,21 @@ impl Models {
         }
     }
 
-    /// Draws every opaque part's copies into the sun's shadow map.
-    pub fn draw_shadows(&self, pass: &mut wgpu::RenderPass<'_>) {
+    /// Draws the opaque copies cascade `cascade`'s map may hold into it.
+    pub fn draw_shadows(&self, pass: &mut wgpu::RenderPass<'_>, cascade: usize) {
         pass.set_pipeline(&self.shadow_pipeline);
         for part in self.models.iter().flat_map(|m| &m.parts) {
-            if self.materials[part.material].seen != Seen::Blended {
-                part.shadow.draw(pass, &part.mesh);
+            if let Some(shadow) = part.shadows.get(cascade)
+                && shadow.count() > 0
+            {
+                shadow.draw(pass, &part.mesh);
             }
         }
+    }
+
+    /// The copies of parts the last update kept for the sun's cascades, all together.
+    pub fn cast(&self) -> u32 {
+        self.cast
     }
 
     /// The copies of parts the scene pass draws now.

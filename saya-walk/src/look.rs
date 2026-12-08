@@ -2,6 +2,7 @@
 //! example keeps its own. The light is the example's; the camera is a walker's, and the floor is
 //! wide enough to walk about on.
 
+use saya_gfx::shadow::CascadeSettings;
 use saya_post::post::{Bloom, Occlusion, PostSettings};
 
 /// Toward the sun, before it's made unit length: low (about 23° up), from the left and in front
@@ -31,9 +32,25 @@ pub const MAX_PIXEL_RATIO: f64 = 2.0;
 
 /// The output pass's exposure (1 leaves the light as it is).
 pub const EXPOSURE: f32 = 1.0;
-/// The shadow map's texels a side, and the soft filter's radius in texels.
+/// Each cascade's shadow map's texels a side, and the soft filter's radius in texels.
 pub const SHADOW_MAP_SIZE: u32 = 2048;
 pub const SHADOW_FILTER_TEXELS: f32 = 2.0;
+/// The sun's cascades (the additions plan, checkpoint 7): three rings of the view, shadows out to
+/// 70 m, the near rings thin, each blending into the next over its last sixth, and casters up to
+/// 30 m above a ring still casting into it (the tallest tree is under 8).
+pub const CASCADES: CascadeSettings = CascadeSettings {
+    count: 3,
+    reach: 70.0,
+    split: 0.75,
+    blend: 0.15,
+    caster_reach: 30.0,
+};
+
+/// Fog (checkpoint 7): how thick it is at the ground (per metre), how fast it thins with height,
+/// and its colour, the sky's at the horizon, so the yard's edge fades into the sky.
+pub const FOG_DENSITY: f32 = 0.009;
+pub const FOG_FALLOFF: f32 = 0.08;
+pub const FOG_COLOR: [f32; 3] = [0.55, 0.62, 0.72];
 
 /// Where the walker stands at the start (x, z on the floor), facing the box: turned a little to
 /// the right (radians, positive to the left) and looking a little down.
@@ -82,20 +99,20 @@ pub const BOULDER_SCALE: f32 = 1.0;
 /// Far boulders, drawn as far cards (the same model baked once into an atlas of views): each at
 /// (x, z) on the floor, its size and its turn, spread over the floor for the walker to come up to.
 pub const FAR_BOULDERS: [[f32; 4]; 8] = [
-    [-4.4, -3.6, 1.6, 0.3],
-    [3.9, -4.6, 2.1, 1.7],
-    [-4.9, 2.6, 1.3, 2.9],
-    [1.2, -5.2, 1.1, 4.1],
-    [-9.5, -8.0, 2.4, 0.9],
-    [10.5, -2.5, 1.8, 2.2],
-    [8.0, 9.0, 2.0, 3.3],
-    [-11.0, 7.5, 1.5, 5.0],
+    [-15.4, -12.6, 3.2, 0.3],
+    [13.6, -16.1, 4.2, 1.7],
+    [-17.2, 9.1, 2.6, 2.9],
+    [4.2, -30.0, 3.3, 4.1],
+    [-33.2, -28.0, 4.8, 0.9],
+    [36.7, -8.8, 3.6, 2.2],
+    [28.0, 31.5, 4.0, 3.3],
+    [-38.5, 26.2, 3.0, 5.0],
 ];
 
 /// Boulders about the floor (the additions plan, checkpoint 4): copies of the boulder, each with a
 /// place of its own (`src/things.rs`). How many, their size (smallest and largest), and how far
 /// each keeps clear round it.
-pub const SCATTERED_BOULDERS: usize = 100;
+pub const SCATTERED_BOULDERS: usize = 260;
 pub const SCATTERED_BOULDER_SIZE: [f32; 2] = [0.18, 0.55];
 pub const BOULDER_ROOM: f32 = 0.4;
 /// Where nothing is placed: round the box and the boulder beside it, round the opening place, and
@@ -106,7 +123,7 @@ pub const CLEAR_ROUND_OPENING: f32 = 2.2;
 pub const CLEAR_ALONG_THE_WAY: f32 = 1.4;
 pub const CLEAR_ROUND_FAR_BOULDERS: f32 = 0.9;
 /// The scatter's seed: the same yard every run, on every platform.
-pub const SCATTER_SEED: u64 = 0x5a7a_0006;
+pub const SCATTER_SEED: u64 = 0x5a7a_0007;
 
 /// One of Kenney's models planted about the yard (the additions plan, checkpoint 6): its file
 /// under `assets/`, how many copies, how tall each stands (smallest and largest, metres), and how
@@ -131,40 +148,40 @@ const fn planting(file: &'static str, count: usize, height: [f32; 2], room: f32)
 /// What's planted: trees, rocks and stones, bushes, grass, flowers and mushrooms, logs and
 /// stumps, from Kenney's Nature Kit.
 pub const PLANTINGS: &[Planting] = &[
-    planting("kenney/nature/tree_default.glb", 5, [3.5, 5.5], 1.0),
-    planting("kenney/nature/tree_default_fall.glb", 4, [3.5, 5.5], 1.0),
-    planting("kenney/nature/tree_oak.glb", 5, [3.0, 4.5], 1.0),
-    planting("kenney/nature/tree_oak_dark.glb", 4, [3.0, 4.5], 1.0),
-    planting("kenney/nature/tree_detailed.glb", 4, [3.5, 5.0], 1.0),
-    planting("kenney/nature/tree_fat.glb", 4, [2.5, 3.5], 1.0),
-    planting("kenney/nature/tree_tall.glb", 4, [4.5, 6.5], 0.9),
-    planting("kenney/nature/tree_simple.glb", 4, [4.0, 6.0], 0.8),
-    planting("kenney/nature/tree_pineDefaultA.glb", 5, [5.0, 7.0], 0.9),
-    planting("kenney/nature/tree_pineRoundA.glb", 4, [4.0, 6.0], 0.9),
+    planting("kenney/nature/tree_default.glb", 15, [3.5, 5.5], 1.0),
+    planting("kenney/nature/tree_default_fall.glb", 12, [3.5, 5.5], 1.0),
+    planting("kenney/nature/tree_oak.glb", 15, [3.0, 4.5], 1.0),
+    planting("kenney/nature/tree_oak_dark.glb", 12, [3.0, 4.5], 1.0),
+    planting("kenney/nature/tree_detailed.glb", 12, [3.5, 5.0], 1.0),
+    planting("kenney/nature/tree_fat.glb", 12, [2.5, 3.5], 1.0),
+    planting("kenney/nature/tree_tall.glb", 12, [4.5, 6.5], 0.9),
+    planting("kenney/nature/tree_simple.glb", 12, [4.0, 6.0], 0.8),
+    planting("kenney/nature/tree_pineDefaultA.glb", 15, [5.0, 7.0], 0.9),
+    planting("kenney/nature/tree_pineRoundA.glb", 12, [4.0, 6.0], 0.9),
     planting(
         "kenney/nature/tree_pineTallA_detailed.glb",
-        4,
+        12,
         [5.5, 7.5],
         0.8,
     ),
-    planting("kenney/nature/rock_largeA.glb", 4, [0.5, 0.9], 0.7),
-    planting("kenney/nature/rock_largeB.glb", 4, [0.7, 1.2], 0.7),
-    planting("kenney/nature/rock_tallA.glb", 3, [1.2, 2.0], 0.6),
-    planting("kenney/nature/rock_smallA.glb", 6, [0.25, 0.45], 0.35),
-    planting("kenney/nature/rock_smallFlatA.glb", 5, [0.08, 0.15], 0.35),
-    planting("kenney/nature/stone_largeA.glb", 3, [0.5, 0.9], 0.7),
-    planting("kenney/nature/stone_tallA.glb", 3, [1.0, 1.8], 0.6),
-    planting("kenney/nature/plant_bush.glb", 8, [0.5, 0.8], 0.4),
-    planting("kenney/nature/plant_bushLarge.glb", 6, [0.7, 1.1], 0.45),
-    planting("kenney/nature/plant_bushDetailed.glb", 6, [0.8, 1.2], 0.45),
-    planting("kenney/nature/grass_large.glb", 12, [0.35, 0.6], 0.3),
-    planting("kenney/nature/flower_redA.glb", 8, [0.3, 0.45], 0.2),
-    planting("kenney/nature/flower_yellowA.glb", 8, [0.3, 0.45], 0.2),
-    planting("kenney/nature/mushroom_red.glb", 5, [0.18, 0.3], 0.2),
-    planting("kenney/nature/mushroom_tanGroup.glb", 5, [0.2, 0.32], 0.2),
-    planting("kenney/nature/log.glb", 4, [0.35, 0.5], 0.6),
-    planting("kenney/nature/log_stack.glb", 2, [0.6, 0.9], 0.7),
-    planting("kenney/nature/stump_round.glb", 5, [0.35, 0.5], 0.4),
+    planting("kenney/nature/rock_largeA.glb", 12, [0.5, 0.9], 0.7),
+    planting("kenney/nature/rock_largeB.glb", 12, [0.7, 1.2], 0.7),
+    planting("kenney/nature/rock_tallA.glb", 9, [1.2, 2.0], 0.6),
+    planting("kenney/nature/rock_smallA.glb", 18, [0.25, 0.45], 0.35),
+    planting("kenney/nature/rock_smallFlatA.glb", 15, [0.08, 0.15], 0.35),
+    planting("kenney/nature/stone_largeA.glb", 9, [0.5, 0.9], 0.7),
+    planting("kenney/nature/stone_tallA.glb", 9, [1.0, 1.8], 0.6),
+    planting("kenney/nature/plant_bush.glb", 24, [0.5, 0.8], 0.4),
+    planting("kenney/nature/plant_bushLarge.glb", 18, [0.7, 1.1], 0.45),
+    planting("kenney/nature/plant_bushDetailed.glb", 18, [0.8, 1.2], 0.45),
+    planting("kenney/nature/grass_large.glb", 36, [0.35, 0.6], 0.3),
+    planting("kenney/nature/flower_redA.glb", 24, [0.3, 0.45], 0.2),
+    planting("kenney/nature/flower_yellowA.glb", 24, [0.3, 0.45], 0.2),
+    planting("kenney/nature/mushroom_red.glb", 15, [0.18, 0.3], 0.2),
+    planting("kenney/nature/mushroom_tanGroup.glb", 15, [0.2, 0.32], 0.2),
+    planting("kenney/nature/log.glb", 12, [0.35, 0.5], 0.6),
+    planting("kenney/nature/log_stack.glb", 6, [0.6, 0.9], 0.7),
+    planting("kenney/nature/stump_round.glb", 15, [0.35, 0.5], 0.4),
 ];
 
 /// The town (the additions plan, checkpoint 6): a small house of the Fantasy Town Kit's wall and
@@ -237,6 +254,40 @@ pub const SIGN_HEIGHT: f32 = 1.0;
 pub const SIGN_WOOD: [f32; 4] = [0.22, 0.13, 0.07, 0.8];
 /// Where nothing else is placed round it.
 pub const CLEAR_ROUND_SIGN: f32 = 1.6;
+
+/// The lamp (checkpoint 7): a lantern of the Fantasy Town Kit standing near the opening place,
+/// its spot light aimed down from its head. Where it stands (x, z), how tall the lantern stands,
+/// the light's height, colour (times its intensity), reach, and its cone's outer and inner
+/// half-angles in degrees.
+pub const LAMP_AT: [f32; 2] = [-2.6, 4.4];
+pub const LAMP_FILE: &str = "kenney/town/lantern.glb";
+pub const LAMP_STANDS: f32 = 3.4;
+pub const LAMP_HEIGHT: f32 = 3.0;
+pub const LAMP_COLOR: [f32; 3] = [60.0, 42.0, 24.0];
+pub const LAMP_REACH: f32 = 14.0;
+pub const LAMP_CONE_DEG: [f32; 2] = [55.0, 32.0];
+pub const CLEAR_ROUND_LAMP: f32 = 1.2;
+
+/// Falling leaves (checkpoint 7, `src/leaves.rs`): their picture, how many, the square round the
+/// walker they fall through (its side, metres; leaves that drift out come in at the other side),
+/// how high they start, their size, how fast they fall (slowest, fastest, metres a second), how
+/// far they sway, the drift blowing them along (x, z, metres a second), their colours (linear rgb,
+/// multiplying the leaf's pale picture) and their roughness.
+pub const LEAF_PICTURE: &str = "leaf.png";
+pub const LEAVES: usize = 3000;
+pub const LEAF_SQUARE: f32 = 40.0;
+pub const LEAF_TOP: f32 = 8.0;
+pub const LEAF_SIZE: f32 = 0.2;
+pub const LEAF_FALL: [f32; 2] = [0.45, 1.0];
+pub const LEAF_SWAY: f32 = 0.6;
+pub const LEAF_DRIFT: [f32; 2] = [0.35, 0.12];
+pub const LEAF_COLORS: [[f32; 3]; 4] = [
+    [0.85, 0.42, 0.10],
+    [0.92, 0.70, 0.18],
+    [0.70, 0.20, 0.08],
+    [0.55, 0.62, 0.20],
+];
+pub const LEAF_ROUGHNESS: f32 = 0.8;
 
 /// The walker's stand-in, seen from the following camera and from above until checkpoint 10's
 /// figure: a capsule this wide (radius) and tall, its colour (linear rgb) and roughness.

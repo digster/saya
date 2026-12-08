@@ -29,6 +29,49 @@ faces into the map too (no culling in the shadow pass), so a surface turned from
 casts. A sun only a little brighter than its sky leaves no shadow worth seeing: keep the sun
 several times the sky.
 
+### A larger world: cascades
+
+One map round a whole yard spreads its texels thin: across a hundred metres, a 2048 map's texel is
+five centimetres, and the shadow at the walker's feet goes soft and jagged. `shadow::cascades`
+cuts the camera's view into up to four rings (`CascadeSettings`: how many, how far shadows reach,
+how the cuts are spread, how much each blends into the next, how far above a ring a caster still
+casts into it), each its own layer of the maps, the nearest a few metres across and sharp:
+
+```rust
+let made = shadow::cascades(
+    &CascadeCamera { eye, forward, up, field_of_view_deg, aspect, near },
+    toward_sun,
+    &look::CASCADES,
+    look::SHADOW_MAP_SIZE,
+);
+for (layer, cascade) in made.iter().enumerate() {
+    shadows.set_view(&queue, layer, cascade.view_proj);
+    // Draw into `shadows.begin_pass(encoder, layer, None)` what this cascade's box holds:
+    // `Frustum::from_view_proj(cascade.view_proj)` culls it.
+}
+let block = CascadeBlock::new(&made, &look::CASCADES, filter_texels, look::SHADOW_MAP_SIZE);
+```
+
+Put the `CascadeBlock` in the frame's block (its WGSL twin is `shadows::Cascades`), and light a
+surface with `cascaded_lit(maps, sampler, frame.cascades, 0u, world, normal, distance, angle)`,
+where `distance` is how far along the camera's look the point is (`dot(world - eye, forward)`).
+Each ring is fitted to a sphere that only the lens decides, so it doesn't change size as the camera
+turns, and its centre moves in whole texels of its map, so a shadow's edge doesn't crawl as the
+camera moves. Past the last ring, shadows fade out: fog hides where they end. An orthographic
+camera (a plan from above) has no rings of distance; the walk gives the cascades a narrow
+perspective from its eye instead (`saya-walk/src/lib.rs`, `cascade_camera`).
+
+### Fog, spot lights and facets
+
+saya-wgsl's `fog` thickens with distance and thins with height: `fog_amount(eye, world, density,
+falloff, base)` is how much of what's at `world` the air hides, and `fogged(colour, fog_colour,
+amount)` mixes toward the fog's colour (the sky's at the horizon, so the world's edge fades into
+it). `lights::spot_light` is a point light whose light falls inside a cone, between the cosines
+of its outer and inner angles. `facets::facet_normal(world, normal)` gives the face's own normal
+from the screen's derivatives, for low-poly models drawn flat without splitting their vertices;
+it's turned to the side the interpolated normal points, so it faces the same way on every GPU.
+Call it before a `discard`: a derivative needs every pixel of its quad.
+
 ## The sky's light (`saya_gfx::sky_light`, `saya_gfx::mips`)
 
 `SkyLight` takes a cube map of the sky, sums its diffuse light into nine numbers (spherical

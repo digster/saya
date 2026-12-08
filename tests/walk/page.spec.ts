@@ -194,6 +194,7 @@ test("reads its pictures by name, fetched from assets/ beside the page", async (
   expect(errors).toEqual([]);
   expect(fetched).toContain("/assets/ground.jpg 200");
   expect(fetched).toContain("/assets/sign.png 200");
+  expect(fetched).toContain("/assets/leaf.png 200");
   // Kenney's models (checkpoint 6), and the palette each town file names beside itself.
   expect(fetched).toContain("/assets/kenney/nature/tree_oak.glb 200");
   expect(fetched).toContain("/assets/kenney/town/Textures/colormap.png 200");
@@ -220,4 +221,58 @@ test("a picture missing from assets/ stops the walk, saying which", async ({ pag
   expect(saya.ready).toBe(false);
   expect(saya.error).toContain("sign.png");
   expect(saya.error).toContain("HTTP 404");
+});
+
+/** The mean of each channel of the offscreen frame over the square of `half` pixels round `at`. */
+async function meanRound(page: Page, at: number[], half: number): Promise<number[]> {
+  return page.evaluate(
+    ([x, y, reach]) => {
+      const canvas = document.querySelector("canvas")!;
+      const size = 2 * reach + 1;
+      const { data } = canvas
+        .getContext("2d")!
+        .getImageData(Math.floor(x) - reach, Math.floor(y) - reach, size, size);
+      const sum = [0, 0, 0];
+      for (let i = 0; i < data.length; i += 4) {
+        for (let c = 0; c < 3; c++) sum[c]! += data[i + c]!;
+      }
+      return sum.map((s) => s / (size * size));
+    },
+    [at[0]!, at[1]!, half] as const,
+  );
+}
+
+test("facets face the way their surfaces do, as they do on lavapipe (checkpoint 7)", async ({
+  page,
+}) => {
+  // The box's face toward the walker is flat: drawn as facets it's lit as it was. Turned the
+  // wrong way (a GPU's screen y the other way up), it would be lit from behind: dark.
+  const faces: number[][] = [];
+  for (const query of ["", "&facets=on"]) {
+    const { saya, errors } = await open(page, `/?offscreen${query}`);
+    expect(saya.ready).toBe(true);
+    expect(errors).toEqual([]);
+    const said = await page.evaluate(() => {
+      const walk = (
+        window as unknown as {
+          __SAYA__: { facets: boolean; pixelOf(x: number, y: number, z: number): number[] };
+        }
+      ).__SAYA__;
+      return { facets: walk.facets, at: walk.pixelOf(0, 0.5, 0.5) };
+    });
+    expect(said.facets).toBe(query !== "");
+    faces.push(await meanRound(page, said.at, 6));
+  }
+  const [smooth, faceted] = faces;
+  for (let c = 0; c < 3; c++) expect(Math.abs(smooth![c]! - faceted![c]!)).toBeLessThan(4);
+});
+
+test("three thousand leaves are drawn in one call (checkpoint 7)", async ({ page }) => {
+  const { saya, errors } = await open(page, "/?offscreen");
+  expect(saya.ready).toBe(true);
+  expect(errors).toEqual([]);
+  const drawn = await page.evaluate(
+    () => (window as unknown as { __SAYA__: { leavesDrawn: number[] } }).__SAYA__.leavesDrawn,
+  );
+  expect(drawn).toEqual([1, 6_000]);
 });

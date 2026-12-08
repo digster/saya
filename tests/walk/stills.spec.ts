@@ -20,7 +20,8 @@ const STILLS: readonly { readonly name: string; readonly query: string }[] = [
   { name: "opening", query: "" },
   // The same without the post-processing.
   { name: "post-off", query: "post=off" },
-  // From out on the floor's far side, looking back across it.
+  // From out on the floor, looking back across it: the lamp (checkpoint 7) and its pool of light
+  // before the town.
   { name: "far-side", query: "at=-8,9&turn=-40&pitch=-4" },
   // Where the walk opens, from the camera following the walker (saya-view's, checkpoint 3).
   { name: "follow", query: "view=follow" },
@@ -29,6 +30,8 @@ const STILLS: readonly { readonly name: string; readonly query: string }[] = [
   // The town (checkpoint 6): the house of Kenney's wall and roof pieces, its fountain's water
   // blended, its props, each read from its own file.
   { name: "town", query: "at=5,-2&turn=-35&pitch=-8" },
+  // Where the walk opens, drawn as facets (checkpoint 7): each triangle lit by its own face.
+  { name: "facets", query: "facets=on" },
 ];
 
 test.use({ viewport: SIZE, deviceScaleFactor: 1 });

@@ -7,7 +7,8 @@
 //! everything else: the ground lying over the whole floor, its gravel repeated every
 //! [`look::GROUND_TILE`] metres through a repeating, anisotropic sampler; the sign upright on its
 //! board (whose wood is among the things), its picture held at its edges. `assets/pictures.py`
-//! draws both files. Each is read once while the walk runs, and kept for a start again after a
+//! draws both files, and the leaves' picture, which `src/leaves.rs` reads through
+//! [`read_picture`]. Each is read once while the walk runs, and kept for a start again after a
 //! lost device.
 
 use std::cell::RefCell;
@@ -43,7 +44,7 @@ thread_local! {
 }
 
 /// The file named `name`, read and decoded (or as it was kept); an error names it.
-async fn read_picture(name: &str) -> Result<Rc<images::Pixels>, WalkError> {
+pub(crate) async fn read_picture(name: &str) -> Result<Rc<images::Pixels>, WalkError> {
     if let Some(pixels) = READ.with(|read| read.borrow().get(name).cloned()) {
         return Ok(pixels);
     }

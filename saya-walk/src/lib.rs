@@ -7,7 +7,10 @@
 //! Shift to run, the arrows to turn), looked round with the mouse held (pointer lock) or dragged,
 //! or steered with a gamepad; F asks for the whole screen, and V changes the view between the
 //! walker's own eyes, a camera following them and a plan from above (saya-view's cameras, the
-//! additions plan's checkpoint 3). Every platform runs this same code:
+//! additions plan's checkpoint 3). Since checkpoint 7 the yard is a hundred metres across, its
+//! sun's shadow three cascades round the camera, fog toward its edge, a lamp's spot light, three
+//! thousand leaves falling (`src/leaves.rs`), and G draws every surface as facets. Every platform
+//! runs this same code:
 //!
 //! - a desktop window (`src/main.rs`: `cargo run -p saya-walk`), with `--capture` and `--check`;
 //! - a page in a browser with WebGPU (`src/web.rs` and `web/`: `saya serve saya-walk`);
@@ -21,6 +24,7 @@
 mod app;
 mod cards;
 pub mod input;
+pub mod leaves;
 pub mod look;
 mod materials;
 pub mod model;
@@ -41,6 +45,7 @@ pub mod shaders {
     include!(concat!(env!("OUT_DIR"), "/shaders.rs"));
 }
 
+use std::cell::Cell;
 use std::future::Future;
 
 use bytemuck::{Pod, Zeroable};
@@ -49,7 +54,7 @@ use saya_gfx::capture::{CAPTURE_FORMAT, CaptureError, Readback, capture_texture}
 use saya_gfx::gpu::{Gpu, GpuError, GpuRequest};
 use saya_gfx::pipeline::{LayoutBuilder, PipelineBuilder, shader};
 use saya_gfx::screen::{Screen, ScreenFrame};
-use saya_gfx::shadow::{ShadowMaps, directional_view_proj};
+use saya_gfx::shadow::{Cascade, CascadeBlock, CascadeCamera, ShadowMaps, cascades};
 use saya_gfx::sky_light::SkyLight;
 use saya_gfx::target::{DEPTH_FORMAT, SceneTargets};
 use saya_post::post::{Post, PostCamera, PostFrame, jittered};
@@ -57,7 +62,10 @@ use saya_post::{HDR_FORMAT, OutputPass};
 use wgpu::util::DeviceExt;
 
 use input::Input;
-use saya_view::{Camera, FirstPersonCamera, FirstPersonSettings, FollowCamera, FollowSettings};
+use saya_view::{
+    Camera, FirstPersonCamera, FirstPersonSettings, FollowCamera, FollowSettings, Frustum,
+    Projection,
+};
 use sky::Sky;
 
 pub use saya_gfx::capture::Image;
@@ -75,6 +83,9 @@ pub struct Options {
     pub pitch: Option<f32>,
     /// Which view the walk draws.
     pub view: View,
+    /// Whether surfaces are drawn as facets, each triangle lit by its own face (G turns it on
+    /// and off).
+    pub facets: bool,
 }
 
 /// The walk's views, which V changes between.
@@ -124,6 +135,7 @@ impl Default for Options {
             yaw: None,
             pitch: None,
             view: View::FirstPerson,
+            facets: false,
         }
     }
 }
@@ -155,13 +167,24 @@ const FOLLOWING: FollowSettings = FollowSettings {
 pub struct FrameBlock {
     pub view_proj: [[f32; 4]; 4],
     pub inverse_view_proj: [[f32; 4]; 4],
-    pub shadow_view_proj: [[f32; 4]; 4],
+    /// xyz: the eye; w: 1 where surfaces are drawn as facets.
     pub eye: [f32; 4],
+    /// xyz: which way the camera looks, which picks a point's cascade.
+    pub forward: [f32; 4],
     pub sun: [f32; 4],
     pub sun_color: [f32; 4],
     pub sun_disc: [f32; 4],
     pub sky: [f32; 4],
-    pub shadow: [f32; 4],
+    /// The fog's thickness at the ground, how fast it thins with height, the ground's height.
+    pub fog: [f32; 4],
+    pub fog_color: [f32; 4],
+    /// The lamp's spot light: where (and its reach), its aim (and its outer cone's cosine), its
+    /// colour (and its inner cone's cosine).
+    pub lamp_place: [f32; 4],
+    pub lamp_aim: [f32; 4],
+    pub lamp_color: [f32; 4],
+    /// The sun's cascades, a layer of the shadow maps each.
+    pub cascades: CascadeBlock,
 }
 
 /// The most inter-stage variables (what a vertex shader hands its fragment shader) any of the
@@ -287,6 +310,13 @@ pub struct Walk {
     /// drawn with.
     models: models::Models,
     material_pipelines: materials::Pipelines,
+    /// The falling leaves, placed every frame, and the draws and triangles they took last.
+    leaves: leaves::Leaves,
+    leaves_drawn: Cell<(u32, u64)>,
+    /// The sun's cascades for the camera, as the last frame or capture placed them.
+    cascades: Vec<Cascade>,
+    /// Whether surfaces are drawn as facets.
+    facets: bool,
     /// Seconds of frames since the start, which the motes drift by.
     elapsed: f64,
     /// The post-processing's passes, and whether they run.
@@ -334,13 +364,19 @@ impl Walk {
         let screen = surface.map(|surface| Screen::new(surface, &adapter, &device, size));
         drop(adapter);
 
-        // The sky, painted once and its light prepared; the sun's shadow map.
+        // The sky, painted once and its light prepared; the sun's shadow maps, one layer for
+        // each of its cascades.
         let sky = Sky::new(&device, &queue, Self::sun());
         let shadow_layout = ShadowMaps::layout(&device);
-        let shadows = ShadowMaps::new(&device, &shadow_layout, look::SHADOW_MAP_SIZE, 1);
+        let shadows = ShadowMaps::new(
+            &device,
+            &shadow_layout,
+            look::SHADOW_MAP_SIZE,
+            look::CASCADES.count,
+        );
 
-        // The scene pass's group: the frame's block, the shadow map with the sampler a lit
-        // shader filters it with, and the sky's light (saya-gfx's, at bindings 3 to 5).
+        // The scene pass's group: the frame's block, the shadow maps with the sampler a lit
+        // shader filters them with, and the sky's light (saya-gfx's, at bindings 3 to 5).
         let frame_layout = LayoutBuilder::new("frame")
             .uniform::<FrameBlock>(0, wgpu::ShaderStages::VERTEX_FRAGMENT)
             .depth_array(1, wgpu::ShaderStages::FRAGMENT)
@@ -383,11 +419,12 @@ impl Walk {
         let shadow_pipeline = shadow_pipeline(&device, &shadow_layout);
         let cards = cards::Cards::new(&device, &queue, &frame_layout);
         let motes = motes::Motes::new(&device, &queue, &frame_layout);
-        let things = things::Things::new(&device, &queue, &frame_layout, &shadow_layout);
+        let things = things::Things::new(&device, &frame_layout, &shadow_layout);
         let material_layout = materials::layout(&device);
         let material_pipelines =
             materials::Pipelines::new(&device, &frame_layout, &material_layout);
         let pictures = pictures::Pictures::load(&device, &queue, &material_layout).await?;
+        let leaves = leaves::Leaves::load(&device, &queue, &material_layout).await?;
         let mut models = models::Models::load(
             &device,
             &queue,
@@ -397,7 +434,7 @@ impl Walk {
         )
         .await?;
         let copies = yard_copies(&models);
-        models.place(&device, &queue, &copies);
+        models.place(&copies);
         let mesh = scene::vertices();
         let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("scene"),
@@ -454,6 +491,10 @@ impl Walk {
             pictures,
             models,
             material_pipelines,
+            leaves,
+            leaves_drawn: Cell::new((0, 0)),
+            cascades: Vec::new(),
+            facets: options.facets,
             elapsed: 0.0,
             post,
             output,
@@ -504,6 +545,17 @@ impl Walk {
     pub fn set_view(&mut self, view: View) {
         self.view = view;
         // History from another view would smear into this one's first frames.
+        self.history = false;
+    }
+
+    /// Whether surfaces are drawn as facets.
+    pub fn facets(&self) -> bool {
+        self.facets
+    }
+
+    /// Draws surfaces as facets, each triangle lit by its own face, or not, from now on.
+    pub fn set_facets(&mut self, facets: bool) {
+        self.facets = facets;
         self.history = false;
     }
 
@@ -621,21 +673,57 @@ impl Walk {
         Ok(readback.read())
     }
 
-    /// Keeps the things the camera may see on a drawing `size` pixels big, and stands the
-    /// walker's stand-in where they are, unless the camera is their eyes.
+    /// Places the sun's cascades round the camera on a drawing `size` pixels big; keeps the
+    /// things it may see, and those each cascade's map may hold; stands the walker's stand-in
+    /// where they are, unless the camera is their eyes; and places the leaves round them.
     fn update_things(&mut self, size: (u32, u32)) {
         let aspect = size.0 as f32 / size.1.max(1) as f32;
-        let frustum = self.camera().frustum(aspect);
-        let stand_in = (self.view != View::FirstPerson).then(|| self.walker.position());
+        let camera = self.camera();
+        let frustum = camera.frustum(aspect);
+        self.cascades = cascades(
+            &cascade_camera(&camera, aspect),
+            Self::sun(),
+            &look::CASCADES,
+            look::SHADOW_MAP_SIZE,
+        );
+        let boxes: Vec<Frustum> = self
+            .cascades
+            .iter()
+            .map(|cascade| Frustum::from_view_proj(cascade.view_proj))
+            .collect();
+        let at = self.walker.position();
+        let stand_in = (self.view != View::FirstPerson).then_some(at);
         self.things
-            .update(&self.device, &self.queue, &frustum, stand_in);
-        let eye = self.camera().eye;
-        self.models.update(&self.device, &self.queue, &frustum, eye);
+            .update(&self.device, &self.queue, &frustum, &boxes, stand_in);
+        self.models
+            .update(&self.device, &self.queue, &frustum, camera.eye, &boxes);
+        self.leaves.update(
+            &self.device,
+            &self.queue,
+            self.elapsed,
+            Vec2::new(at.x, at.z),
+        );
     }
 
     /// The copies of the models' parts the last frame or capture drew, and how many there are.
     pub fn models_seen(&self) -> (u32, usize) {
         (self.models.seen(), self.models.total())
+    }
+
+    /// The copies of things and of models' parts the sun's cascades drew into their maps last,
+    /// all together.
+    pub fn shadows_cast(&self) -> u32 {
+        self.things.cast() + self.models.cast()
+    }
+
+    /// The sun's cascades as the last frame or capture placed them.
+    pub fn cascades(&self) -> &[Cascade] {
+        &self.cascades
+    }
+
+    /// The draws and the triangles the leaves took in the last frame or capture.
+    pub fn leaves_drawn(&self) -> (u32, u64) {
+        self.leaves_drawn.get()
     }
 
     /// The things about the floor the last frame or capture drew (those the camera may see),
@@ -758,36 +846,53 @@ impl Walk {
         ));
         let view_proj = projection * camera.view();
         let sun = Self::sun();
-        let sun_view = directional_view_proj(sun, Vec3::ZERO, scene::radius());
         let eye = camera.eye;
+        let [lamp_x, lamp_z] = look::LAMP_AT;
+        let [outer, inner] = look::LAMP_CONE_DEG.map(f32::to_radians);
+        let [r, g, b] = look::LAMP_COLOR;
         let block = FrameBlock {
             view_proj: view_proj.to_cols_array_2d(),
             inverse_view_proj: view_proj.inverse().to_cols_array_2d(),
-            shadow_view_proj: sun_view.to_cols_array_2d(),
-            eye: [eye.x, eye.y, eye.z, 1.0],
+            eye: [eye.x, eye.y, eye.z, if self.facets { 1.0 } else { 0.0 }],
+            forward: four(camera.forward.into()),
             sun: [sun.x, sun.y, sun.z, look::SUN_RADIUS.cos()],
             sun_color: four(look::SUN_COLOR),
             sun_disc: four(look::SUN_RADIANCE),
             sky: [look::SKY_LIGHT, self.sky.levels() as f32, 0.0, 0.0],
-            shadow: [
-                look::SHADOW_FILTER_TEXELS,
-                self.shadows.size() as f32,
+            // The plan from above is a map, seen through no air: no fog.
+            fog: [
+                if self.view == View::Above {
+                    0.0
+                } else {
+                    look::FOG_DENSITY
+                },
+                look::FOG_FALLOFF,
                 0.0,
                 0.0,
             ],
+            fog_color: four(look::FOG_COLOR),
+            lamp_place: [lamp_x, look::LAMP_HEIGHT, lamp_z, look::LAMP_REACH],
+            lamp_aim: [0.0, -1.0, 0.0, outer.cos()],
+            lamp_color: [r, g, b, inner.cos()],
+            cascades: CascadeBlock::new(
+                &self.cascades,
+                &look::CASCADES,
+                look::SHADOW_FILTER_TEXELS,
+                self.shadows.size(),
+            ),
         };
         self.queue
             .write_buffer(&self.frame_buffer, 0, bytemuck::bytes_of(&block));
 
-        // The sun's shadow map: everything that casts, depth only.
-        self.shadows.set_view(&self.queue, 0, sun_view);
-        {
-            let mut pass = self.shadows.begin_pass(encoder, 0, None);
+        // The sun's cascades, a map each: everything its box holds that casts, depth only.
+        for (layer, cascade) in self.cascades.iter().enumerate() {
+            self.shadows.set_view(&self.queue, layer, cascade.view_proj);
+            let mut pass = self.shadows.begin_pass(encoder, layer, None);
             pass.set_pipeline(&self.shadow_pipeline);
             pass.set_vertex_buffer(0, self.vertices.slice(..));
             pass.draw(0..self.vertex_count, 0..1);
-            self.things.draw_shadows(&mut pass);
-            self.models.draw_shadows(&mut pass);
+            self.things.draw_shadows(&mut pass, layer);
+            self.models.draw_shadows(&mut pass, layer);
         }
 
         // The sky behind, then the scene, lit by the sun and the sky, into the HDR light.
@@ -828,6 +933,9 @@ impl Walk {
             self.pictures.draw(&mut pass, &self.material_pipelines);
             // The far boulders' cards, then the motes over everything, glowing.
             self.cards.draw(&mut pass);
+            // The leaves, every one in one call, cut out of their picture.
+            self.leaves_drawn
+                .set(self.leaves.draw(&mut pass, &self.material_pipelines));
             // What's see-through (the fountain's water), over everything opaque, furthest first.
             self.models
                 .draw_blended(&mut pass, &self.material_pipelines);
@@ -867,13 +975,14 @@ impl Walk {
     }
 }
 
-/// Every model file the walk reads: what's planted, then the town's pieces, each once.
+/// Every model file the walk reads: what's planted, the town's pieces, then the lamp, each once.
 pub fn model_files() -> Vec<&'static str> {
     let mut files: Vec<&'static str> = Vec::new();
     let named = look::PLANTINGS
         .iter()
         .map(|p| p.file)
-        .chain(look::TOWN.iter().map(|p| p.file));
+        .chain(look::TOWN.iter().map(|p| p.file))
+        .chain([look::LAMP_FILE]);
     for file in named {
         if !files.contains(&file) {
             files.push(file);
@@ -882,8 +991,8 @@ pub fn model_files() -> Vec<&'static str> {
     files
 }
 
-/// Where every copy of a model stands: the plantings, each scaled to its height, and the town's
-/// pieces.
+/// Where every copy of a model stands: the plantings, each scaled to its height, the town's
+/// pieces, and the lamp.
 fn yard_copies(models: &models::Models) -> Vec<(usize, Mat4, [f32; 4])> {
     let index = |file: &str| {
         models
@@ -907,7 +1016,39 @@ fn yard_copies(models: &models::Models) -> Vec<(usize, Mat4, [f32; 4])> {
             .iter()
             .map(|piece| (index(piece.file), things::town_place(piece), [1.0; 4])),
     );
+    // The lamp: the lantern scaled to stand as tall as the look says, its foot on the floor.
+    let lamp = index(look::LAMP_FILE);
+    let lantern = models.model(lamp);
+    let scale = look::LAMP_STANDS / lantern.height().max(1e-3);
+    let [x, z] = look::LAMP_AT;
+    copies.push((
+        lamp,
+        Mat4::from_translation(Vec3::new(x, -lantern.floor() * scale, z))
+            * Mat4::from_scale(Vec3::splat(scale)),
+        [1.0; 4],
+    ));
     copies
+}
+
+/// The camera's view as the sun's cascades cut it into rings: a perspective camera as it is; the
+/// plan from above (orthographic, which a ring of distance doesn't fit) as a narrow perspective
+/// from its eye, as wide at the ground below as the plan's drawing is tall.
+fn cascade_camera(camera: &Camera, aspect: f32) -> CascadeCamera {
+    let field_of_view_deg = match camera.projection {
+        Projection::Perspective { field_of_view_deg } => field_of_view_deg,
+        Projection::Orthographic { height } => {
+            let below = camera.eye.y.max(1.0);
+            (2.0 * (height / 2.0 / below).atan()).to_degrees()
+        }
+    };
+    CascadeCamera {
+        eye: camera.eye,
+        forward: camera.forward,
+        up: camera.up,
+        field_of_view_deg,
+        aspect,
+        near: camera.near,
+    }
 }
 
 /// `position` kept on the floor and inside its bounds: the walker can't walk off its edge.

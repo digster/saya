@@ -2,7 +2,9 @@
 //! box, the floor and the sky are where they should be, with the post-processing and without;
 //! steered through saya-run's driver as every runner holds it, a key held walks the walker ahead
 //! and its release stops them, the held mouse turns them, a pad's stick walks them, and a lost
-//! device starts the walk again where they stood. Runs where the machine has an adapter (a Mac, or
+//! device starts the walk again where they stood. And checkpoint 7's light: the sun's cascades
+//! ring the camera, each drawing only what its box holds; facets face the way their surfaces do;
+//! three thousand leaves are drawn in one call. Runs where the machine has an adapter (a Mac, or
 //! Linux's lavapipe on Vulkan); elsewhere it says so and passes, so look for "no GPU here" in a run
 //! that should have drawn.
 #![cfg(not(target_arch = "wasm32"))]
@@ -335,4 +337,99 @@ fn a_lost_device_starts_the_walk_again_where_the_walker_stood() {
     assert!((after.yaw() - before.yaw()).abs() < 1e-5);
     assert!((after.pitch() - before.pitch()).abs() < 1e-5);
     assert_eq!(driver.restarts(), 1);
+}
+
+#[test]
+fn the_sun_s_cascades_ring_the_camera_and_each_map_draws_only_what_its_box_holds() {
+    let Some(mut driver) = driven(Options::default()) else {
+        return;
+    };
+    capture(&mut driver);
+    let cascades = driver.app().cascades();
+    assert_eq!(cascades.len(), look::CASCADES.count as usize);
+    // Each reaches further along the look than the one before, the last as far as shadows go,
+    // each larger and its texels coarser.
+    for pair in cascades.windows(2) {
+        assert!(pair[0].far < pair[1].far);
+        assert!(pair[0].radius < pair[1].radius);
+        assert!(pair[0].texel < pair[1].texel);
+    }
+    let last = cascades.last().unwrap();
+    assert!((last.far - look::CASCADES.reach).abs() < 1e-3);
+    // The nearest ring's texels are a few millimetres: sharp shadows at the walker's feet.
+    assert!(cascades[0].texel < 0.01, "{}", cascades[0].texel);
+    // Every map draws some copies, never every copy: each is culled to its own box.
+    let cast = driver.app().shadows_cast() as usize;
+    let (_, total) = seen(&driver);
+    let count = cascades.len();
+    assert!(
+        cast > 0 && cast < total * count / 2,
+        "{cast} copies cast into {count} maps of {total}"
+    );
+    eprintln!("{cast} copies cast into {count} maps; {total} about the yard");
+}
+
+/// The mean of each channel over the square of `half` pixels round `at`.
+fn mean_round(image: &Image, at: glam::Vec2, half: u32) -> [f32; 3] {
+    let (x0, y0) = (at.x as u32 - half, at.y as u32 - half);
+    let mut sum = [0.0; 3];
+    let mut n = 0.0;
+    for y in y0..=y0 + 2 * half {
+        for x in x0..=x0 + 2 * half {
+            let p = image.pixel(x, y);
+            for c in 0..3 {
+                sum[c] += f32::from(p[c]);
+            }
+            n += 1.0;
+        }
+    }
+    sum.map(|s| s / n)
+}
+
+#[test]
+fn facets_face_the_way_their_surfaces_do_and_g_turns_them_on_and_off() {
+    // The box's face toward the walker is flat: drawn as facets, its face's own normal is its
+    // vertices', so it's lit the same. Turned the wrong way, it would be lit from behind: dark.
+    let Some(mut smooth) = driven(Options::default()) else {
+        return;
+    };
+    let Some(mut faceted) = driven(Options {
+        facets: true,
+        ..Options::default()
+    }) else {
+        return;
+    };
+    assert!(faceted.app().facets());
+    let face = smooth.app().to_pixels(Vec3::new(0.0, 0.5, 0.5), SIZE);
+    let (a, b) = (capture(&mut smooth), capture(&mut faceted));
+    let (lit, as_facets) = (mean_round(&a, face, 6), mean_round(&b, face, 6));
+    for c in 0..3 {
+        assert!(
+            (lit[c] - as_facets[c]).abs() < 4.0,
+            "the box's face: {lit:?} smooth, {as_facets:?} as facets"
+        );
+    }
+    // The boulder's surface is curved: as facets, it isn't drawn as it was.
+    assert_ne!(a.rgba, b.rgba, "facets change how the boulder is drawn");
+    // G turns them off, and on again.
+    for on in [false, true] {
+        assert!(faceted.key(KeyEvent::press(Code::KeyG, None, Modifiers::default())));
+        faceted.key(KeyEvent::release(Code::KeyG));
+        assert_eq!(faceted.app().facets(), on);
+    }
+}
+
+#[test]
+fn three_thousand_leaves_are_drawn_in_one_call() {
+    let Some(mut driver) = driven(Options::default()) else {
+        return;
+    };
+    let before = capture(&mut driver);
+    let (draws, triangles) = driver.app().leaves_drawn();
+    assert_eq!(draws, 1, "the leaves take one draw");
+    assert_eq!(triangles, 2 * look::LEAVES as u64, "two triangles a leaf");
+    // A moment on, they've fallen: the frame isn't what it was, though the walker stood still.
+    frames(&mut driver, 0.0, 0.5);
+    let after = capture(&mut driver);
+    assert_ne!(before.rgba, after.rgba, "the leaves move");
 }

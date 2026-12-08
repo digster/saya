@@ -45,8 +45,11 @@ and from saya's shader library at `package::wgsl`:
 | Module                  | What it holds                                                                              |
 | ----------------------- | ------------------------------------------------------------------------------------------ |
 | `wgsl::lighting`        | Lambert and GGX lighting, a clearcoat, the soft shadow's sample pattern                     |
-| `wgsl::shadows`         | `shadow_lit`: a directional light's shadow map, sampled soft (PCF)                         |
-| `wgsl::lights`          | `point_light`: a point light's falloff and colour                                          |
+| `wgsl::shadows`         | `shadow_lit`: a light's shadow map, sampled soft (PCF); `cascaded_lit`: a sun's cascades    |
+| `wgsl::lights`          | `point_light` and `spot_light`: a light's falloff, its cone, its colour                    |
+| `wgsl::fog`             | `fog_amount` and `fogged`: fog by distance and by height, toward a colour                  |
+| `wgsl::facets`          | `facet_normal`: a face's own normal, for surfaces drawn flat                               |
+| `wgsl::transforms`      | A copy's `Instance` as saya-gfx lays it out, and its normal turned with it                 |
 | `wgsl::sky_light`       | A sky's light: diffuse from nine numbers (spherical harmonics), reflections from a mip chain |
 | `wgsl::cube`            | A cube map's faces and directions                                                          |
 | `wgsl::far_cards`       | The far cards' hemi-octahedral frames and their block (`CardModel`)                        |

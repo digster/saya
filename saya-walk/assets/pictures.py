@@ -8,7 +8,9 @@ files of its own to read by name, one of each format saya-assets decodes:
 - ground.jpg: 512 x 512 pale gravel that tiles (its noise repeats at the picture's edges), laid
   over the walk's floor many times;
 - sign.png: 512 x 256, a painted board saying SAYA WALK with an arrow toward the box, in letters
-  drawn from a small bitmap font here, so no font file is needed.
+  drawn from a small bitmap font here, so no font file is needed;
+- leaf.png: 128 x 128, a pale leaf with its veins on a see-through ground, cut out by its alpha,
+  which each falling leaf's tint colours (the additions plan, checkpoint 7).
 
 Seeded, so every run draws the same pictures (the JPEG's bytes depend on Pillow's encoder too).
 
@@ -149,10 +151,43 @@ def sign(rng):
     picture.save(HERE / "sign.png", optimize=True)
 
 
+# ----- The leaf -----
+
+LEAF_SIZE = 128
+LEAF = (236, 232, 222)
+VEIN = (196, 188, 172)
+
+
+def leaf():
+    size = LEAF_SIZE
+    picture = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    pixels = picture.load()
+    for y in range(size):
+        for x in range(size):
+            # Along the leaf from its stem (v = 0, at the bottom) to its tip (v = 1), and across.
+            v = 1.0 - (y + 0.5) / size
+            u = (x + 0.5) / size * 2.0 - 1.0
+            # Its half width along it: widest a little below the middle, to a point at the tip.
+            half = 0.62 * math.sin(math.pi * v ** 0.8) * (1.0 - 0.15 * v)
+            if v < 0.06 or abs(u) > half:
+                # The stem: a thin line below the blade.
+                if v < 0.12 and abs(u) < 0.035:
+                    pixels[x, y] = VEIN + (255,)
+                continue
+            edge = min(1.0, (half - abs(u)) / 0.04)
+            rib = abs(u) < 0.03
+            # Veins: from the midrib out toward the tip on each side.
+            vein = abs(((v - abs(u) * 0.9) * 7.0) % 1.0 - 0.5) < 0.06 and abs(u) > 0.05
+            color = VEIN if rib or vein else LEAF
+            pixels[x, y] = color + (round(255 * edge),)
+    picture.save(HERE / "leaf.png", optimize=True)
+
+
 def main():
     rng = random.Random(SEED)
     ground(rng)
     sign(rng)
+    leaf()
 
 
 if __name__ == "__main__":

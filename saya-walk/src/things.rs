@@ -9,8 +9,8 @@
 //! each keeping its room from the rest. Half the boulders are mirrored and each is a little taller
 //! or flatter than its model, which is what the transforms' normals and the mirrored pipeline are
 //! for. Every frame the copies the camera may see are kept ([`saya_gfx::instances::cull`], by
-//! saya-view's frustum) and written to each kind's batch, the upright before the mirrored; the
-//! shadow pass draws them all, from batches written once.
+//! saya-view's frustum) and written to each kind's batch, the upright before the mirrored; and
+//! for each of the sun's cascades (checkpoint 7), those its map may hold, by its own box.
 
 use glam::{Mat4, Quat, Vec2, Vec3};
 use saya_gfx::instances::{Instance, InstanceBatch, cull, upright_first};
@@ -98,7 +98,7 @@ fn behind_the_opening_place() -> Vec2 {
 
 /// Whether a thing may stand at `at` on the floor, keeping `room` round it: inside the floor, and
 /// clear of the box, the opening place, the way between, the way back to where the following
-/// camera stands, the sign, the town and the far boulders.
+/// camera stands, the sign, the town, the lamp and the far boulders.
 pub fn may_stand(at: Vec2, room: f32) -> bool {
     let edge = scene::FLOOR_HALF - 0.6 - room;
     let opening = Vec2::from(look::OPENING_AT);
@@ -108,6 +108,7 @@ pub fn may_stand(at: Vec2, room: f32) -> bool {
         && at.distance(opening) > look::CLEAR_ROUND_OPENING + room
         && at.distance(Vec2::from(look::SIGN_AT)) > look::CLEAR_ROUND_SIGN + room
         && at.distance(Vec2::from(look::TOWN_AT)) > look::CLEAR_ROUND_TOWN + room
+        && at.distance(Vec2::from(look::LAMP_AT)) > look::CLEAR_ROUND_LAMP + room
         && distance_to_segment(at, opening, Vec2::ZERO) > look::CLEAR_ALONG_THE_WAY + room
         && distance_to_segment(at, opening, behind_the_opening_place())
             > look::CLEAR_ALONG_THE_WAY + room
@@ -251,14 +252,14 @@ pub fn sign_parts() -> Vec<(Kind, Instance)> {
     ]
 }
 
-/// One kind's copies: its mesh, all of them, the batch the shadow pass draws (all, written once)
-/// and the one the scene pass draws (those the camera may see, written each frame, the upright
-/// first).
+/// One kind's copies: its mesh, all of them, the batches each of the sun's cascades draws (those
+/// its map may hold) and the one the scene pass draws (those the camera may see, the upright
+/// first), each written every frame.
 struct Copies {
     kind: Kind,
     mesh: MeshBuffers,
     all: Vec<Instance>,
-    shadow: InstanceBatch<Instance>,
+    shadows: Vec<InstanceBatch<Instance>>,
     seen: InstanceBatch<Instance>,
     upright: u32,
 }
@@ -273,6 +274,8 @@ pub struct Things {
     shadow_pipeline: wgpu::RenderPipeline,
     /// The copies the scene pass draws now, the stand-in left out.
     seen: u32,
+    /// The copies the cascades' maps draw now, all together.
+    cast: u32,
 }
 
 impl Things {
@@ -281,7 +284,6 @@ impl Things {
     /// and the shadow pass's.
     pub fn new(
         device: &wgpu::Device,
-        queue: &wgpu::Queue,
         frame_layout: &wgpu::BindGroupLayout,
         shadow_layout: &wgpu::BindGroupLayout,
     ) -> Self {
@@ -300,14 +302,12 @@ impl Things {
                     .map(|(_, instance)| *instance)
                     .collect();
                 let label = format!("{kind:?} copies");
-                let mut shadow = InstanceBatch::new(device, &label, all.len());
-                shadow.write(device, queue, &all);
                 Copies {
                     kind,
                     mesh: MeshBuffers::new(device, &format!("{kind:?}"), &kind.mesh()),
                     seen: InstanceBatch::new(device, &label, all.len()),
                     all,
-                    shadow,
+                    shadows: Vec::new(),
                     upright: 0,
                 }
             })
@@ -343,19 +343,23 @@ impl Things {
                 .depth(DEPTH_FORMAT, true, wgpu::CompareFunction::Less)
                 .build(device),
             seen: 0,
+            cast: 0,
         }
     }
 
-    /// Keeps the copies `frustum` may see for the scene pass, and stands the walker's stand-in at
-    /// `stand_in` (none: not drawn).
+    /// Keeps the copies `frustum` may see for the scene pass and those each of the sun's
+    /// cascades may hold (by its box, `cascades`), and stands the walker's stand-in at `stand_in`
+    /// (none: not drawn).
     pub fn update(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         frustum: &Frustum,
+        cascades: &[Frustum],
         stand_in: Option<Vec3>,
     ) {
         self.seen = 0;
+        self.cast = 0;
         for copies in &mut self.copies {
             let mut seen = copies.all.clone();
             cull(&mut seen, copies.mesh.sphere(), |centre, radius| {
@@ -364,6 +368,21 @@ impl Things {
             copies.upright = upright_first(&mut seen) as u32;
             copies.seen.write(device, queue, &seen);
             self.seen += seen.len() as u32;
+
+            while copies.shadows.len() < cascades.len() {
+                let label = format!("{:?} shadow", copies.kind);
+                copies
+                    .shadows
+                    .push(InstanceBatch::new(device, &label, copies.all.len()));
+            }
+            for (shadow, cascade) in copies.shadows.iter_mut().zip(cascades) {
+                let mut cast = copies.all.clone();
+                cull(&mut cast, copies.mesh.sphere(), |centre, radius| {
+                    cascade.sees_sphere(centre, radius)
+                });
+                shadow.write(device, queue, &cast);
+                self.cast += cast.len() as u32;
+            }
         }
         let figure: Vec<Instance> = stand_in
             .map(|at| Instance::new(Mat4::from_translation(at), look::STAND_IN_COLOR))
@@ -399,13 +418,20 @@ impl Things {
         }
     }
 
-    /// Draws every copy, and the stand-in, into the sun's shadow map.
-    pub fn draw_shadows(&self, pass: &mut wgpu::RenderPass<'_>) {
+    /// Draws the copies cascade `cascade`'s map may hold, and the stand-in, into it.
+    pub fn draw_shadows(&self, pass: &mut wgpu::RenderPass<'_>, cascade: usize) {
         pass.set_pipeline(&self.shadow_pipeline);
         for copies in &self.copies {
-            copies.shadow.draw(pass, &copies.mesh);
+            if let Some(shadow) = copies.shadows.get(cascade) {
+                shadow.draw(pass, &copies.mesh);
+            }
         }
         self.stand_in.draw(pass, &self.stand_in_mesh);
+    }
+
+    /// The copies the last update kept for the sun's cascades, all together.
+    pub fn cast(&self) -> u32 {
+        self.cast
     }
 
     /// The copies the scene pass draws now.

@@ -52,13 +52,18 @@ fn the_frame_block_has_the_same_layout_in_rust_and_wgsl() {
         FrameBlock {
             view_proj,
             inverse_view_proj,
-            shadow_view_proj,
             eye,
+            forward,
             sun,
             sun_color,
             sun_disc,
             sky,
-            shadow,
+            fog,
+            fog_color,
+            lamp_place,
+            lamp_aim,
+            lamp_color,
+            cascades,
         }
     );
 }

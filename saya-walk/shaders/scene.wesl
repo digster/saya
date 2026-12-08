@@ -11,7 +11,10 @@
 // `FrameBlock` in src/lib.rs, and a test holds the two to the same layout.
 
 import package::wgsl::lighting::direct_standard;
-import package::wgsl::shadows::{shadow_lit, pixel_angle};
+import package::wgsl::lights::spot_light;
+import package::wgsl::shadows::{Cascades, cascaded_lit, pixel_angle};
+import package::wgsl::fog::{fog_amount, fogged};
+import package::wgsl::facets::facet_normal;
 import package::wgsl::sky_light::{sh_irradiance, sky_diffuse, sky_specular};
 import package::wgsl::transforms::{Instance, instance_model, transform_normal};
 
@@ -20,10 +23,10 @@ struct Frame {
     view_proj: mat4x4f,
     /// Its inverse, from the screen back into the world (the backdrop's directions).
     inverse_view_proj: mat4x4f,
-    /// World to the sun's shadow map.
-    shadow_view_proj: mat4x4f,
-    /// xyz: the eye, in world space.
+    /// xyz: the eye, in world space; w: 1 where surfaces are drawn as facets.
     eye: vec4f,
+    /// xyz: which way the camera looks: how far along it a point is picks its shadow's cascade.
+    forward: vec4f,
     /// xyz: the unit vector toward the sun; w: the cosine of its disc's angular radius.
     sun: vec4f,
     /// rgb: the sun's light, its colour times its intensity.
@@ -32,8 +35,19 @@ struct Frame {
     sun_disc: vec4f,
     /// x: the sky's light's strength (0 until its map is prepared); y: its map's mip levels.
     sky: vec4f,
-    /// x: the shadow filter's radius in texels; y: the map's size in texels.
-    shadow: vec4f,
+    /// x: the fog's thickness per metre at the ground; y: how fast it thins with height; z: the
+    /// ground's height.
+    fog: vec4f,
+    /// rgb: the fog's colour.
+    fog_color: vec4f,
+    /// The lamp's spot light: xyz where it is, w how far it reaches; xyz which way it's aimed, w
+    /// the cosine of its cone's outer angle; rgb its colour times its intensity, w the cosine of
+    /// its cone's inner angle.
+    lamp_place: vec4f,
+    lamp_aim: vec4f,
+    lamp_color: vec4f,
+    /// The sun's cascades (saya-gfx's `CascadeBlock`): one layer of the shadow maps each.
+    cascades: Cascades,
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -138,22 +152,23 @@ fn textured_vs(vertex: MeshIn, instance: Instance) -> TexturedOut {
 @fragment
 fn textured_fs(input: TexturedOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     let texel = textureSample(material_texture, material_sampler, input.uv);
+    var normal = surface_normal(input.world, normalize(input.normal));
     let color = material.base_color * input.color * texel;
     if (material.params.y > 0.0 && color.a < material.params.y) {
         discard;
     }
-    var normal = normalize(input.normal);
     if (!front) {
         normal = -normal;
     }
     let lit = lit_surface(input.world, normal, color.rgb, material.params.x, input.clip.xy)
         + material.emissive.rgb;
-    return vec4f(lit, select(0.0, color.a, material.params.z > 0.5));
+    return vec4f(with_fog(input.world, lit), select(0.0, color.a, material.params.z > 0.5));
 }
 
 @fragment
 fn fs(input: VertexOut) -> @location(0) vec4f {
-    let lit = lit_surface(input.world, normalize(input.normal), input.color.rgb, input.color.a, input.clip.xy);
+    let normal = surface_normal(input.world, normalize(input.normal));
+    let lit = with_fog(input.world, lit_surface(input.world, normal, input.color.rgb, input.color.a, input.clip.xy));
     // Nothing on the box, the boulder or the floor glows.
     return vec4f(lit, 0.0);
 }
@@ -163,14 +178,16 @@ fn fs(input: VertexOut) -> @location(0) vec4f {
 /// round, from the nine numbers and the map. The scene and the far cards share it.
 fn lit_surface(world: vec3f, normal: vec3f, albedo: vec3f, roughness: f32, pixel: vec2f) -> vec3f {
     let to_eye = normalize(frame.eye.xyz - world);
-    let lit = shadow_lit(
+    // Through the cascade that reaches as far along the camera's look as this point is.
+    let distance = dot(world - frame.eye.xyz, frame.forward.xyz);
+    let lit = cascaded_lit(
         shadow_maps,
         shadow_sampler,
+        frame.cascades,
         0u,
-        frame.shadow_view_proj,
         world,
         normal,
-        frame.shadow.xy,
+        distance,
         pixel_angle(pixel),
     );
     let sun = direct_standard(
@@ -181,10 +198,35 @@ fn lit_surface(world: vec3f, normal: vec3f, albedo: vec3f, roughness: f32, pixel
         to_eye,
         frame.sun_color.rgb * lit,
     );
+    let lamp = spot_light(
+        albedo,
+        roughness,
+        normal,
+        world,
+        to_eye,
+        frame.lamp_place,
+        frame.lamp_aim.xyz,
+        vec2f(frame.lamp_aim.w, frame.lamp_color.w),
+        frame.lamp_color.rgb,
+    );
     let irradiance = sh_irradiance(sky_sh, normal) * frame.sky.x;
     let sky = sky_diffuse(albedo, roughness, normal, to_eye, irradiance)
         + sky_specular(sky_map, sky_sampler, frame.sky.y, frame.sky.x, irradiance, roughness, normal, to_eye);
-    return sun + sky;
+    return sun + lamp + sky;
+}
+
+/// The normal a surface at `world` is lit by: its own (`normal`, unit length), or its face's
+/// where the walk draws facets (G). A derivative: called where control flow is
+/// uniform, before any `discard`.
+fn surface_normal(world: vec3f, normal: vec3f) -> vec3f {
+    let face = facet_normal(world, normal);
+    return select(normal, face, frame.eye.w > 0.5);
+}
+
+/// `color` at `world` as the eye sees it through the walk's fog.
+fn with_fog(world: vec3f, color: vec3f) -> vec3f {
+    let amount = fog_amount(frame.eye.xyz, world, frame.fog.x, frame.fog.y, frame.fog.z);
+    return fogged(color, frame.fog_color.rgb, amount);
 }
 
 struct BackdropOut {

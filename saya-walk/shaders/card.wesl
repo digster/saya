@@ -3,7 +3,7 @@
 // as the scene is (`lit_surface`) from the colour, roughness and normal the bake kept.
 
 import package::wgsl::far_cards::{FRAMES, CardModel, hemi_oct_decode, hemi_oct_encode, frame_basis};
-import package::scene::{frame, lit_surface};
+import package::scene::{frame, lit_surface, with_fog};
 
 @group(1) @binding(0) var<uniform> card: CardModel;
 @group(1) @binding(1) var card_color: texture_2d_array<f32>;
@@ -77,6 +77,6 @@ fn fs(input: CardOut) -> @location(0) vec4f {
     let inverse = 1.0 / coverage;
     let model_normal = packed.rgb * inverse * 2.0 - 1.0;
     let normal = normalize(turn_y(model_normal, input.uv_turn.z, input.uv_turn.w));
-    let lit = lit_surface(input.world, normal, color.rgb * inverse, packed.a * inverse, input.clip.xy);
+    let lit = with_fog(input.world, lit_surface(input.world, normal, color.rgb * inverse, packed.a * inverse, input.clip.xy));
     return vec4f(lit, 0.0);
 }

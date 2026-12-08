@@ -7,8 +7,10 @@
 //! - [`LIBRARY`]: the shaders every renderer built on this shares: lighting (Lambert, GGX, a
 //!   clearcoat, soft shadows' sample pattern), point lights, shadows from directional lights'
 //!   maps (soft PCF), a sky's light (spherical harmonics and a mip chain), cube map faces, far
-//!   cards' hemi-octahedral map, MaterialX's Perlin noise, AgX tone mapping, and instances placed
-//!   by a transform (`transforms`, the additions plan's checkpoint 4). A renderer's shaders import
+//!   cards' hemi-octahedral map, MaterialX's Perlin noise, AgX tone mapping, instances placed by a
+//!   transform (`transforms`, the additions plan's checkpoint 4), and for a larger world
+//!   (checkpoint 7) a directional light's cascades (`shadows::cascaded_lit`), a spot light, fog by
+//!   distance and height (`fog`) and flat facets (`facets`). A renderer's shaders import
 //!   them from `package::wgsl::<module>`, and one library module imports another as `super::`.
 //! - [`join`]: joins a renderer's WESL shaders with the library, and any library a project adds
 //!   ([`join::Library`]), into finished WGSL, once per set of switches. A crate's build script is
@@ -30,7 +32,9 @@ pub const LIBRARY_ROOT: &str = "wgsl";
 /// shaders with it.
 pub const LIBRARY: &[(&str, &str)] = &[
     ("cube", include_str!("../shaders/cube.wesl")),
+    ("facets", include_str!("../shaders/facets.wesl")),
     ("far_cards", include_str!("../shaders/far_cards.wesl")),
+    ("fog", include_str!("../shaders/fog.wesl")),
     ("lighting", include_str!("../shaders/lighting.wesl")),
     ("lights", include_str!("../shaders/lights.wesl")),
     ("noise", include_str!("../shaders/noise.wesl")),

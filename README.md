@@ -65,7 +65,7 @@ pnpm install
 | ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `pnpm example`                                  | The example in a desktop window (`--check`, `--capture f.png`, `--compare a.png b.png` after `--`) |
 | `pnpm example:web`                              | The example's page at http://localhost:5180/, rebuilt and reloaded on a save                       |
-| `pnpm walk`, `pnpm walk:web`                    | The walk in a window and its page (at http://localhost:5180/): W A S D, the mouse held, a pad      |
+| `pnpm walk`, `pnpm walk:web`                    | The walk in a window and its page (at http://localhost:5180/): W A S D, the mouse, V, G for facets |
 | `pnpm test`                                     | The crates' tests and the packages' tests                                                          |
 | `pnpm test:example`                             | The example's page, its five stills and a made project, in Chromium on SwiftShader                 |
 | `pnpm test:walk`                                | The walk's page steered by keys, the mouse and a pad, and its stills, on SwiftShader               |

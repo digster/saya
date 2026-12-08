@@ -6,9 +6,10 @@
 // reports. Everything drawn and steered is the walk's own Rust, as in the desktop window.
 //
 // `window.__SAYA__` tells a test where the page is: `ready` once a frame is drawn, the adapter,
-// and with `?offscreen`, the captured frame's size; on the live page, where the walker is and
-// which way they look, whether the mouse is held, and a way to lose the GPU's device and count the
-// starts after.
+// and with `?offscreen`, the captured frame's size, whether it was drawn as facets, the draws and
+// triangles its leaves took, and where a point of the world falls on it; on the live page, where
+// the walker is and which way they look, whether the mouse is held, and a way to lose the GPU's
+// device and count the starts after.
 
 import init, { WebWalk } from "./pkg/saya_walk.js";
 // saya's page runner (`@saya/run`, saya-run/web/), which `saya serve` serves here.
@@ -67,6 +68,10 @@ function showCapture(walk, rgba, { width, height }) {
     width,
     height,
     filled,
+    facets: walk.facets(),
+    leavesDrawn: Array.from(walk.leavesDrawn()),
+    // Where the world's point falls on the captured frame, in pixels from its top left.
+    pixelOf: (x, y, z) => Array.from(walk.pixelOf(x, y, z, width, height)),
   };
 }
 
