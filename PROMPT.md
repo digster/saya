@@ -62,3 +62,9 @@ i cant comment on the plan.
 (A comment in the same thread on "Particles by the thousand, moved on the GPU", in answer to my weighing it and leaving it out.)
 
 no, let's move it to the gpu.
+
+## 402. 2026-12-08
+
+(A comment in the same thread, after particles moved on the GPU had been planned as a checkpoint.)
+
+Actually, on reconsideration, let's go with your original decision and keep it out.
