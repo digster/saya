@@ -170,6 +170,13 @@ final class MetalView: UIView {
         }
     }
 
+    /// How many figures walk the loop: one, unless the app is launched with `-figures 100` (a
+    /// scheme's arguments in Xcode), to weigh what they cost on a phone.
+    private static var figures: UInt32 {
+        let asked = UserDefaults.standard.integer(forKey: "figures")
+        return UInt32(asked > 0 ? min(asked, 1000) : 1)
+    }
+
     /// How the walk smooths its edges: MSAA, unless the app is launched with `-antialias traa`
     /// or `-antialias off` (a scheme's arguments in Xcode, or after the bundle identifier in
     /// `xcrun simctl launch`), to weigh what each costs on a phone.
@@ -186,7 +193,7 @@ final class MetalView: UIView {
         guard
             let app = saya_walk_start(
                 layer, Float(bounds.width), Float(bounds.height), Float(contentScaleFactor), true,
-                Self.antialias)
+                Self.antialias, Self.figures)
         else {
             fail(WalkError.last(or: "The walk didn't start."))
             return

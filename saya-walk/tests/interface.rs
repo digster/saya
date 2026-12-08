@@ -192,7 +192,7 @@ fn a_walk_with_no_layer_is_walked_by_fingers_keys_and_pads() {
     // SAFETY: a NULL layer starts a walk that draws only into captures; the app is used on this
     // thread and stopped at the end.
     unsafe {
-        let app = saya_walk_start(std::ptr::null_mut(), 400.0, 300.0, 2.0, false, 0);
+        let app = saya_walk_start(std::ptr::null_mut(), 400.0, 300.0, 2.0, false, 0, 1);
         if app.is_null() {
             let why = last_error();
             assert!(

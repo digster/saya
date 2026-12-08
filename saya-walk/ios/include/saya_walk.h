@@ -90,12 +90,12 @@ enum {
 /*
  * Starts the walk drawing to `layer`, a CAMetalLayer (the app's view's layer), whose view is
  * `width` x `height` points at `scale` pixels a point; post-processed unless `post` is false, its
- * edges smoothed as `antialias` says (SAYA_WALK_MSAA and the rest). Every pipeline is built before
- * it returns. NULL for `layer` starts one that draws only into captures, for tests. Returns NULL
- * on failure, and saya_walk_last_error says why.
+ * edges smoothed as `antialias` says (SAYA_WALK_MSAA and the rest), and `figures` walking its
+ * loop (up to 1000). Every pipeline is built before it returns. NULL for `layer` starts one that
+ * draws only into captures, for tests. Returns NULL on failure, and saya_walk_last_error says why.
  */
 SayaWalk *saya_walk_start(void *layer, float width, float height, float scale, bool post,
-                          uint32_t antialias);
+                          uint32_t antialias, uint32_t figures);
 
 /*
  * Why the last call that failed on this thread failed, or NULL if none has. Valid until the next

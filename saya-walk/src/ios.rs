@@ -33,8 +33,9 @@ saya_run::c_interface! {
 
 /// Starts the walk drawing to `layer` (the view's `CAMetalLayer`; NULL to draw only into
 /// captures), whose view is `width` × `height` points at `scale` pixels a point, post-processed
-/// unless `post` is false, its edges smoothed as `antialias` says ([`antialias_of`]). NULL on
-/// failure, with the reason in `saya_walk_last_error`.
+/// unless `post` is false, its edges smoothed as `antialias` says ([`antialias_of`]), and
+/// `figures` walking its loop (up to 1000). NULL on failure, with the reason in
+/// `saya_walk_last_error`.
 ///
 /// # Safety
 /// `layer` is NULL or a `CAMetalLayer` that outlives the walk.
@@ -46,6 +47,7 @@ pub unsafe extern "C" fn saya_walk_start(
     scale: f32,
     post: bool,
     antialias: u32,
+    figures: u32,
 ) -> *mut Handle<Walk> {
     let view = saya_run::View::new(width, height, scale);
     // SAFETY: the caller's promise for the layer.
@@ -55,6 +57,7 @@ pub unsafe extern "C" fn saya_walk_start(
                 post,
                 antialias: antialias_of(antialias)
                     .ok_or_else(|| format!("no way of antialiasing is numbered {antialias}"))?,
+                figures: (figures as usize).min(1000),
                 ..Options::default()
             })
         })
