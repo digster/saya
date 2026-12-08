@@ -1,0 +1,1164 @@
+<!doctype html>
+<!--
+  saya: the additions a small 3D game needs from the graphics library, in twelve checkpoints that
+  only add, and the engine-lite layer over it listed for future consideration.
+  Draft 1 (8 December 2026): written on the user's word ("create a plan for the graphics library
+  suggestions; add the engine-lite suggestions to the plan's for future consideration section").
+  Nothing is built.
+  saya's first plan of its own. The plans that built saya are Rubirium's (its
+  docs/plan/graphics-library-plan.html and template-plan.html), and this one is in their design.
+  It's a proposal until approved.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="What saya, the graphics library, still needs for a small low-poly 3D game: input, cameras, instanced meshes, cascaded shadows, textures, whole glTF files, MSAA, text, rigged models, Windows and Android, in twelve checkpoints that only add.">
+<title>saya's Next Parts</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=JetBrains+Mono:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,200..900;1,8..60,200..900&display=swap">
+<style>
+/* The design Rubirium's plans share (copied from its docs/plan/template-plan.html), so saya's
+   plans read as one set with the plans that built it: a sticky contents rail on wide screens,
+   one reading column for prose, and tables and the diagram set inside it. This plan's own
+   classes are in the second block. */
+:root {
+  /* colour */
+  --paper: #F2F5F7;
+  --panel: #FFFFFF;
+  --panel-2: #E8EDF1;
+  --ink: #14202B;
+  --ink-2: #4A5764;
+  --ink-3: #697683;
+  --rule: #D3DBE2;
+  --rule-strong: #A5B2BE;
+  --accent: #0A6C84;
+  --accent-soft: #DCEEF3;
+  --good: #2A7449;
+  --good-soft: #DDEFE4;
+  --warn: #975912;
+  --warn-soft: #F5E6D0;
+  --code-bg: #EBF0F4;
+  --tok-key: #0B5A84;
+  --tok-str: #2A7449;
+  --tok-num: #A04A0E;
+  --tok-com: #6B7885;
+  --tok-lit: #773C9B;
+  /* diagram colours */
+  --svg-wall: #1B222B;
+  /* type */
+  --font-display: "Archivo", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-body: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --fs-h1: clamp(2.75rem, 7vw, 4.6rem);
+  --fs-h2: clamp(1.45rem, 2.4vw, 1.9rem);
+  --fs-h3: 1.08rem;
+  --fs-body: 1.0625rem;
+  --fs-small: 0.9rem;
+  --fs-label: 0.72rem;
+  --radius: 6px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0B1016;
+    --panel: #111921;
+    --panel-2: #17212B;
+    --ink: #E2E8EE;
+    --ink-2: #A5B1BD;
+    --ink-3: #808C98;
+    --rule: #223040;
+    --rule-strong: #3B4B5C;
+    --accent: #5CC5D9;
+    --accent-soft: #10303A;
+    --good: #72CC97;
+    --good-soft: #133021;
+    --warn: #E7A75C;
+    --warn-soft: #382814;
+    --code-bg: #0F1720;
+    --tok-key: #7FC8EE;
+    --tok-str: #8FD5A7;
+    --tok-num: #F0A46C;
+    --tok-com: #7F8B97;
+    --tok-lit: #C9A3F0;
+    --svg-wall: #2C3641;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0B1016;
+  --panel: #111921;
+  --panel-2: #17212B;
+  --ink: #E2E8EE;
+  --ink-2: #A5B1BD;
+  --ink-3: #808C98;
+  --rule: #223040;
+  --rule-strong: #3B4B5C;
+  --accent: #5CC5D9;
+  --accent-soft: #10303A;
+  --good: #72CC97;
+  --good-soft: #133021;
+  --warn: #E7A75C;
+  --warn-soft: #382814;
+  --code-bg: #0F1720;
+  --tok-key: #7FC8EE;
+  --tok-str: #8FD5A7;
+  --tok-num: #F0A46C;
+  --tok-com: #7F8B97;
+  --tok-lit: #C9A3F0;
+  --svg-wall: #2C3641;
+  color-scheme: dark;
+}
+
+/* ---------- base ---------- */
+[hidden]:not([hidden=until-found i]) { display: none !important; }
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--fs-body);
+  line-height: 1.62;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+a { color: var(--accent); text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+p, ul, ol, dl, figure { margin: 0; }
+h1, h2, h3 { margin: 0; font-family: var(--font-display); color: var(--ink); text-wrap: balance; }
+h1 { font-size: var(--fs-h1); font-weight: 800; font-stretch: 122%; letter-spacing: -0.025em; line-height: 0.95; }
+h2 { font-size: var(--fs-h2); font-weight: 700; font-stretch: 112%; letter-spacing: -0.01em; line-height: 1.15; }
+h3 { font-size: var(--fs-h3); font-weight: 650; font-stretch: 104%; line-height: 1.3; }
+code {
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+  background: var(--code-bg);
+  padding: 0.08em 0.36em;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+strong { font-weight: 650; }
+.eyebrow {
+  font-family: var(--font-display);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.note { font-family: var(--font-display); font-size: 0.86rem; color: var(--ink-3); }
+
+/* ---------- page frame ---------- */
+.page {
+  max-width: 1240px;
+  margin-inline: auto;
+  padding-left: max(clamp(16px, 4vw, 48px), env(safe-area-inset-left, 0px));
+  padding-right: max(clamp(16px, 4vw, 48px), env(safe-area-inset-right, 0px));
+  padding-block: clamp(28px, 5vw, 56px) 96px;
+}
+.masthead { display: grid; gap: 18px; padding-block-end: 36px; border-bottom: 1px solid var(--rule); }
+.lede { font-size: clamp(1.1rem, 1.9vw, 1.3rem); line-height: 1.5; max-width: 60ch; color: var(--ink-2); }
+.layout { display: grid; gap: 28px; }
+main { min-width: 0; max-width: 880px; container-type: inline-size; }
+
+/* contents rail */
+.toc { font-family: var(--font-display); font-size: 0.88rem; padding-top: 24px; }
+.toc summary {
+  cursor: pointer;
+  padding: 10px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--panel);
+  font-weight: 600;
+}
+.toc ul { list-style: none; margin: 0; padding: 12px 0 0; display: grid; gap: 2px; }
+.toc a { display: block; padding: 5px 10px; color: var(--ink-2); text-decoration: none; border-radius: 4px; }
+.toc a:hover { color: var(--ink); background: var(--panel-2); }
+.toc a[aria-current="true"] { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+@media (max-width: 1039px) {
+  .toc ul { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+}
+@media (min-width: 1040px) {
+  .layout { grid-template-columns: 196px minmax(0, 1fr); gap: 72px; }
+  .toc {
+    position: sticky;
+    top: calc(env(safe-area-inset-top, 0px) + 16px);
+    align-self: start;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    padding-top: 40px;
+  }
+  .toc summary { display: none; }
+  .toc ul { padding-top: 0; }
+}
+
+/* sections */
+main > section {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+  padding-top: 48px;
+  margin-top: 48px;
+  border-top: 1px solid var(--rule);
+  scroll-margin-top: 12px;
+}
+main > section:first-child { border-top: 0; margin-top: 0; padding-top: 40px; }
+main > section > * { min-width: 0; }
+main p, main li { max-width: 70ch; }
+.sec-head { display: grid; gap: 8px; }
+.sec-intro { color: var(--ink-2); }
+h3.sub { margin-top: 12px; }
+
+/* at a glance */
+.facts {
+  display: grid;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.facts > div { display: grid; gap: 4px; padding: 16px 20px; border-bottom: 1px solid var(--rule); }
+.facts > div:last-child { border-bottom: 0; }
+.facts dt {
+  font-family: var(--font-display);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.facts dd { margin: 0; font-size: 0.98rem; line-height: 1.5; }
+@container (min-width: 600px) {
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .facts > div:nth-child(odd) { border-right: 1px solid var(--rule); }
+  .facts > div:nth-last-child(2) { border-bottom: 0; }
+}
+.callout {
+  display: grid;
+  gap: 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--rule));
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+  padding: 16px 20px;
+}
+.callout p { max-width: none; }
+
+/* rules and points */
+.points { list-style: none; padding: 0; display: grid; gap: 14px; }
+.points strong { font-family: var(--font-display); font-weight: 650; }
+.kinds { display: grid; gap: 12px; }
+@container (min-width: 640px) { .kinds { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.kinds > div { display: grid; gap: 6px; align-content: start; padding: 16px 18px; background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); }
+.kinds h3 { font-size: 1rem; }
+.kinds p { font-size: 0.95rem; color: var(--ink-2); }
+
+/* tables */
+.table-wrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--panel); }
+table { width: 100%; border-collapse: collapse; font-family: var(--font-display); font-size: 0.88rem; line-height: 1.45; }
+th, td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--rule); }
+th {
+  font-size: var(--fs-label);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  background: var(--panel-2);
+  white-space: nowrap;
+}
+tbody tr:last-child td { border-bottom: 0; }
+tfoot td { border-top: 1px solid var(--rule-strong); border-bottom: 0; font-weight: 650; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+td code { font-size: 0.8rem; }
+.table-wrap.wide table { min-width: 760px; }
+.table-wrap.mid table { min-width: 560px; }
+td.nowrap { white-space: nowrap; }
+td.did { font-weight: 800; font-stretch: 118%; color: var(--accent); white-space: nowrap; }
+tr.group td { background: var(--panel-2); font-weight: 650; padding-block: 7px; }
+
+/* lists */
+.steps { padding-left: 1.4em; display: grid; gap: 8px; }
+.steps li::marker { font-family: var(--font-display); font-weight: 700; color: var(--accent); }
+.plain { padding-left: 1.1em; display: grid; gap: 8px; }
+.defs { display: grid; gap: 14px; }
+.defs > div { display: grid; gap: 2px; }
+.defs dt { font-family: var(--font-display); font-weight: 650; }
+.defs dd { margin: 0; color: var(--ink-2); max-width: 70ch; }
+
+/* code */
+.formula {
+  margin: 0;
+  padding: 16px 18px;
+  overflow-x: auto;
+  background: var(--code-bg);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  line-height: 1.7;
+}
+.formula .c { color: var(--tok-com); }
+.code-tabs { border: 1px solid var(--rule); border-radius: var(--radius); background: var(--code-bg); overflow: hidden; }
+.tab-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--panel-2);
+}
+[role="tab"], .copy-btn {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+[role="tab"]:hover, .copy-btn:hover { color: var(--ink); }
+[role="tab"][aria-selected="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 0 0 1px var(--rule); }
+.copy-btn { margin-left: auto; font-family: var(--font-display); font-weight: 600; border: 1px solid var(--rule-strong); }
+.code-tabs pre { margin: 0; padding: 16px 18px; overflow-x: auto; font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.6; }
+.code-tabs pre code { background: none; padding: 0; font-size: inherit; overflow-wrap: normal; }
+.tok-key { color: var(--tok-key); }
+.tok-str { color: var(--tok-str); }
+.tok-num { color: var(--tok-num); }
+.tok-lit { color: var(--tok-lit); }
+.tok-com { color: var(--tok-com); font-style: italic; }
+
+/* swatches and pills */
+.swatch {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--sw);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 20%, transparent);
+  vertical-align: -1px;
+}
+.eco-name { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.pill {
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--rule-strong);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.pill.done { background: var(--good-soft); color: var(--good); border-color: transparent; }
+.pill.next { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.pill.ask { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+
+/* milestones */
+.milestones { list-style: none; padding: 0; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--panel); }
+.milestones > li { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr); gap: 16px; padding: 18px 20px; border-bottom: 1px solid var(--rule); max-width: none; }
+.milestones > li:last-child { border-bottom: 0; }
+.ms-id {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 800;
+  font-stretch: 120%;
+  line-height: 1.1;
+  color: var(--accent);
+}
+.ms-id span { font-size: 0.68rem; font-weight: 600; font-stretch: 100%; letter-spacing: 0.08em; color: var(--ink-3); }
+.ms-body { display: grid; gap: 8px; min-width: 0; }
+.ms-body dl { display: grid; grid-template-columns: 6.6rem minmax(0, 1fr); gap: 8px 12px; font-size: 0.95rem; }
+.ms-body dt {
+  font-family: var(--font-display);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  padding-top: 3px;
+}
+.ms-body dd { margin: 0; }
+.ms-body ol { padding-left: 1.2em; display: grid; gap: 6px; }
+.ms-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+@container (max-width: 520px) {
+  .milestones > li { grid-template-columns: 1fr; gap: 8px; }
+  .ms-id { grid-auto-flow: column; justify-content: start; align-items: baseline; gap: 12px; }
+  .ms-body dl { grid-template-columns: 1fr; gap: 2px; }
+  .ms-body dd { margin-bottom: 8px; }
+}
+
+footer.foot {
+  margin-top: 72px;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule);
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  color: var(--ink-3);
+}
+
+/* ---------- this plan's own ---------- */
+/* diagrams (as in neighbours-plan.html and god-mode-plan.html) */
+.diagram { display: grid; gap: 10px; }
+.svg-wrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--panel); padding: 12px; }
+.svg-wrap svg { display: block; width: 100%; height: auto; min-width: 640px; }
+figcaption { font-family: var(--font-display); font-size: 0.82rem; line-height: 1.45; color: var(--ink-3); }
+.s-lab { font-family: var(--font-display); font-size: 12.5px; font-weight: 700; fill: var(--ink); }
+.s-note { font-family: var(--font-display); font-size: 12px; fill: var(--ink-2); }
+.s-sub { font-family: var(--font-display); font-size: 11.5px; fill: var(--ink-3); }
+.s-row { font-family: var(--font-display); font-size: 10.5px; font-weight: 600; letter-spacing: 0.09em; fill: var(--ink-3); }
+.s-box { fill: var(--panel-2); stroke: var(--rule-strong); stroke-width: 1.2; }
+.s-box-key { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.4; }
+.s-box-out { fill: var(--panel); stroke: var(--rule-strong); stroke-width: 1.2; }
+.s-box-later { fill: var(--panel); stroke: var(--rule-strong); stroke-width: 1.2; stroke-dasharray: 5 4; }
+.s-box-weld { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.4; }
+.s-arrow { stroke: var(--ink-3); stroke-width: 1.4; fill: none; }
+.s-split { stroke: var(--warn); stroke-width: 1.2; stroke-dasharray: 4 4; fill: none; }
+.s-head { fill: var(--ink-3); }
+
+
+/* a "new" tag beside a file or a tab (as in config-plan.html) */
+.tag-new {
+  display: inline-block;
+  font-family: var(--font-display);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--good-soft);
+  color: var(--good);
+  vertical-align: 1px;
+}
+h2 .pill { vertical-align: 0.3em; margin-left: 6px; }
+
+/* the four parts sit two by two (the shared rule lays three across) */
+@container (min-width: 640px) { .kinds.pairs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+
+/* a folder tree */
+.tree {
+  margin: 0;
+  padding: 16px 18px;
+  overflow-x: auto;
+  background: var(--code-bg);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  line-height: 1.7;
+}
+.tree .c { color: var(--tok-com); }
+</style>
+<style>
+/* ---------- this plan's own ---------- */
+/* a pill inside a table cell keeps its own line box */
+td .pill { display: inline-block; }
+/* an arrow to or from the layer that isn't planned */
+.s-later { stroke: var(--ink-3); stroke-width: 1.4; stroke-dasharray: 4 4; fill: none; }
+/* the sketch of what an app gains: plain text on the code ground */
+pre.formula { color: var(--ink); }
+</style>
+</head>
+
+<body>
+<div class="page">
+  <header class="masthead">
+    <p class="eyebrow">Plan draft 1 · 8 December 2026 · saya's first plan of its own · a proposal: nothing is built</p>
+    <h1>saya's Next Parts</h1>
+    <p class="lede">You asked for a plan for the graphics library's additions: what saya still needs so that a small low-poly 3D game can be drawn and steered on it, in a page, a desktop window and a phone, from one crate. This draft says what's there today, what's added and in what order, and how Rubirium is kept as it is throughout. The engine-lite layer over it isn't planned here: it's kept <a href="#future">for future consideration</a>.</p>
+    <div class="callout">
+      <p class="eyebrow">The short answer</p>
+      <p><strong>Twelve checkpoints, and every one only adds.</strong> Each brings new calls, types and shader modules. None changes one that exists, so a project on the release before builds on the next unchanged (<a href="#shape">the shape</a>).</p>
+      <p><strong>Input comes first.</strong> A game can't be steered today: a key's release never reaches the app. Checkpoint 1 gives saya-run keys by their place with a press and a release, mouse look, pads and a phone's safe area.</p>
+      <p><strong>A second example proves each part</strong>: <code>saya-walk</code>, a small yard you walk through. <code>saya-example</code> stays the template, and its five stills don't move (<a href="#decisions">A2</a>).</p>
+      <p><strong>After the third checkpoint a game of vertex-coloured models could start on it</strong>: keys, cameras, and hundreds of meshes with a place each (<a href="#checkpoints">checkpoints</a>).</p>
+      <p><strong>Rubirium isn't touched.</strong> It stays on <code>v0.2.0</code> until it chooses to move, and each release is held against it before it's tagged: it builds, and its fingerprints and its 19 native frames are the same (<a href="#rubirium">Rubirium</a>).</p>
+      <p><strong>Windows and Android come last</strong>, Android with a short plan of its own.</p>
+      <p><strong>Sixteen decisions</strong>, A1 to A16. The ones that shape it most: only adding (A1), the second example (A2), the <code>gltf</code> crate (A4), MSAA (A6) and Android through winit (A8) (<a href="#decisions">decisions</a>).</p>
+    </div>
+    <div class="callout">
+      <p class="eyebrow">What I checked for this draft, and what I couldn't</p>
+      <p><strong>Checked.</strong> I read saya's six crates, both packages, the example and the guide as they are on <code>main</code>, and Rubirium at <code>b6d131e</code> for every saya item it names, builds or matches. I looked up the libraries this plan would lean on at crates.io today, 8 December: their versions, the Rust each needs and what each depends on.</p>
+      <p><strong>Not established.</strong> Nothing was built or drawn. Sizes are estimates. MSAA with the post-processing on needs the depth resolved by a pass of saya's own: I believe WebGPU allows it and haven't tried it. Android and Windows have never run saya. This container has lavapipe and SwiftShader, but not libudev's headers, which the pad library needs on Linux, nor the wasm-bindgen CLI. The Mac window, the simulator, a phone, a pad and an Android device need you.</p>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav aria-label="Contents">
+      <details class="toc" id="toc" open>
+        <summary>Contents</summary>
+        <ul>
+          <li><a href="#glance">At a glance</a></li>
+          <li><a href="#words">Words used here</a></li>
+          <li><a href="#today">What's there today</a></li>
+          <li><a href="#shape">The shape</a></li>
+          <li><a href="#adds">What's added</a></li>
+          <li><a href="#rubirium">Rubirium</a></li>
+          <li><a href="#testing">Testing</a></li>
+          <li><a href="#checkpoints">Checkpoints</a></li>
+          <li><a href="#decisions">Decisions</a></li>
+          <li><a href="#needs">What I need from you</a></li>
+          <li><a href="#risks">Risks</a></li>
+          <li><a href="#future">For future consideration</a></li>
+        </ul>
+      </details>
+    </nav>
+
+    <main>
+      <!-- ================= AT A GLANCE ================= -->
+      <section id="glance" aria-labelledby="glance-h">
+        <h2 id="glance-h">At a glance</h2>
+        <dl class="facts">
+          <div><dt>What</dt><dd>Additions to saya's crates and packages, so a project can draw and steer a small 3D game: keys held, mouse look and pads; cameras that walk; many meshes with a place each; shadows and fog for a world larger than a table; textures and whole glTF files; smooth edges on what moves; text and lines on the screen; rigged models; Windows and Android.</dd></div>
+          <div><dt>What it isn't</dt><dd>An engine. No scene, no entities, no physics, no sound, no HUD layout. A project still writes its own passes and shaders. Those are <a href="#future">for future consideration</a>.</dd></div>
+          <div><dt>Why now</dt><dd>You want to make a low-poly 3D game on saya, and saya's draw is one crate on the web and on phones. On 7 December I found the drawing ready for one and the steering not.</dd></div>
+          <div><dt>What doesn't change</dt><dd>Every call, type and shader module there is. <code>saya-example</code>'s look, its five stills and the template. wgpu 30.0.2 and Rust 1.93. Rubirium: no file of its is touched.</dd></div>
+          <div><dt>How it's proven</dt><dd>A second example, <code>saya-walk</code>, on every host, with tests and stills of its own. Each release is held against Rubirium before its tag.</dd></div>
+          <div><dt>Done when</dt><dd>The walk (a yard of a few hundred trees and stones, a loaded building, a walking figure, fog, a far shadow, a readout of the frame's time) is walked by keyboard, mouse and pad in a window and a page, by touch on an iPhone, and runs on Windows and Android; and Rubirium, built on the last release, draws what it drew on <code>v0.2.0</code>.</dd></div>
+          <div><dt>Size</dt><dd>Twelve checkpoints: four large, five medium, three small. A release after each, <code>v0.3.0</code> the first.</dd></div>
+          <div><dt>Who it's for</dt><dd>Your own projects, the game first. Still nothing published to crates.io or npm.</dd></div>
+        </dl>
+      </section>
+
+      <!-- ================= WORDS ================= -->
+      <section id="words" aria-labelledby="words-h">
+        <div class="sec-head">
+          <h2 id="words-h">Words used here</h2>
+        </div>
+        <dl class="defs">
+          <div><dt>The first plan</dt><dd>Rubirium's graphics library plan (<code>docs/plan/graphics-library-plan.html</code> there), whose eight checkpoints built saya. Its decisions are L1 to L15. This plan's are A1 to A16, and its checkpoints are written "additions plan, checkpoint 3" in the code's comments.</dd></div>
+          <div><dt>Only adding</dt><dd>A change that brings a new call, type, module or feature and changes none that exists. A project written on the release before builds on it without an edit.</dd></div>
+          <div><dt>A default method</dt><dd>A call on <code>App</code> that comes with a body that does nothing. An app that doesn't write it is unchanged.</dd></div>
+          <div><dt>A key's code</dt><dd>Which key, by its place on the keyboard, under the names browsers use (<code>KeyW</code>, <code>ArrowUp</code>, <code>ShiftLeft</code>), whatever its layout prints on it. It sits beside <code>Key</code>, which is what a key prints.</dd></div>
+          <div><dt>Pointer lock</dt><dd>The mouse hidden and held, reporting how far it moved, not where it is: mouse look.</dd></div>
+          <div><dt>A pad</dt><dd>A gamepad, read as browsers' standard layout gives it: seventeen buttons and two sticks.</dd></div>
+          <div><dt>The safe area</dt><dd>The part of a phone's screen clear of its notch, its corners and its home bar, given as insets from each edge.</dd></div>
+          <div><dt>An instance</dt><dd>One drawing of a mesh, with its own place (a transform) and tint. Many instances of one mesh draw in one call.</dd></div>
+          <div><dt>A cascade</dt><dd>One of several shadow maps of one light, each covering a larger ring round the camera, so a near shadow is sharp and a far one still there.</dd></div>
+          <div><dt>MSAA</dt><dd>Edges smoothed as the scene is drawn, by sampling each pixel several times along a triangle's edge. Unlike TRAA it doesn't lean on the frame before.</dd></div>
+          <div><dt>A skin, a clip, a pose</dt><dd>A rigged model's bones and how much each pulls on a vertex; a recorded movement of the bones; where the bones are at one moment of a clip.</dd></div>
+          <div><dt>The screen layer</dt><dd>What's drawn in points over the finished frame, after tone mapping: quads, text, lines.</dd></div>
+          <div><dt>The walk</dt><dd><code>saya-walk</code>, the second example this plan adds.</dd></div>
+          <div><dt>Held</dt><dd>Checked against a release before it's tagged, and found as it was. Rubirium is held by building it on the release and comparing its fingerprints and frames.</dd></div>
+        </dl>
+      </section>
+
+      <!-- ================= TODAY ================= -->
+      <section id="today" aria-labelledby="today-h">
+        <div class="sec-head">
+          <h2 id="today-h">What's there today</h2>
+          <p class="sec-intro">Read from saya's code at <code>v0.2.0</code>. The first plan listed most of the right-hand column as "what a second project would miss" and left it until a project asked. One has.</p>
+        </div>
+        <div class="table-wrap wide">
+          <table>
+            <thead><tr><th>Part</th><th>Today</th><th>What a game misses</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Keys</strong></td><td><code>App::key</code>, on a press only: a printed character, Enter, Backspace or Escape (<code>saya-run/src/keys.rs</code>)</td><td>The release, so "hold W to walk" never knows when to stop. Arrows, Tab, Shift alone. A key by its place</td></tr>
+              <tr><td><strong>The mouse</strong></td><td>Pointers with a place, a button and a phase; a hover as a move; the cursor's look</td><td>How far it moved while held for looking. Fullscreen</td></tr>
+              <tr><td><strong>Pads</strong></td><td>None</td><td>All of it</td></tr>
+              <tr><td><strong>Touch</strong></td><td>Every finger a pointer with its own id</td><td>Nothing in the library. An on-screen stick is the future layer's</td></tr>
+              <tr><td><strong>The view</strong></td><td>Its size and scale (<code>View</code>)</td><td>A phone's safe area</td></tr>
+              <tr><td><strong>Cameras</strong></td><td><code>OrbitCamera</code>, in perspective (<code>saya-view</code>)</td><td>First person, follow, orthographic. A frustum to cull by</td></tr>
+              <tr><td><strong>Meshes</strong></td><td>The rounded box; a list of triangles with no index (<code>shapes::Mesh</code>)</td><td>An index, colours and UVs; the common shapes; buffers made for you</td></tr>
+              <tr><td><strong>Many things</strong></td><td>The example bakes its scene into one vertex buffer in world space, drawn once. <code>SpriteBatch</code> for sprites</td><td>A place for each thing, drawn by the hundred, culled when off screen</td></tr>
+              <tr><td><strong>Shadows</strong></td><td>One orthographic map a light, round a fixed sphere (<code>shadow::directional_view_proj</code>)</td><td>A map that follows the camera, in rings</td></tr>
+              <tr><td><strong>Light and air</strong></td><td>A sun, the sky's light, point lights, GGX (<code>saya-wgsl</code>)</td><td>Spot lights, fog, facets from any mesh</td></tr>
+              <tr><td><strong>Edges</strong></td><td>TRAA, which follows the camera's movement, not a thing's</td><td>MSAA: no pipeline or target takes a sample count</td></tr>
+              <tr><td><strong>Images</strong></td><td>None read. <code>Mips</code> makes a chain for a texture a project fills itself</td><td>PNG and JPEG into textures, and samplers</td></tr>
+              <tr><td><strong>Models</strong></td><td>One mesh, one primitive, no nodes, materials or textures (<code>glb::read_primitive</code>)</td><td>Whole files: nodes, several meshes, materials, textures, skins, clips</td></tr>
+              <tr><td><strong>Files</strong></td><td>The example embeds its one model in its binary</td><td>A file's bytes by name, on each host</td></tr>
+              <tr><td><strong>On the screen</strong></td><td>Nothing after the output pass. A page's UI is the DOM, an iOS app's is SwiftUI, a window has none</td><td>Quads from an atlas, text, lines</td></tr>
+              <tr><td><strong>Hosts</strong></td><td>A window on macOS and Linux, a WebGPU page, an iOS app</td><td>Windows, never run. Android, not built</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ================= SHAPE ================= -->
+      <section id="shape" aria-labelledby="shape-h">
+        <div class="sec-head">
+          <h2 id="shape-h">The shape</h2>
+          <p class="sec-intro">saya stays a library (the first plan's L1): a project writes its own passes and shaders. What changes is how much is ready to hand when it does.</p>
+        </div>
+        <figure class="diagram">
+          <div class="svg-wrap">
+            <svg viewBox="0 0 880 452" role="img" aria-labelledby="shape-t shape-d">
+              <title id="shape-t">Where this plan's additions land</title>
+              <desc id="shape-d">A game sits on top. Under it, dashed, the layer for future consideration: input actions, a scene, assets, sound, a HUD, collision. Under that, saya's six crates, five of them gaining parts in this plan: saya-run, saya-view, saya-gfx, saya-wgsl and saya-assets; saya-post is unchanged. Under them, wgpu.</desc>
+              <defs>
+                <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="s-head" d="M0 0 L10 5 L0 10 z"/></marker>
+              </defs>
+              <!-- row labels -->
+              <text class="s-row" x="16" y="49">A PROJECT</text>
+              <text class="s-row" x="16" y="121">FOR FUTURE</text>
+              <text class="s-row" x="16" y="136">CONSIDERATION</text>
+              <text class="s-row" x="16" y="256">SAYA, WITH</text>
+              <text class="s-row" x="16" y="271">THIS PLAN</text>
+              <text class="s-row" x="16" y="419">UNDER IT</text>
+              <!-- a project -->
+              <rect class="s-box-out" x="170" y="20" width="688" height="50" rx="6"/>
+              <text class="s-lab" x="514" y="42" text-anchor="middle">A game</text>
+              <text class="s-sub" x="514" y="59" text-anchor="middle">its rules, its passes and its shaders</text>
+              <!-- future layer -->
+              <g>
+                <rect class="s-box-later" x="170" y="104" width="108" height="44" rx="6"/>
+                <rect class="s-box-later" x="286" y="104" width="108" height="44" rx="6"/>
+                <rect class="s-box-later" x="402" y="104" width="108" height="44" rx="6"/>
+                <rect class="s-box-later" x="518" y="104" width="108" height="44" rx="6"/>
+                <rect class="s-box-later" x="634" y="104" width="108" height="44" rx="6"/>
+                <rect class="s-box-later" x="750" y="104" width="108" height="44" rx="6"/>
+                <text class="s-note" x="224" y="131" text-anchor="middle">input actions</text>
+                <text class="s-note" x="340" y="131" text-anchor="middle">a scene</text>
+                <text class="s-note" x="456" y="131" text-anchor="middle">assets</text>
+                <text class="s-note" x="572" y="131" text-anchor="middle">sound</text>
+                <text class="s-note" x="688" y="131" text-anchor="middle">a HUD</text>
+                <text class="s-note" x="804" y="131" text-anchor="middle">collision</text>
+              </g>
+              <!-- saya's crates -->
+              <g>
+                <rect class="s-box-key" x="170" y="182" width="108" height="170" rx="6"/>
+                <text class="s-lab" x="182" y="204">saya-run</text>
+                <text class="s-sub" x="182" y="226">keys by place</text>
+                <text class="s-sub" x="182" y="244">mouse look</text>
+                <text class="s-sub" x="182" y="262">pads</text>
+                <text class="s-sub" x="182" y="280">the safe area</text>
+                <text class="s-sub" x="182" y="298">files by name</text>
+                <text class="s-sub" x="182" y="316">Windows</text>
+                <text class="s-sub" x="182" y="334">Android</text>
+
+                <rect class="s-box-key" x="286" y="182" width="108" height="170" rx="6"/>
+                <text class="s-lab" x="298" y="204">saya-view</text>
+                <text class="s-sub" x="298" y="226">a camera type</text>
+                <text class="s-sub" x="298" y="244">first person</text>
+                <text class="s-sub" x="298" y="262">follow</text>
+                <text class="s-sub" x="298" y="280">orthographic</text>
+                <text class="s-sub" x="298" y="298">a frustum</text>
+                <text class="s-sub" x="298" y="316">more rays</text>
+
+                <rect class="s-box-key" x="402" y="182" width="108" height="170" rx="6"/>
+                <text class="s-lab" x="414" y="204">saya-gfx</text>
+                <text class="s-sub" x="414" y="226">meshes, shapes</text>
+                <text class="s-sub" x="414" y="244">instances</text>
+                <text class="s-sub" x="414" y="262">cascades</text>
+                <text class="s-sub" x="414" y="280">textures</text>
+                <text class="s-sub" x="414" y="298">MSAA</text>
+                <text class="s-sub" x="414" y="316">quads, text, lines</text>
+                <text class="s-sub" x="414" y="334">joints</text>
+
+                <rect class="s-box-key" x="518" y="182" width="108" height="170" rx="6"/>
+                <text class="s-lab" x="530" y="204">saya-wgsl</text>
+                <text class="s-sub" x="530" y="226">transforms</text>
+                <text class="s-sub" x="530" y="244">cascaded lookup</text>
+                <text class="s-sub" x="530" y="262">fog</text>
+                <text class="s-sub" x="530" y="280">facets</text>
+                <text class="s-sub" x="530" y="298">a spot light</text>
+                <text class="s-sub" x="530" y="316">skinning</text>
+
+                <rect class="s-box-key" x="634" y="182" width="108" height="170" rx="6"/>
+                <text class="s-lab" x="646" y="204">saya-assets</text>
+                <text class="s-sub" x="646" y="226">images</text>
+                <text class="s-sub" x="646" y="244">whole glTF files</text>
+                <text class="s-sub" x="646" y="262">skins and clips</text>
+                <text class="s-sub" x="646" y="280">a pose at a time</text>
+
+                <rect class="s-box" x="750" y="182" width="108" height="170" rx="6"/>
+                <text class="s-lab" x="762" y="204">saya-post</text>
+                <text class="s-sub" x="762" y="226">unchanged</text>
+              </g>
+              <!-- wgpu -->
+              <rect class="s-box" x="170" y="386" width="688" height="50" rx="6"/>
+              <text class="s-lab" x="514" y="408" text-anchor="middle">wgpu 30.0.2</text>
+              <text class="s-sub" x="514" y="425" text-anchor="middle">WebGPU in a page · Metal on Apple's platforms · Vulkan and DirectX 12 elsewhere</text>
+              <!-- arrows -->
+              <line class="s-later" x1="514" y1="70" x2="514" y2="102" marker-end="url(#ah)"/>
+              <line class="s-later" x1="514" y1="148" x2="514" y2="180" marker-end="url(#ah)"/>
+              <line class="s-arrow" x1="514" y1="352" x2="514" y2="384" marker-end="url(#ah)"/>
+            </svg>
+          </div>
+          <figcaption>The filled boxes gain the parts listed in them, in this plan. The dashed row isn't planned: it's the layer for future consideration, which would sit between a game and saya as crates of its own. Until then a game reaches saya directly, as Rubirium does.</figcaption>
+        </figure>
+
+        <h3 class="sub">The rules every addition keeps</h3>
+        <p>These are what "only adding" means here (A1). Each comes from something Rubirium does with saya today, and each is held by a test (<a href="#testing">testing</a>).</p>
+        <ol class="steps">
+          <li><strong>New calls, never changed ones.</strong> <code>App</code> gains default methods. No call's signature changes, and nothing new arrives through an old call: a key's release doesn't come through <code>key</code>.</li>
+          <li><strong>No type a project builds or matches changes.</strong> No new field on <code>Start</code>, <code>View</code>, <code>Modifiers</code>, <code>Pointer</code>, <code>Sprite</code>, <code>PostCamera</code> or <code>PostSettings</code> and its parts; no new variant on <code>Key</code>. A new thing gets a new type.</li>
+          <li><strong>No shader module's text changes.</strong> New shader code goes in new modules (<code>wgsl::fog</code>). A shader that doesn't import one never carries its text, so no fingerprint moves. saya-post's shaders aren't touched.</li>
+          <li><strong>A new dependency is asked for, never given.</strong> Each sits behind a feature that's off unless a project turns it on. None needs a Rust past 1.93, and none names wgpu, so none holds a wgpu upgrade back.</li>
+          <li><strong>The page's script asks for nothing the app didn't.</strong> <code>@saya/run</code>'s new listeners call only what the app's class has, and ask the browser for pointer lock or fullscreen only when the app does.</li>
+        </ol>
+
+        <h3 class="sub">What an app gains</h3>
+        <p>A sketch of checkpoint 1's calls. The names settle as it's built, as the first plan's did.</p>
+<pre class="formula"><span class="c">// saya-run's App: seven new calls, each with a body that does nothing</span>
+
+<span class="c">// a key by its place, pressed or released</span>
+fn code(&amp;mut self, code: Code, down: bool, modifiers: Modifiers) -&gt; bool
+<span class="c">// asked as cursor() is: hold the mouse, for looking</span>
+fn pointer_lock(&amp;self) -&gt; bool
+<span class="c">// the platform gave the hold, or took it back</span>
+fn locked(&amp;mut self, locked: bool)
+<span class="c">// how far the held mouse moved, in points</span>
+fn motion(&amp;mut self, dx: f32, dy: f32)
+<span class="c">// asked as cursor() is</span>
+fn fullscreen(&amp;self) -&gt; bool
+<span class="c">// before a frame, while a pad is connected</span>
+fn pads(&amp;mut self, pads: &amp;[Pad])
+<span class="c">// a phone's safe area, in points</span>
+fn insets(&amp;mut self, insets: Insets)
+
+<span class="c">// as it is today, untouched: what a key prints, on a press</span>
+fn key(&amp;mut self, key: Key, modifiers: Modifiers) -&gt; bool
+
+<span class="c">// checkpoint 5: a file's bytes by name, the same call on every host</span>
+let bytes = saya_run::files::read("models/yard.glb").await?;</pre>
+      </section>
+
+      <!-- ================= WHAT'S ADDED ================= -->
+      <section id="adds" aria-labelledby="adds-h">
+        <div class="sec-head">
+          <h2 id="adds-h">What's added</h2>
+          <p class="sec-intro">By crate, with the checkpoint that brings each. Every row is new beside what's there.</p>
+        </div>
+        <div class="table-wrap wide">
+          <table>
+            <thead><tr><th>Where</th><th>Adds</th><th>At</th></tr></thead>
+            <tbody>
+              <tr><td><code>saya-run</code><br><code>@saya/run</code></td><td><code>Code</code> and <code>App::code</code>, with held keys let go when focus is lost. <code>pointer_lock</code>, <code>locked</code>, <code>motion</code>. <code>fullscreen</code>. <code>Pad</code> and <code>App::pads</code>, behind a <code>pads</code> feature in the window's runner. <code>Insets</code> and <code>App::insets</code>. A second, optional group of names in <code>c_interface!</code></td><td class="did">CP1</td></tr>
+              <tr><td><code>saya-view</code></td><td><code>Camera</code>, with a perspective or an orthographic projection. A first-person camera and a follow camera. <code>OrbitCamera::camera()</code>. <code>Frustum</code>. A ray against a triangle and a sphere</td><td class="did">CP2</td></tr>
+              <tr><td><code>saya-gfx</code></td><td>A mesh with an index, colours and UVs, and the common shapes. Buffers from a mesh. <code>InstanceBatch</code> and <code>Instance</code>. An order for what's see-through</td><td class="did">CP3</td></tr>
+              <tr><td><code>saya-wgsl</code></td><td><code>transforms</code>: an instance's world position and its normal</td><td class="did">CP3</td></tr>
+              <tr><td><code>saya-gfx</code></td><td><code>shadow::cascades</code>: up to four layers of the maps there are, fitted and snapped</td><td class="did">CP4</td></tr>
+              <tr><td><code>saya-wgsl</code></td><td>New modules: the cascaded lookup, <code>fog</code>, <code>facets</code>, a spot light</td><td class="did">CP4</td></tr>
+              <tr><td><code>saya-assets</code></td><td>Behind <code>images</code>: PNG and JPEG decoded to pixels</td><td class="did">CP5</td></tr>
+              <tr><td><code>saya-gfx</code></td><td>A texture from pixels, with its mips, as colour or as data. The usual samplers</td><td class="did">CP5</td></tr>
+              <tr><td><code>saya-run</code><br><code>@saya/tools</code></td><td><code>files::read</code> on each host. <code>saya serve</code> and <code>saya build</code> carry a project's <code>assets/</code>, and the iOS app's build copies it</td><td class="did">CP5</td></tr>
+              <tr><td><code>saya-assets</code></td><td>Behind <code>scenes</code>: a glTF file's nodes, meshes, materials and textures, with each node's custom properties kept</td><td class="did">CP6</td></tr>
+              <tr><td><code>saya-gfx</code></td><td>A sample count on <code>PipelineBuilder</code>. Multisampled scene targets by a new constructor, with the depth resolved for the post-processing</td><td class="did">CP7</td></tr>
+              <tr><td><code>saya-gfx</code></td><td>The screen layer, with pipelines of its own: quads with an atlas, text behind <code>text</code>, lines and boxes in the world</td><td class="did">CP8</td></tr>
+              <tr><td><code>saya-assets</code><br><code>saya-gfx</code><br><code>saya-wgsl</code></td><td>Skins and clips read, and a clip's pose at a time. The joints' matrices in a buffer. <code>skin</code>, for the scene pass and the shadow pass</td><td class="did">CP9</td></tr>
+              <tr><td>Both examples</td><td>DirectX 12 on Windows, and a check that runs there</td><td class="did">CP10</td></tr>
+              <tr><td><code>saya-run</code><br><code>@saya/tools</code></td><td>The window's runner on Android. <code>saya android</code>. An <code>android/</code> folder in both examples</td><td class="did">CP11</td></tr>
+              <tr><td><code>saya-guide</code></td><td>Each page as its part changes, and a new page: from a new project to a walked scene</td><td class="did">CP12</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p><code>saya-post</code> gains nothing. <code>saya-example</code> gains only its Windows and Android halves, at checkpoints 10 and 11, so the template has them.</p>
+      </section>
+
+      <!-- ================= RUBIRIUM ================= -->
+      <section id="rubirium" aria-labelledby="rubirium-h">
+        <div class="sec-head">
+          <h2 id="rubirium-h">Rubirium</h2>
+          <p class="sec-intro">Rubirium takes every saya crate and both packages at <code>v0.2.0</code>, by tag. Nothing here reaches it until it moves its tags, and this plan doesn't ask it to. The question is what it would meet on the day it does.</p>
+        </div>
+        <h3 class="sub">What would break it, and what this plan does instead</h3>
+        <p>Read from Rubirium at <code>b6d131e</code>. Paths are under its <code>core/</code>.</p>
+        <div class="table-wrap wide">
+          <table>
+            <thead><tr><th>A change that would</th><th>Where Rubirium would feel it</th><th>What this plan does instead</th></tr></thead>
+            <tbody>
+              <tr><td>A new variant on <code>Key</code></td><td><code>rubi-app/src/action.rs:115</code> matches every variant, so it would stop compiling</td><td><code>Key</code> stays as it is. A key's place is a new type, <code>Code</code></td></tr>
+              <tr><td>A release sent through <code>App::key</code>, or <code>key</code> given another argument</td><td><code>rubi-app/src/app.rs:83</code> and <code>rubi-wasm-lab/src/app.rs:96</code>. Through the same call, every shortcut would fire twice, and nothing would say so</td><td>A new call, <code>code</code>, with a body that does nothing</td></tr>
+              <tr><td>A new field on <code>Start</code>, <code>View</code> or <code>Modifiers</code></td><td>Each is built in full: <code>rubi-app/tests/gpu.rs:19</code> and <code>:1131</code>, <code>rubi-native/src/main.rs:601</code>, <code>rubi-wasm-lab/src/app.rs:210</code>, <code>rubi-app/src/action.rs:209</code></td><td>The safe area comes by a call of its own. Files come by a function, not a field of <code>Start</code></td></tr>
+              <tr><td>A new field on <code>PostCamera</code>, or on <code>PostSettings</code> and its parts</td><td>Built in full at <code>rubi-render/src/lib.rs:3392</code> and <code>:3512</code></td><td>saya-post isn't touched. MSAA is the targets' and the pipelines' (A6)</td></tr>
+              <tr><td>A name <code>c_interface!</code> must be given</td><td><code>rubi-ios/src/lib.rs:232</code>, <code>rubi.h</code>, and the test that holds the two together</td><td>A second group of names, which a project may leave out</td></tr>
+              <tr><td>A changed <code>Sprite</code></td><td>Built in over a dozen places in <code>rubi-render</code> (<code>insects.rs</code>, <code>tornadoes.rs</code>, <code>travellers.rs</code> and others) and read by their shaders</td><td>A quad with an atlas is a new type. <code>Sprite</code> and <code>SpriteBatch</code> stay</td></tr>
+              <tr><td>A changed <code>SceneTargets::new</code> or <code>ShadowMaps::new</code></td><td><code>rubi-render/src/lib.rs:192</code>, <code>:863</code> and <code>:1278</code></td><td>New constructors beside them. Cascades are layers of the same maps</td></tr>
+              <tr><td>A replaced <code>glb::read_primitive</code></td><td>Its plants and animals read attributes of their own through it (<code>rubi-render/src/plants/models.rs</code>, <code>animals/models.rs</code>), and <code>tests/models.rs</code> holds every model to it</td><td>It stays, line for line. Whole files are a new module behind a feature (A4)</td></tr>
+              <tr><td>A changed line in a shader module it imports, or in saya-post's shaders</td><td>Its fingerprints, and then its 54 stills and 19 native frames</td><td>New modules only. A shader that doesn't import one never has its text: WESL strips what isn't used</td></tr>
+              <tr><td>A Rust past 1.93, or another wgpu</td><td>Its own toolchain pin and its wgpu pin would have to follow</td><td>No dependency here needs either, as crates.io stands today. A wgpu upgrade stays a release of its own (A15)</td></tr>
+              <tr><td>A dependency every build takes</td><td>Its Linux builds (the pad library wants libudev), its page's size, the list its iOS app links</td><td>Each is behind a feature that's off unless asked for: <code>pads</code>, <code>images</code>, <code>scenes</code>, <code>text</code></td></tr>
+              <tr><td>A new listener in <code>@saya/run</code> that acts on its own</td><td>The lab's page calls <code>run</code> (<code>lab/viewer/src/main.ts:380</code>), so the listener runs there too</td><td>It calls only what the app's class has, and asks the browser for nothing the app didn't</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 class="sub">Held before each tag</h3>
+        <p>Rubirium's README says how to point it at a saya checkout ("Working on saya and Rubirium together": a patch for the crates, an override for the packages). I'd do that in a scratch copy here before each release's tag, never committed, and run:</p>
+        <ul class="plain">
+          <li><strong>It builds</strong>: every crate and every test of its workspace, for the Mac's half as far as Linux builds it, and for wasm32.</li>
+          <li><strong>Its fingerprints</strong> (<code>rubi-render</code>'s shader tests) are the same, all of them.</li>
+          <li><strong>Its 19 native frames</strong>, drawn on lavapipe before this plan and after each release, are the same pixel for pixel.</li>
+          <li><strong>Its unit tests</strong>, the keymap's among them, and the lab's packages on <code>@saya/run</code> and <code>@saya/tools</code> from the checkout.</li>
+          <li><strong>Its 54 stills</strong>, which take over half an hour here: once at the end, and at any checkpoint where a file Rubirium compiles into its frame changed, not merely gained a neighbour. By the rules none should.</li>
+        </ul>
+        <p>Whether and when Rubirium takes a release stays its own choice, by its own rules: every tag at once, then its frames, stills and suites. That isn't part of this plan unless you say so (<a href="#needs">what I need from you</a>).</p>
+      </section>
+
+      <!-- ================= TESTING ================= -->
+      <section id="testing" aria-labelledby="testing-h">
+        <div class="sec-head">
+          <h2 id="testing-h">Testing</h2>
+        </div>
+        <h3 class="sub">What's there, held where it is</h3>
+        <ul class="plain">
+          <li><strong><code>saya-example</code> isn't edited</strong> until checkpoint 10. Its suite, its five stills, its interface test and the template's test (a made project draws the example's opening still) pass as they do today, after every checkpoint. It's the proof that an app written before builds and draws unchanged.</li>
+          <li><strong>A test that builds what a project on 0.2.0 builds</strong>: every struct in full and every variant matched, as Rubirium does. A field or a variant added by mistake fails saya's own tests before it can reach a release.</li>
+          <li><strong>The boundary tests</strong> hold each new dependency to its feature, and saya-run's runners to their own.</li>
+          <li><strong>Rubirium</strong>, as <a href="#rubirium">above</a>.</li>
+        </ul>
+        <h3 class="sub">The new parts' own</h3>
+        <ul class="plain">
+          <li><strong>The walk's tests</strong>, as the example has them: its shaders through naga and Metal, the inter-stage count, frames on lavapipe read back, its C interface, its boundary.</li>
+          <li><strong>The walk's stills</strong> on SwiftShader, a few a checkpoint: each camera, the yard, the fog, the building, the readout, the figure at fixed times.</li>
+          <li><strong>Real input in a browser</strong>: keys pressed, held and released, a locked mouse moved, on the walk's live page, read back from where the camera went.</li>
+          <li><strong>One table of key codes</strong>, held equal across the window's runner, the page's and the C interface's by a test.</li>
+          <li><strong>Files</strong> read by name in a window, a page and the simulator, the same bytes in each.</li>
+          <li><strong>Models</strong>: a handful of Khronos's sample files whose licences allow, a file exported from Blender, and one from a CC0 pack, each read and counted.</li>
+          <li><strong>A rig made by code</strong>, whose pose at set times is worked out by hand.</li>
+          <li><strong>The page's module size</strong> and the walk's frame time, read before and after the checkpoints that could move them (3, 5, 6, 7, 9).</li>
+          <li><strong>On your Mac</strong>: <code>pnpm check:mac</code> and <code>pnpm check:ios</code>, which gain the walk.</li>
+        </ul>
+        <h3 class="sub">Edge cases</h3>
+        <ul class="plain">
+          <li><strong>A key held when focus goes</strong> (another window, a hidden tab, the app sent away): the runner lets it go, so nothing walks on by itself.</li>
+          <li><strong>A key held across a lost device</strong>: its release still reaches the app that starts again, or every key is let go.</li>
+          <li><strong>A layout that isn't QWERTY</strong>: the key where W sits is <code>KeyW</code> on any of them, while <code>key</code> still gives what it prints.</li>
+          <li><strong>Two keys that print the same</strong> (the two Shifts, the number pad's digits) have different codes. A key no table knows makes no call.</li>
+          <li><strong>A key the browser keeps</strong> (closing the tab, reloading): the page stops only the keys the app said it used.</li>
+          <li><strong>Pointer lock refused</strong> (a browser gives it only on a press), or left with Escape: the app is told, and it's asked for again on the next press. Where there's no mouse it's never given, and touches come as ever.</li>
+          <li><strong>A pad connected or pulled out mid-game</strong>; two pads; a pad whose layout isn't the standard one; a browser that shows no pad until one of its buttons is pressed.</li>
+          <li><strong>Fullscreen refused</strong>, or left by the system's own key: the view's resize follows, as any resize.</li>
+          <li><strong>Insets that change</strong> as a phone turns, and are nothing on a desktop.</li>
+          <li><strong>No instances this frame</strong> (no draw), and more than the batch held last frame (it grows).</li>
+          <li><strong>A transform that's mirrored or unevenly scaled</strong>: the normal still faces out, and a mirrored thing's winding is the project's to cull by.</li>
+          <li><strong>A mesh past 65,535 vertices</strong> takes a wider index.</li>
+          <li><strong>A caster behind the camera</strong>, between the sun and what's seen, still casts. The farthest cascade fades out, not off.</li>
+          <li><strong>Fog meets the sky</strong> at the horizon in the sky's own colour, and never writes the glow mask.</li>
+          <li><strong>Facets from derivatives</strong> face the same way on Metal, Vulkan and WebGPU, whose screens count rows in different directions.</li>
+          <li><strong>MSAA with the post-processing on</strong>, in a capture as on screen; every pipeline in the pass names the same count; MSAA and TRAA both asked for.</li>
+          <li><strong>An image</strong> with sixteen-bit channels, a palette, no alpha, or wider than the device's limit: read, or refused by name. Colour images are sRGB and data images aren't.</li>
+          <li><strong>A glTF file</strong> with no normals, no index, a mesh used by several nodes, cameras and lights, compressed meshes, an image format saya lacks, or its buffers in files beside it: read, or refused saying which.</li>
+          <li><strong>A skin</strong> with more joints than the buffer's limit, weights that don't sum to one, or more than four bones on a vertex; a clip that moves a node that isn't a bone.</li>
+          <li><strong>A file that isn't there</strong> (an error that names it), a name that climbs out of the folder (refused), and a name that differs only in case, which a Mac finds and Linux and the web don't.</li>
+          <li><strong>Text</strong> with a character the font lacks, at a scale between whole numbers, and after the scale changes. Scripts that need shaping aren't shaped, and the guide says so.</li>
+          <li><strong>Android</strong>: the surface gone while the app is away and a new one on its return; a turn of the phone; the back gesture.</li>
+          <li><strong>Windows</strong> on a machine with no GPU (the check's), and at a scale of 1.25 or 1.5.</li>
+        </ul>
+      </section>
+
+      <!-- ================= CHECKPOINTS ================= -->
+      <section id="checkpoints" aria-labelledby="cp-h">
+        <div class="sec-head">
+          <h2 id="cp-h">Checkpoints</h2>
+          <p class="sec-intro">Each is built, checked and shown to you before the next, and ends in a release. The walk leads: whatever it needs next comes down into the library. Sizes are my estimates.</p>
+        </div>
+        <ol class="milestones">
+          <li>
+            <div class="ms-id">CP0<span>BEFORE</span></div>
+            <div class="ms-body">
+              <div class="ms-head"><h3>Baselines</h3></div>
+              <dl>
+                <dt>Delivers</dt><dd>saya's <code>pnpm check</code> and its five stills as they stand at <code>v0.2.0</code>, run here. Rubirium at its <code>main</code>, built here on <code>v0.2.0</code>: its fingerprints and its 19 native frames on lavapipe, kept to hold each release to. The test that builds what a project on 0.2.0 builds.</dd>
+                <dt>Needs</dt><dd>This cloud environment to gain the wasm-bindgen CLI and libudev's headers. I'd propose both for its setup then, for you to approve.</dd>
+              </dl>
+            </div>
+          </li>
+          <li>
+            <div class="ms-id">CP1<span>SIZE L</span></div>
+            <div class="ms-body">
+              <div class="ms-head"><h3>Keys, the mouse and pads</h3></div>
+              <dl>
+                <dt>Delivers</dt><dd>In saya-run: <code>Code</code> and <code>App::code</code>, a key by its place with its press and its release, and held keys let go when focus is lost. <code>pointer_lock</code>, <code>locked</code> and <code>motion</code> for mouse look; <code>fullscreen</code>; <code>Pad</code> and <code>App::pads</code>; <code>Insets</code> and <code>App::insets</code>. In each runner: the window's (winit's keys by place and its raw mouse motion; pads behind a <code>pads</code> feature), the page's (<code>@saya/run</code>'s listeners and declarations, the browser's own pads) and the C interface's (a second, optional group of names in <code>c_interface!</code>). The walk's first version, in a window and a page: the example's box and boulders on a wider floor, walked with W, A, S and D or a pad's stick, looked round with the held mouse. Its camera is its own for now. The guide's pages on a frame and on hosts.</dd>
+                <dt>Done when</dt><dd>The walk is walked in a window and in a page. One table of codes is held equal across the three runners. A browser test presses, holds and releases real keys and moves a locked mouse on the walk's page. <code>saya-example</code> isn't changed by a line and passes as it was. Rubirium is held.</dd>
+                <dt>Needs</dt><dd>Your Mac: <code>pnpm check:mac</code>, <code>pnpm check:ios</code> (the C runner gained calls), and a walk with a keyboard, a mouse and a pad, in its window and in Safari.</dd>
+                <dt>Release</dt><dd><code>v0.3.0</code></dd>
+              </dl>
+            </div>
+          </li>
+          <li>
+            <div class="ms-id">CP2<span>SIZE M</span></div>
+            <div class="ms-body">
+              <div class="ms-head"><h3>Cameras, and the walk on a phone</h3></div>
+              <dl>
+                <dt>Delivers</dt><dd>In saya-view, with no GPU: <code>Camera</code>, where it stands, which way it faces and a perspective or an orthographic projection, which a pass takes whoever steers it. A first-person camera and a follow camera, eased as the orbit camera is. <code>OrbitCamera::camera()</code>. A <code>Frustum</code> with its tests for a sphere and a box. A ray against a triangle and a sphere. The walk takes its camera from here, with a key to change between first person, follow and a view from above. Its iOS app, made as <code>saya new</code> makes one: a finger on the left half walks and one on the right looks, in a few lines of the walk's own.</dd>
+                <dt>Done when</dt><dd>Each camera, the frustum and the rays have their unit tests. The walk has a still from each view. Its app passes its UI test in the simulator.</dd>
+                <dt>Needs</dt><dd>Your Mac: <code>pnpm check:ios</code>, and the walk on your iPhone or iPad.</dd>
+                <dt>Release</dt><dd><code>v0.4.0</code></dd>
+              </dl>
+            </div>
+          </li>
+          <li>
+            <div class="ms-id">CP3<span>SIZE M</span></div>
+            <div class="ms-body">
+              <div class="ms-head"><h3>Meshes, each with a place</h3></div>
+              <dl>
+                <dt>Delivers</dt><dd>In saya-gfx: a mesh with an index, colours and UVs, beside <code>shapes::Mesh</code>; a plane, a box, a sphere, a cylinder, a cone and a capsule; buffers made from a mesh; <code>InstanceBatch</code>, any instance type drawn in one call and grown as needed, with a ready <code>Instance</code> of a transform and a tint. In saya-wgsl: <code>transforms</code>. Culling by checkpoint 2's frustum, and an order for what's see-through. The walk: a yard of several hundred trees and stones, each with a place, each casting a shadow, those off screen not drawn.</dd>
+                <dt>Done when</dt><dd>A GPU test finds an instance where its transform puts it, a mirrored and an unevenly scaled one included. A thousand draw in one call. The walk's frame time is read on your Mac and your phone, before and after.</dd>
+                <dt>Needs</dt><dd>Your Mac and your phone, for the frame times.</dd>
+                <dt>After it</dt><dd>A game of vertex-coloured models could start on saya: models from the reader there is, placed, walked among and lit.</dd>
+                <dt>Release</dt><dd><code>v0.5.0</code></dd>
+              </dl>
+            </div>
+          </li>
+          <li>
+            <div class="ms-id">CP4<span>SIZE M</span></div>
+            <div class="ms-body">
+              <div class="ms-head"><h3>Light for a larger world</h3></div>
+              <dl>
+                <dt>Delivers</dt><dd>In saya-gfx: <code>shadow::cascades</code>, up to four layers of the maps there are, each a ring round the camera, fitted to a sphere and snapped to the map's texels so a shadow doesn't swim as the camera turns (A11). In saya-wgsl, as new modules: the cascaded lookup, <code>fog</code> by distance and by height toward the sky's colour, <code>facets</code>, and a spot light. The walk: the yard grows to about a hundred metres, with fog toward its edge, a lamp, and a key for facets.</dd>
+                <dt>Done when</dt><dd>Captures at two turns of the camera show a shadow's edge in the same place. No seam shows where one cascade meets the next. Facets face the same way on lavapipe, SwiftShader and Metal.</dd>
+                <dt>Needs</dt><dd>Your Mac, for Metal's half: <code>pnpm check:mac</code>.</dd>
+                <dt>Release</dt><dd><code>v0.6.0</code></dd>
+              </dl>
+            </div>
+          </li>
+          <li>
+            <div class="ms-id">CP5<span>SIZE M</span></div>
+            <div class="ms-body">
+              <div class="ms-head"><h3>Images, and files by name</h3></div>
+              <dl>
+                <dt>Delivers</dt><dd>In saya-assets, behind <code>images</code>: PNG and JPEG decoded to pixels, the same on every host (A5). In saya-gfx: a texture from pixels with its mips, as colour or as data, and the usual samplers. In saya-run: <code>files::read</code>, a file's bytes by name: from a folder beside a window's binary, by a fetch on a page, from the bundle on iOS. In <code>@saya/tools</code>: <code>saya serve</code> and <code>saya build</code> carry a project's <code>assets/</code>, and the iOS app's build copies it. The walk: a textured ground and a sign, loaded by name at its start.</dd>
+                <dt>Done when</dt><dd>One file is read in the window, the page and the simulator, by a test in each. A missing file's error names it. The page's module size is read before and after.</dd>
+                <dt>Needs</dt><dd>Your Mac: <code>pnpm check:ios</code>.</dd>
+                <dt>Release</dt><dd><code>v0.7.0</code></dd>
+              </dl>
+            </div>
+          </li>
+          <li>
+            <div class="ms-id">CP6<span>SIZE L</span></div>
+            <div class="ms-body">
+              <div class="ms-head"><h3>Whole glTF files</h3></div>
+              <dl>
+                <dt>Delivers</dt><dd>In saya-assets, behind <code>scenes</code> (A4): a file's nodes with their places and names; meshes of several primitives; materials (colour, roughness, metal, glow, cut-out or see-through, two-sided) and their textures; each node's custom properties, kept for whoever reads them later. <code>read_primitive</code> stays as it is. The walk: a small building and its props from one file, a node an instance.</dd>
+                <dt>Done when</dt><dd>The sample files, the Blender export and the pack's file read. A file saya can't read is refused saying why. The walk's stills show the building.</dd>
+                <dt>Release</dt><dd><code>v0.8.0</code></dd>
+              </dl>
+            </div>
+          </li>
+          <li>
+            <div class="ms-id">CP7<span>SIZE S</span></div>
+            <div class="ms-body">
+              <div class="ms-head"><h3>Smooth edges on what moves</h3></div>
+              <dl>
+                <dt>Delivers</dt><dd>MSAA (A6): a sample count on <code>PipelineBuilder</code>, and scene targets made multisampled by a new constructor, their light resolved, and their depth resolved by a small pass so occlusion and depth of field read it as before. The walk draws with it, and with TRAA off.</dd>
+                <dt>Done when</dt><dd>A capture shows an edge's pixels blended, with the post-processing on, on lavapipe, SwiftShader and Metal. The walk's frame time on your phone is read against TRAA's.</dd>
+                <dt>Needs</dt><dd>Your Mac and your phone.</dd>
+                <dt>Release</dt><dd><code>v0.9.0</code></dd>
+              </dl>
+            </div>
+          </li>
+          <li>
+            <div class="ms-id">CP8<span>SIZE M</span></div>
+            <div class="ms-body">
+              <div class="ms-head"><h3>On the screen: quads, text and lines</h3></div>
+              <dl>
+                <dt>Delivers</dt><dd>In saya-gfx, with pipelines of its own, drawn after the output pass so nothing in it is tone mapped or bloomed: a batch of quads in points with an atlas; text behind a <code>text</code> feature, its glyphs made at the screen's scale (A7); lines, boxes and spheres in the world, for seeing what the code thinks. The walk: a readout of the frame's time and its draws, and the culled things' boxes on a key.</dd>
+                <dt>Done when</dt><dd>Text is sharp in captures at scales of 1, 2 and 3. The walk's stills show the readout.</dd>
+                <dt>Release</dt><dd><code>v0.10.0</code></dd>
+              </dl>
+            </div>
+          </li>
+          <li>
+            <div class="ms-id">CP9<span>SIZE L</span></div>
+            <div class="ms-body">
+              <div class="ms-head"><h3>Rigged models</h3></div>
+              <dl>
+                <dt>Delivers</dt><dd>In saya-assets: a file's skins and clips, and a clip's pose at a time. In saya-gfx: the joints' matrices in a buffer, many figures in one. In saya-wgsl: <code>skin</code>, for the scene pass and the shadow pass alike. Blending one clip into another is the future layer's. The walk: a figure walking a loop round the yard (A13).</dd>
+                <dt>Done when</dt><dd>The rig made by code poses as worked out by hand. Khronos's rigged samples read and draw. A hundred figures draw. The walk has stills at fixed times of the loop.</dd>
+                <dt>Release</dt><dd><code>v0.11.0</code></dd>
+              </dl>
+            </div>
+          </li>
+          <li>
+            <div class="ms-id">CP10<span>SIZE S</span></div>
+            <div class="ms-body">
+              <div class="ms-head"><h3>Windows</h3></div>
+              <dl>
+                <dt>Delivers</dt><dd>DirectX 12 turned on for Windows in both examples, so the template has it. A check that runs each example's <code>--check</code> and the GPU tests there (A9).</dd>
+                <dt>Done when</dt><dd>It passes on Windows.</dd>
+                <dt>Needs</dt><dd>GitHub Actions on saya's repository, or a Windows machine of yours.</dd>
+                <dt>Release</dt><dd><code>v0.12.0</code></dd>
+              </dl>
+            </div>
+          </li>
+          <li>
+            <div class="ms-id">CP11<span>SIZE L</span></div>
+            <div class="ms-body">
+              <div class="ms-head"><h3>Android</h3><span class="pill ask">A plan of its own first</span></div>
+              <dl>
+                <dt>Delivers</dt><dd>First a short plan, as the first plan's checkpoints 4 and 6 had. Then (A8): the window's runner on winit's Android support, the app started again when its surface comes back; <code>saya android</code>, which builds, installs and runs; an <code>android/</code> folder in both examples, so the template has one.</dd>
+                <dt>Done when</dt><dd>Both examples draw and take touches on an Android phone or an emulator, keep clear of its cut-outs, and come back from the background.</dd>
+                <dt>Needs</dt><dd>Android Studio's tools on your machine, and a phone or an emulator. This container has Gradle; I haven't looked for the rest.</dd>
+                <dt>Release</dt><dd><code>v0.13.0</code></dd>
+              </dl>
+            </div>
+          </li>
+          <li>
+            <div class="ms-id">CP12<span>SIZE S</span></div>
+            <div class="ms-body">
+              <div class="ms-head"><h3>Tidy, and the guide</h3></div>
+              <dl>
+                <dt>Delivers</dt><dd>Each checkpoint updates the guide's page on what it changed. This one adds a page that goes from a new project to a walked, instanced, textured scene, quoting the walk's code under a test, as the second example's page is held today. README and ARCHITECTURE; the first plan's gaps table, marked row by row.</dd>
+                <dt>Done when</dt><dd>The page, followed once in an empty folder, ends in a project that passes its tests and its stills.</dd>
+              </dl>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <!-- ================= DECISIONS ================= -->
+      <section id="decisions" aria-labelledby="dec-h">
+        <div class="sec-head">
+          <p class="eyebrow">Sixteen open</p>
+          <h2 id="dec-h">Decisions</h2>
+          <p class="sec-intro">Each has what I'd do and the other way. A1 and A2 shape everything after them. The plan goes by my recommendations until you say otherwise.</p>
+        </div>
+        <div class="table-wrap wide">
+          <table>
+            <thead><tr><th>#</th><th>Question</th><th>I'd recommend</th><th>The other way</th></tr></thead>
+            <tbody>
+              <tr><td class="did">A1</td><td><strong>Adding only, or one clean break</strong></td><td>Adding only, by the five rules. A project on 0.2.0, Rubirium among them, builds on every release of this plan unchanged</td><td>One breaking release first: a key's release folded into <code>key</code>, and the types that will grow given constructors, so fields can be added later. A tidier surface, and Rubirium edits a dozen or so places once</td></tr>
+              <tr><td class="did">A2</td><td><strong>Where the new parts are proven</strong></td><td>A second example, <code>saya-walk</code> (a working name): a yard you walk through, in a window, a page and an iOS app, with tests and stills of its own. <code>saya-example</code> stays small, and stays the template</td><td>Grow <code>saya-example</code>. One example to keep, but every new project starts with all of it, and its five stills are recorded again at most checkpoints</td></tr>
+              <tr><td class="did">A3</td><td><strong>How a key's release arrives</strong></td><td>A new call, <code>code</code>: the key by its place, and whether it went down or up. <code>key</code> stays for what a key prints</td><td><code>key_up</code> with the printed key: smaller, but W, A, S and D sit elsewhere on a French keyboard. Or one changed <code>key</code>, which breaks every app</td></tr>
+              <tr><td class="did">A4</td><td><strong>Reading whole glTF files</strong></td><td>The <code>gltf</code> crate (1.4.1, the one most Rust projects read glTF with), behind <code>scenes</code>, its own image loading left off. It meets the format's corners so saya needn't</td><td>Grow saya's own reader (291 lines today). No new dependency, and every corner of the format is ours to meet and test. The crate's last release was in May 2024; the format hasn't moved since either</td></tr>
+              <tr><td class="did">A5</td><td><strong>Who decodes an image</strong></td><td>Rust: the <code>image</code> crate cut down to PNG and JPEG, behind <code>images</code>. The same pixels on every host, so a still means the same everywhere</td><td>Each host with its own decoder (the browser's, UIKit's). A smaller module on the page, three paths to keep, and colours that can differ between them</td></tr>
+              <tr><td class="did">A6</td><td><strong>The edges of what moves</strong></td><td>MSAA. On flat-shaded low-poly models the edges are nearly all there is to smooth; it needs no frame before; phones' GPUs do it cheaply. TRAA stays for a project that wants it</td><td>Movement for TRAA: every scene shader writes how far its pixel moved, and each thing keeps last frame's place. It changes what saya-post takes in. Kept <a href="#future">for future consideration</a></td></tr>
+              <tr><td class="did">A7</td><td><strong>Text</strong></td><td><code>fontdue</code> (0.9.5) draws glyphs into an atlas, and saya's own quads draw them. No tie to wgpu. Scripts that need shaping aren't shaped</td><td><code>glyphon</code>: shaping and wrapping done for us, but it names wgpu (30 today, while wgpu is at 31), so saya's upgrades would wait on it. Or a font baked to a picture by a script: no dependency, ASCII only</td></tr>
+              <tr><td class="did">A8</td><td><strong>Android's host</strong></td><td>winit's Android support, in the window's runner. Its touches, keys and coming and going are already turned into saya's calls, and winit's Android pieces are already in saya's lockfile</td><td>A Kotlin shell on the C runner, as iOS has its Swift one: native views over the game, and a border with Java kept by hand. The first plan's idea</td></tr>
+              <tr><td class="did">A9</td><td><strong>Checking Windows</strong></td><td>A GitHub Actions job on a Windows runner, which has a software DirectX 12. saya has no CI today: this would be its first job, and only this</td><td>Your own Windows machine, by hand, each release. Or leave it unchecked, and say so</td></tr>
+              <tr><td class="did">A10</td><td><strong>Pads</strong></td><td><code>gilrs</code> (0.11) in the window's runner, behind <code>pads</code>; the browser's own on a page; on iOS, GameController in the Swift shell, through the optional C call</td><td>Desktop and page only for now, and phones when a game asks. Less at checkpoint 1</td></tr>
+              <tr><td class="did">A11</td><td><strong>Shadows for a larger world</strong></td><td>Cascades, one to four, steady as the camera turns. A phone takes fewer</td><td>One map that follows the camera. A third of the work, and soft or missing shadows far off</td></tr>
+              <tr><td class="did">A12</td><td><strong>The walk's models</strong></td><td>Made by code where they can be, as the boulder is: trees, stones, the rig. The building made in Blender. Khronos's samples and one file from a CC0 pack in tests only</td><td>A CC0 pack throughout (Kenney's, Quaternius's). Prettier sooner, and files whose making we can't repeat</td></tr>
+              <tr><td class="did">A13</td><td><strong>Rigged models in this plan</strong></td><td>Yes, as the last drawing checkpoint. A game with a character needs it, and reading a skin belongs with checkpoint 6's reader</td><td>Leave it until the game asks. It saves the largest drawing checkpoint, and blending could come with it then</td></tr>
+              <tr><td class="did">A14</td><td><strong>Releases</strong></td><td>One after each checkpoint, <code>v0.3.0</code> on. The game can start after the third</td><td>One release at the end. Fewer tags, and nothing to build on meanwhile</td></tr>
+              <tr><td class="did">A15</td><td><strong>wgpu</strong></td><td>It stays at 30.0.2 throughout. Moving to 31 is a release of its own whenever you choose, by <code>docs/upgrading-wgpu.md</code>, and nothing here makes it harder</td><td>Upgrade first, so the new code is written once, against 31</td></tr>
+              <tr><td class="did">A16</td><td><strong>The order</strong></td><td>As listed: steering, many things, a larger world, files, the finish, then hosts</td><td>Hosts first, Android before anything, since phones are saya's draw. The largest unknown is met early, with nothing new to show on it</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ================= NEEDS ================= -->
+      <section id="needs" aria-labelledby="needs-h">
+        <div class="sec-head">
+          <h2 id="needs-h">What I need from you</h2>
+        </div>
+        <ul class="plain">
+          <li><strong>Your word on this plan</strong>, and on A1 to A16 where you'd do otherwise. Nothing is built until then.</li>
+          <li><strong>A2 and A12 before checkpoint 1</strong>: they decide what you'll be shown, and under what name.</li>
+          <li><strong>Your Mac</strong> at checkpoints 1 to 5 and 7, and for a look at 9: <code>pnpm check:mac</code>, <code>pnpm check:ios</code>, and the walk in its window, in the simulator and on a phone. I'll give each command in its own block then.</li>
+          <li><strong>A pad</strong> at checkpoint 1, for a few minutes.</li>
+          <li><strong>This cloud environment's setup</strong>, at checkpoint 0: the wasm-bindgen CLI and libudev's headers, which I'd propose for you to approve.</li>
+          <li><strong>For checkpoint 10</strong>: GitHub Actions on <code>digster/saya</code>, or a Windows machine (A9).</li>
+          <li><strong>For checkpoint 11</strong>: Android Studio's tools and a phone or an emulator, and your word on its short plan.</li>
+          <li><strong>Whether Rubirium should take each release as it comes.</strong> This plan leaves Rubirium where it is. Taking a release is its own work: every tag, then its frames, stills and suites.</li>
+        </ul>
+      </section>
+
+      <!-- ================= RISKS ================= -->
+      <section id="risks" aria-labelledby="risks-h">
+        <div class="sec-head">
+          <h2 id="risks-h">Risks</h2>
+        </div>
+        <div class="table-wrap wide">
+          <table>
+            <thead><tr><th>Risk</th><th>What I'd do about it</th></tr></thead>
+            <tbody>
+              <tr><td>An addition breaks Rubirium after all</td><td>The five rules, each under a test; the test in saya that builds what a 0.2.0 project builds; Rubirium held before every tag. A pushed tag is never moved: a slip is fixed in the next</td></tr>
+              <tr><td>A second example doubles what's kept by hand: an Xcode project, a header, a page</td><td>It's made by the renames <code>saya new</code> makes, with the same test of its interface. If it's too much to keep, A2's other way</td></tr>
+              <tr><td>New projects start from <code>saya-example</code>, which shows none of the new parts</td><td>The guide's new page at checkpoint 12. A game's template made from the walk is for future consideration</td></tr>
+              <tr><td><code>App</code> grows wide: seven more calls</td><td>Each has a body already, and the guide groups them: what a frame needs, and what a game adds</td></tr>
+              <tr><td>The three runners drift apart on a key's code</td><td>One table, and a test that every runner reads it</td></tr>
+              <tr><td>The pad library wants libudev on Linux, so a project that turns pads on fails to build without it</td><td>Off unless asked for. The guide names the package, and this environment's setup gains it</td></tr>
+              <tr><td>The <code>gltf</code> crate is quiet</td><td>It's behind a feature, with saya's reader still there for single meshes. If it fails us, A4's other way</td></tr>
+              <tr><td>The page's module grows with the image and glTF code</td><td>Each is a feature a project asks for. The size is read before and after checkpoints 5 and 6</td></tr>
+              <tr><td>MSAA with the post-processing on is more than a small job</td><td>Checkpoint 7 starts with the depth's resolve alone, on all three backends. If it won't hold: MSAA where the post-processing is off, said plainly</td></tr>
+              <tr><td>Cascades cost a phone too much</td><td>One to four, the project's choice. The walk's frame time is read on your phone at checkpoint 4</td></tr>
+              <tr><td>Android's surface comes and goes in a way <code>App</code> doesn't fit</td><td>At first the app starts again, as after a lost device. Its own short plan comes before anything is built</td></tr>
+              <tr><td>The plan drifts into an engine</td><td>The line: a part is in if a project still writes its own passes with it. A scene, sound, collision and a HUD's layout are for future consideration</td></tr>
+              <tr><td>wgpu 31 is wanted mid-plan</td><td>A release of its own between two checkpoints. No dependency added here names wgpu</td></tr>
+              <tr><td>The stills slow as the yard grows</td><td>The walk's stills are few and small, each of one part. The whole yard is checked natively on lavapipe</td></tr>
+              <tr><td>A second example's builds fill this container's disk</td><td>LEARNINGS' clear-outs before a long run. The walk builds in the workspace's own target folder</td></tr>
+              <tr><td>The sizes are wrong</td><td>Each checkpoint is shown before the next, and each ends in a release, so the plan can stop after any of them with something in hand</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ================= FUTURE ================= -->
+      <section id="future" aria-labelledby="future-h">
+        <div class="sec-head">
+          <h2 id="future-h">For future consideration</h2>
+          <p class="sec-intro">Not planned and not sized. Listed so this plan's choices leave room for them.</p>
+        </div>
+        <h3 class="sub">An engine-lite layer</h3>
+        <p>What would let a simple game be made without writing a renderer first. It would be crates of their own above saya's, each one asked for, each a thin fit over a library that already does the hard part. A game could still drop down to its own passes, and Rubirium would never compile any of it. The versions are crates.io's on 8 December.</p>
+        <div class="table-wrap wide">
+          <table>
+            <thead><tr><th>Piece</th><th>What it would be</th><th>Under it</th><th>To know</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Input actions</strong></td><td>Held and just-pressed state. One action bound to a key, a pad's button and a touch. An on-screen stick and buttons for phones</td><td>saya's own code, on checkpoint 1's calls</td><td>The part a phone game can't do without</td></tr>
+              <tr><td><strong>A fixed step</strong></td><td>The game stepped at a steady rate whatever the display's, drawn in between, paused while the app is away</td><td>saya's own code</td><td>Small</td></tr>
+              <tr><td><strong>A scene and a standard renderer</strong></td><td>Things with a transform, a mesh and a material, drawn culled, instanced and shadowed with no pass written. The walk's renderer, made to be used again</td><td><code>hecs</code> 0.11, if entities are wanted</td><td>The first plan's L11. The largest piece, and where an engine begins</td></tr>
+              <tr><td><strong>An asset store</strong></td><td>Handles to files loaded in the background. A glTF file as a level, with Blender as its editor: a node's custom properties say where things start and what's solid</td><td>saya's own code, on checkpoints 5 and 6</td><td>Checkpoint 6 keeps those properties for this</td></tr>
+              <tr><td><strong>Animation</strong></td><td>One clip blended into another. Easing between values</td><td>saya's own code, on checkpoint 9's pose</td><td></td></tr>
+              <tr><td><strong>Sound</strong></td><td>What plays is decided in Rust, and each host plays it</td><td><code>kira</code> 0.12 natively, Web Audio in <code>@saya/run</code></td><td>Rubirium does exactly this today (<code>rubi-app/src/sound/</code>), and its generic half could move here. kira is on saya's glam</td></tr>
+              <tr><td><strong>A HUD</strong></td><td>Quads and text placed by anchors and the safe area. Buttons</td><td>Checkpoint 8's screen layer; <code>taffy</code> 0.16 if layout grows</td><td>egui, for tools, needs Rust 1.95 today, and saya pins 1.93</td></tr>
+              <tr><td><strong>Collision</strong></td><td>A character that walks on meshes and is stopped by them. Rays. Triggers</td><td><code>rapier3d</code> 0.36</td><td>It's on glam 0.33 where saya is on 0.34: converted at the border, its types never in saya's</td></tr>
+              <tr><td><strong>Saves</strong></td><td>A small store by key, on each host</td><td><code>serde_json</code>, already here</td><td></td></tr>
+              <tr><td><strong>A game's template</strong></td><td><code>saya new --game</code>, made from the walk as <code>saya new</code> is made from the example</td><td><code>@saya/tools</code></td><td>Why A2 matters beyond this plan</td></tr>
+              <tr><td><strong>Releasing a game</strong></td><td>A page's bundle made small. A desktop app packaged</td><td><code>@saya/tools</code>, with <code>wasm-opt</code></td><td>saya's build doesn't shrink the module today</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 class="sub">Other ideas</h3>
+        <ul class="plain">
+          <li><strong>Movement for TRAA</strong> (A6's other way): what moves followed by its own movement, not only the camera's.</li>
+          <li><strong>A drawn look</strong>: light in bands, a rim light, and outlines, as shader modules and one pass.</li>
+          <li><strong>Shadows from spot and point lights.</strong></li>
+          <li><strong>SSGI and SSR</strong>, which the first plan marked as good ones for later.</li>
+          <li><strong>Compressed textures</strong>, when a game's textures outgrow a phone's memory.</li>
+          <li><strong>Particles by the thousand</strong>, moved on the GPU.</li>
+          <li><strong>A held pointer on an iPad</strong>, which has a pointer lock of its own.</li>
+          <li><strong>wgpu 31</strong> (A15).</li>
+        </ul>
+        <h3 class="sub">Not planned</h3>
+        <ul class="plain">
+          <li><strong>Browsers without WebGPU.</strong> saya uses compute passes and storage buffers, which WebGL lacks (the first plan's L6).</li>
+          <li><strong>An editor, scripting, networking.</strong></li>
+          <li><strong>Publishing</strong> to crates.io or npm (the first plan's L13).</li>
+        </ul>
+      </section>
+    </main>
+  </div>
+
+  <footer class="foot">
+    <p>saya · its next parts · draft 1 of 8 December 2026: what the graphics library still needs for a small 3D game to be drawn and steered on it, in twelve checkpoints that only add, written after reading saya at <code>v0.2.0</code>, Rubirium at <code>b6d131e</code> and the candidate libraries' pages on crates.io. The engine-lite layer over it is listed for future consideration, not planned. Nothing is built. It's a proposal until approved.</p>
+  </footer>
+</div>
+
+<script>
+/* The contents rail marks the section in view. */
+(() => {
+  const links = new Map(
+    [...document.querySelectorAll('.toc a[href^="#"]')].map((a) => [a.getAttribute("href").slice(1), a]),
+  );
+  if (!("IntersectionObserver" in window) || links.size === 0) return;
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        for (const a of links.values()) a.removeAttribute("aria-current");
+        links.get(entry.target.id)?.setAttribute("aria-current", "true");
+      }
+    },
+    { rootMargin: "-10% 0px -80% 0px" },
+  );
+  for (const id of links.keys()) {
+    const section = document.getElementById(id);
+    if (section) observer.observe(section);
+  }
+})();
+</script>
+</body>
+</html>

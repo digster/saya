@@ -12,6 +12,7 @@
     "saya-example/ios/**/*.xcassets/**",
     "saya-tools/template/**",
     "saya-guide/**",
+    "docs/plan/**",
     "PROMPT.md",
     "memory/**"
   ]

@@ -25,7 +25,7 @@ your own without asking you to read saya's source.
 | `saya-tools`   | [`@saya/tools`](saya-tools/README.md): the `saya` command (`new`, `serve`, `build`, `ios`) and the stills' plumbing                                  |
 | `saya-guide`   | [The guide](saya-guide/README.md)                                                                                                                    |
 | `tests`        | The example's page, its stills and a made project in Chromium; the Mac's and the iOS simulator's checks                                              |
-| `docs`         | [Upgrading wgpu](docs/upgrading-wgpu.md)                                                                                                             |
+| `docs`         | [Upgrading wgpu](docs/upgrading-wgpu.md); [the additions plan](docs/plan/library-additions-plan.html), a proposal                                    |
 
 How the parts fit, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 

@@ -29,3 +29,7 @@ I want to create a low-poly 3d game. Let me know if the tools in the repo are go
 * Considering another set of suggestions for an engine-lite sort of library, what would be some good additions?
 * saya's proposition is of a graphics library first, not a game engine, but we are also exploring to sort of make it a game engine-lite sort of library that is good enough to make  low poly/simple sort of 3D games. I would expect a lot of the other mature libs to do the heavy lifting for the other bits and pieces. saya's main draw is that it works cross-platform on web and mobile. 
 * Also, let me know if any of the new things would break [Rubyrium](https://github.com/digster/rubirium).
+
+## 397. 2026-12-08
+
+create a plan for the graphics library suggestions; add the engine-lite suggestions to the plan's for future consideration section.

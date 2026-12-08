@@ -15,6 +15,13 @@ template (`saya-example`), and a guide (`saya-guide/`). It grew out of Rubirium'
 there) built it; comments naming "the plan" and its checkpoints mean that one. ARCHITECTURE.md
 says how the parts fit.
 
+saya's own plans are in `docs/plan/`. The first is the additions plan
+(`docs/plan/library-additions-plan.html`): what a small 3D game still needs from the library, in
+twelve checkpoints that only add, with an engine-lite layer listed for future consideration. It's a
+proposal until the user approves it: build nothing of it before. Its decisions are A1 to A16, and a
+comment that means it says "additions plan, checkpoint 3". When a checkpoint is done or a decision
+changes, edit that file and commit it, and ask before marking a checkpoint done.
+
 - No saya crate depends on a Rubirium crate (`rubi-`), and nothing in saya is named for Rubirium:
   each crate's `tests/boundaries.rs` holds its dependencies, and a made project inherits whatever
   the example carries.
