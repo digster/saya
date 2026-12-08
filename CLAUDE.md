@@ -15,13 +15,6 @@ template (`saya-example`), and a guide (`saya-guide/`). It grew out of Rubirium'
 there) built it; comments naming "the plan" and its checkpoints mean that one. ARCHITECTURE.md
 says how the parts fit.
 
-saya's own plans are in `docs/plan/`. The first is the additions plan
-(`docs/plan/library-additions-plan.html`): what a small 3D game still needs from the library, in
-twelve checkpoints that only add, with an engine-lite layer listed for future consideration. It's a
-proposal until the user approves it: build nothing of it before. Its decisions are A1 to A16, and a
-comment that means it says "additions plan, checkpoint 3". When a checkpoint is done or a decision
-changes, edit that file and commit it, and ask before marking a checkpoint done.
-
 - No saya crate depends on a Rubirium crate (`rubi-`), and nothing in saya is named for Rubirium:
   each crate's `tests/boundaries.rs` holds its dependencies, and a made project inherits whatever
   the example carries.
@@ -37,6 +30,25 @@ changes, edit that file and commit it, and ask before marking a checkpoint done.
   imports it, though nothing draws differently. Record those fingerprints again only in a commit
   that moves code and shows the frames identical (the example's captures before and after, and its
   stills; and Rubirium's, when it takes the release).
+
+## The additions plan
+
+saya's own plans are in `docs/plan/`. The first is the additions plan
+(`docs/plan/library-additions-plan.html`): what a small 3D game still needs from the library, in
+ten checkpoints built in the cloud and one on the user's Mac at the end, with an engine-lite layer,
+Windows and Android listed for future consideration. It's a proposal until the user approves it:
+build nothing of it before. Its decisions are A1 to A15, and a comment that means it says
+"additions plan, checkpoint 3". Once it's approved:
+
+- Go from one checkpoint to the next without waiting for the user, and say at each what was built,
+  what was checked and what's left for their Mac. Every check that needs the Mac, a phone or a pad
+  waits for checkpoint 11, and nothing is tagged before it.
+- Shape a part for saya, not round Rubirium. Write each change that would reach Rubirium into
+  `docs/upgrading.md`, in the commit that makes it: what changed, what a project does to follow,
+  and where Rubirium would feel it. Rubirium's repository isn't edited: adapting it is a separate
+  effort.
+- When a checkpoint is built or a decision changes, edit the plan and commit it. A checkpoint is
+  done only by the user's word.
 
 ## The loop: saya-run
 

@@ -33,3 +33,11 @@ I want to create a low-poly 3d game. Let me know if the tools in the repo are go
 ## 397. 2026-12-08
 
 create a plan for the graphics library suggestions; add the engine-lite suggestions to the plan's for future consideration section.
+
+## 398. 2026-12-08
+
+Before I review the plan, make a few changes in it -
+
+* Instead of making all the changes considering rubirium, let's just note all the changes that are done and might affect rubirium which can be used in a separate effort where we'll adapt rubirium for saya's new changes.
+* Postpone the Android and Windows support for future.
+* If it's not absolutely essential for me to check with my Mac at every checkpoint, keep working and I'll check everything at the end.
