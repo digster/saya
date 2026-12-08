@@ -104,3 +104,7 @@ The tests pass now.
 (Asked: tag commit `ae04856` as `v0.3.0`, push the tag to GitHub, and fast-forward `main` to it?)
 
 yes, tag and push it
+
+## 410. 2026-12-08
+
+tag pushed
