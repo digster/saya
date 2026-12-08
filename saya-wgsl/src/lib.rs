@@ -7,7 +7,8 @@
 //! - [`LIBRARY`]: the shaders every renderer built on this shares: lighting (Lambert, GGX, a
 //!   clearcoat, soft shadows' sample pattern), point lights, shadows from directional lights'
 //!   maps (soft PCF), a sky's light (spherical harmonics and a mip chain), cube map faces, far
-//!   cards' hemi-octahedral map, MaterialX's Perlin noise and AgX tone mapping. A renderer's shaders import
+//!   cards' hemi-octahedral map, MaterialX's Perlin noise, AgX tone mapping, and instances placed
+//!   by a transform (`transforms`, the additions plan's checkpoint 4). A renderer's shaders import
 //!   them from `package::wgsl::<module>`, and one library module imports another as `super::`.
 //! - [`join`]: joins a renderer's WESL shaders with the library, and any library a project adds
 //!   ([`join::Library`]), into finished WGSL, once per set of switches. A crate's build script is
@@ -36,4 +37,25 @@ pub const LIBRARY: &[(&str, &str)] = &[
     ("shadows", include_str!("../shaders/shadows.wesl")),
     ("sky_light", include_str!("../shaders/sky_light.wesl")),
     ("tonemap", include_str!("../shaders/tonemap.wesl")),
+    ("transforms", include_str!("../shaders/transforms.wesl")),
 ];
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_library_lists_every_module_in_its_folder() {
+        // A module left off the list would join for no project, and fail only in one that
+        // imports it.
+        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/shaders");
+        let mut files: Vec<String> = std::fs::read_dir(folder)
+            .expect("the library's folder")
+            .filter_map(|entry| {
+                let name = entry.ok()?.file_name().into_string().ok()?;
+                name.strip_suffix(".wesl").map(str::to_owned)
+            })
+            .collect();
+        files.sort();
+        let listed: Vec<&str> = super::LIBRARY.iter().map(|(name, _)| *name).collect();
+        assert_eq!(files, listed, "listed in order, each once");
+    }
+}

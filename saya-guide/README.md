@@ -26,7 +26,7 @@ Read 1, then 8, to have a scene of your own running; read 2 to 6 as you change m
 
 | Crate         | What it holds                                                                                                 |
 | ------------- | ------------------------------------------------------------------------------------------------------------- |
-| `saya-gfx`    | The device and the screen, a frame's targets, shadow maps, a sky's light, mip chains, sprites, far cards, blend presets, the builders, captures |
+| `saya-gfx`    | The device and the screen, a frame's targets, shadow maps, a sky's light, meshes and shapes, instances, sprites, far cards, the builders, captures |
 | `saya-wgsl`   | The shared WGSL library, joining WESL shaders at build time, checking shaders in tests                        |
 | `saya-post`   | The output pass (exposure, AgX, a grade, a spotlight) and the post-processing passes before it              |
 | `saya-view`   | Cameras (orbit, first person, follow; perspective or orthographic), the frustum, rays, flights; no GPU        |

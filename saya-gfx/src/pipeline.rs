@@ -231,6 +231,14 @@ impl<'a> PipelineBuilder<'a> {
         self
     }
 
+    /// Takes triangles wound `front` as facing the camera (counter-clockwise unless told). A
+    /// mirroring transform winds its mesh the other way, so its copies are drawn by a pipeline
+    /// with a clockwise front (the additions plan, checkpoint 4; [`crate::instances`]).
+    pub fn front_face(mut self, front: wgpu::FrontFace) -> Self {
+        self.primitive.front_face = front;
+        self
+    }
+
     /// Draws `topology` (a triangle strip for a sprite's four corners).
     pub fn topology(mut self, topology: wgpu::PrimitiveTopology) -> Self {
         self.primitive.topology = topology;

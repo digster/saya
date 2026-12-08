@@ -40,6 +40,16 @@ Rubirium (github.com/digster/rubirium, whose own LEARNINGS.md keeps them with th
   `Config/build-rust.sh` as 0644; Xcode runs that script directly (`"$SRCROOT/Config/build-rust.sh"`),
   so the first build would have failed on the Mac. `saya new` keeps each file's mode; a hand-made
   copy must too (`chmod +x`), and `git diff --summary` shows the mode a commit records.
+- **A private field with a method of its name sends an old caller to the method, compiled.**
+  `Mesh`'s `vertices` became private, with a `vertices()` accessor; Rubirium's
+  `cast_slice(&mesh.vertices)` then fails with rustc's hint to call `vertices()`, which compiles
+  and uploads 48-byte `MeshVertex`es to a pipeline laid out for 24-byte `PositionNormal`s: a
+  wrong picture with no error. A change that alters what a name holds says in the record which
+  call replaces it (`position_normals()`) and that the hint's isn't it. Bytes cast for the GPU
+  carry no type the layout is checked against.
+- **A test that's meant to catch a mistake is run once with the mistake in.** The instances GPU
+  test passed first time; drawing the mirrored copies with the upright pipeline, then dropping the
+  cofactor matrix's sign, each failed it at the mirrored copy, so it holds what it says.
 
 ## Its own repository (graphics library plan, checkpoint 8, 29 November)
 

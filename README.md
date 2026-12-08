@@ -15,7 +15,7 @@ your own without asking you to read saya's source.
 
 | Folder         | What it holds                                                                                                                                        |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `saya-gfx`     | The device and the screen, a frame's targets, shadow maps, a sky's light, mip chains, sprites, far cards, blend presets, builders, captures          |
+| `saya-gfx`     | The device and the screen, a frame's targets, shadow maps, a sky's light, meshes and shapes, instances, sprites, far cards, builders, captures       |
 | `saya-wgsl`    | The shared WGSL library, joining WESL shaders at build time, checking shaders in tests                                                               |
 | `saya-post`    | The output pass (exposure, AgX, a grade, a spotlight) and the post-processing passes before it                                                       |
 | `saya-view`    | Cameras (orbit, first person, follow; perspective or orthographic), the frustum, rays, flights and the inspector; no GPU                             |

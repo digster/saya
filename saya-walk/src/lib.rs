@@ -26,6 +26,7 @@ pub mod model;
 mod motes;
 pub mod scene;
 mod sky;
+pub mod things;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod ios;
@@ -269,6 +270,8 @@ pub struct Walk {
     cards: cards::Cards,
     /// The motes: soft glowing sprites in one of saya-gfx's batches.
     motes: motes::Motes,
+    /// The things about the floor, copies of saya-gfx's meshes, and the walker's stand-in.
+    things: things::Things,
     /// Seconds of frames since the start, which the motes drift by.
     elapsed: f64,
     /// The post-processing's passes, and whether they run.
@@ -365,6 +368,7 @@ impl Walk {
         let shadow_pipeline = shadow_pipeline(&device, &shadow_layout);
         let cards = cards::Cards::new(&device, &queue, &frame_layout);
         let motes = motes::Motes::new(&device, &queue, &frame_layout);
+        let things = things::Things::new(&device, &queue, &frame_layout, &shadow_layout);
         let mesh = scene::vertices();
         let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("scene"),
@@ -417,6 +421,7 @@ impl Walk {
             vertex_count: mesh.len() as u32,
             cards,
             motes,
+            things,
             elapsed: 0.0,
             post,
             output,
@@ -526,6 +531,7 @@ impl Walk {
             return Ok(());
         };
         let format = screen.view_format();
+        self.update_things(self.size);
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -559,6 +565,7 @@ impl Walk {
     ) -> Result<impl Future<Output = Result<Image, CaptureError>> + 'static + use<>, WalkError>
     {
         let size = (width.max(1), height.max(1));
+        self.update_things(size);
         let texture = capture_texture(&self.device, size.0, size.1);
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         // A capture is drawn alone, with no jitter and no history, into targets of its own.
@@ -580,6 +587,22 @@ impl Walk {
         let readback = Readback::record(&self.device, &mut encoder, &texture)?;
         self.queue.submit([encoder.finish()]);
         Ok(readback.read())
+    }
+
+    /// Keeps the things the camera may see on a drawing `size` pixels big, and stands the
+    /// walker's stand-in where they are, unless the camera is their eyes.
+    fn update_things(&mut self, size: (u32, u32)) {
+        let aspect = size.0 as f32 / size.1.max(1) as f32;
+        let frustum = self.camera().frustum(aspect);
+        let stand_in = (self.view != View::FirstPerson).then(|| self.walker.position());
+        self.things
+            .update(&self.device, &self.queue, &frustum, stand_in);
+    }
+
+    /// The things about the floor the last frame or capture drew (those the camera may see),
+    /// and how many there are in all.
+    pub fn things_seen(&self) -> (u32, usize) {
+        (self.things.seen(), self.things.total())
     }
 
     /// Natively, blocks until the GPU has finished everything submitted, so a capture's
@@ -724,6 +747,7 @@ impl Walk {
             pass.set_pipeline(&self.shadow_pipeline);
             pass.set_vertex_buffer(0, self.vertices.slice(..));
             pass.draw(0..self.vertex_count, 0..1);
+            self.things.draw_shadows(&mut pass);
         }
 
         // The sky behind, then the scene, lit by the sun and the sky, into the HDR light.
@@ -757,6 +781,8 @@ impl Walk {
             pass.set_pipeline(&self.scene_pipeline);
             pass.set_vertex_buffer(0, self.vertices.slice(..));
             pass.draw(0..self.vertex_count, 0..1);
+            // The things about the floor the camera may see, each kind in one call.
+            self.things.draw(&mut pass);
             // The far boulders' cards, then the motes over everything, glowing.
             self.cards.draw(&mut pass);
             self.motes.draw(&mut pass);

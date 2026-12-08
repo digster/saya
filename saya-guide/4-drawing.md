@@ -46,6 +46,50 @@ field a distance and an amount. `OutputPass` then tone maps the light with AgX a
 the screen's (or a capture's) format, with an optional colour grade, and an optional `Spotlight`
 that darkens everything outside a circle round a point on the screen.
 
+## Meshes and copies (`saya_gfx::mesh`, `shapes`, `instances`)
+
+A `Mesh` is triangles by an index into `MeshVertex`es: a place, a normal, a uv and a colour (the
+alpha is the shader's to read). The shapes give one each: `rounded_box`, `cuboid`, `plane`,
+`sphere`, `cylinder` and `cone` as three.js builds them, and `capsule`. `with_color` paints every
+vertex, `transformed` moves a mesh (its normals kept square to its surfaces, its winding mended
+where the transform mirrors), `append` joins two, and `position_normals` gives the plain list of
+places and normals a simpler pipeline reads. `MeshBuffers::new` puts one on the GPU.
+
+Many copies of a mesh draw in one call: an `Instance` is a transform and a tint, and an
+`InstanceBatch` holds them, written when they change and grown when it's asked to hold more (it
+takes any plain-data instance type, for a project with more to say per copy). A pipeline reads the
+mesh as vertex buffer 0 and the copies as buffer 1, and its shader takes saya-wgsl's
+`transforms::Instance` beside its vertex:
+
+```rust
+let mesh = MeshBuffers::new(&device, "stone", &sphere(0.5, 24, 16).with_color(GREY));
+let mut stones = InstanceBatch::new(&device, "stones", 256);
+let mut seen = all_stones.clone();
+cull(&mut seen, mesh.sphere(), |centre, radius| frustum.sees_sphere(centre, radius));
+let upright = upright_first(&mut seen) as u32;
+stones.write(&device, &queue, &seen);
+// In the pass: the upright copies, then the mirrored with a pipeline whose front is clockwise.
+pass.set_pipeline(&upright_pipeline);
+stones.draw_range(&mut pass, &mesh, 0..upright);
+pass.set_pipeline(&mirrored_pipeline);
+stones.draw_range(&mut pass, &mesh, upright..stones.count());
+```
+
+```wesl
+import package::wgsl::transforms::{Instance, instance_model, transform_normal};
+
+@vertex fn vs(vertex: VertexIn, instance: Instance) -> VertexOut {
+    let model = instance_model(instance);
+    out.world = (model * vec4f(vertex.position, 1.0)).xyz;
+    out.normal = transform_normal(model, vertex.normal);
+```
+
+A mirroring transform (a negative scale) turns its mesh's winding over, so a pipeline culling back
+faces would cull its front: `upright_first` puts those copies last, for a second pipeline built
+with `.front_face(wgpu::FrontFace::Cw)`. A shadow pass that culls nothing needs one pipeline.
+What's see-through draws furthest first (`back_to_front`). The walk's floor is 440 copies of six
+meshes, culled each frame (`saya-walk/src/things.rs`).
+
 ## Sprites (`saya_gfx::sprites`, `saya_gfx::blend`)
 
 A `SpriteBatch` is an instance buffer of `Sprite`s (place and size, light, colour: three `vec4`s),

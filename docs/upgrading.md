@@ -127,3 +127,27 @@ modifiers)` and `KeyEvent::release(code)`.
   `rubi-native/src/main.rs:601`, `rubi-ios/src/lib.rs:290` and `rubi-wasm-lab/src/app.rs:210`.
   (`rubi-app/tests/gpu.rs:909`, `View { scale: 2.0, ..VIEW }`, needs nothing.)
 - **To look at**: nothing; a desktop's insets are none.
+
+### The mesh type (checkpoint 4)
+
+- **What changed**: saya-gfx has one mesh type, `saya_gfx::mesh::Mesh`: triangles by an index
+  into `MeshVertex`es, each a place, a normal, a uv and a colour (48 bytes, locations 0 to 3).
+  Every shape gives one: `rounded_box`, and the new `cuboid`, `plane`, `sphere`, `cylinder`, `cone`
+  and `capsule`. `shapes::Mesh`, whose public `vertices` was a plain list of `PositionNormal`s, is
+  gone; the new mesh's fields are private, so an index always names vertices it has. The rounded
+  box's triangles are what they were, vertex for vertex (a test holds their bits to the old code's).
+  Beside it: `MeshBuffers` (a mesh on the GPU), `instances::{Instance, InstanceBatch}` (many copies
+  in one call), `PipelineBuilder::front_face`, and saya-wgsl's `transforms`. All of those are new.
+- **What a project does**: where it read `mesh.vertices` as `PositionNormal`s, it reads
+  `mesh.position_normals()`, the same list. Don't follow the compiler's hint to call
+  `mesh.vertices()`: those are `MeshVertex`es, twice as long, and a pipeline built with
+  `PositionNormal::layout()` would misread them without an error. Moving to `MeshBuffers` and
+  `MeshVertex::layout()` is the other way, with the shader taking the uv and colour too.
+- **Rubirium**: `rubi-render/src/cube.rs:112` and `rubi-render/src/insides/mod.rs:126` each make
+  a rounded box, upload `bytemuck::cast_slice(&mesh.vertices)` (`cube.rs:115`,
+  `insides/mod.rs:129`) and draw `mesh.vertices.len()` of them (`cube.rs:227`,
+  `insides/mod.rs:233`). Each becomes `let vertices = mesh.position_normals();`, then
+  `cast_slice(&vertices)` and `vertices.len()`. Its own `sphere` (`insides/mod.rs:311`) makes
+  `PositionNormal`s itself and needn't change.
+- **To look at**: nothing draws differently. Rubirium could later draw its bodies as instances of
+  one `MeshBuffers` rather than its own per-body buffers, which is its choice.

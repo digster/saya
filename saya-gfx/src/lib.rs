@@ -9,7 +9,12 @@
 //! - [`gpu`]: an adapter, and a device with the limits and features a renderer asks for.
 //! - [`screen`]: a surface configured, resized, and a frame taken from it, or skipped when the
 //!   surface can't give one.
-//! - [`shapes`]: meshes built by code (the rounded box today), as three.js builds them.
+//! - [`mesh`]: one mesh type, triangles by an index into vertices with a place, a normal, a uv and
+//!   a colour, and its buffers on the GPU (the additions plan, checkpoint 4).
+//! - [`shapes`]: meshes built by code (a rounded box, a box, a plane, a sphere, a cylinder, a
+//!   cone and a capsule), as three.js builds them.
+//! - [`instances`]: many copies of a mesh, each with a transform and a tint, drawn in one call;
+//!   the upright before the mirrored, what's see-through back to front, and culling.
 //! - [`target`]: the textures a frame draws into besides the screen: a depth buffer, and a
 //!   scene's light and depth with the copies of both that see-through surfaces read.
 //! - [`shadow`]: shadow maps for directional lights, one layer each, their pass, and a light's
@@ -35,7 +40,9 @@ pub mod capture;
 pub mod census;
 pub mod far_cards;
 pub mod gpu;
+pub mod instances;
 pub mod kept;
+pub mod mesh;
 pub mod mips;
 pub mod pipeline;
 pub mod screen;

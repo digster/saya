@@ -71,8 +71,9 @@ pub fn box_vertices() -> Vec<Vertex> {
     let size = f64::from(BOX_SIZE);
     let cube = rounded_box(size, size, size, BOX_SEGMENTS, BOX_RADIUS);
     let lift = BOX_SIZE / 2.0;
-    cube.vertices
-        .iter()
+    // The rounded box's triangles as a plain list, as its vertex buffer takes them.
+    cube.position_normals()
+        .into_iter()
         .map(|v| Vertex {
             position: [v.position[0], v.position[1] + lift, v.position[2]],
             normal: v.normal,

@@ -1,6 +1,6 @@
 // The walk's scene, the example's: the box, the boulder and the floor, lit by the sun (a directional light with its
 // shadow) and by the sky all round, and the sky drawn behind them, into the scene's linear HDR
-// light. The post-processing and the output pass take it from there.
+// light; and the things about the floor, copies of saya-gfx's meshes lit the same way. The post-processing and the output pass take it from there.
 //
 // The scene's alpha is its glow mask, as saya-post's bloom reads it: the sun's disc glows (1),
 // nothing else does (0).
@@ -12,6 +12,7 @@
 import package::wgsl::lighting::direct_standard;
 import package::wgsl::shadows::{shadow_lit, pixel_angle};
 import package::wgsl::sky_light::{sh_irradiance, sky_diffuse, sky_specular};
+import package::wgsl::transforms::{Instance, instance_model, transform_normal};
 
 struct Frame {
     /// World to clip space: the camera's projection (jittered, for TRAA) times its view.
@@ -62,6 +63,31 @@ fn vs(vertex: VertexIn) -> VertexOut {
     out.world = vertex.position;
     out.normal = vertex.normal;
     out.color = vertex.color;
+    return out;
+}
+
+/// A vertex of saya-gfx's meshes (`MeshVertex`): the things about the floor are copies of them.
+struct MeshIn {
+    @location(0) position: vec3f,
+    @location(1) normal: vec3f,
+    @location(2) uv: vec2f,
+    /// rgb: the surface's colour, linear; a: its roughness (1 for the library's shapes, which
+    /// are white).
+    @location(3) color: vec4f,
+}
+
+/// A copy of a thing about the floor (`src/things.rs`; the additions plan, checkpoint 4): its
+/// mesh placed by its transform, its normal turned to stay square to its surface however it's
+/// scaled, and its colour and roughness the mesh's times its tint's.
+@vertex
+fn things_vs(vertex: MeshIn, instance: Instance) -> VertexOut {
+    let model = instance_model(instance);
+    let world = (model * vec4f(vertex.position, 1.0)).xyz;
+    var out: VertexOut;
+    out.clip = frame.view_proj * vec4f(world, 1.0);
+    out.world = world;
+    out.normal = transform_normal(model, vertex.normal);
+    out.color = vertex.color * instance.tint;
     return out;
 }
 

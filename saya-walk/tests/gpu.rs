@@ -10,7 +10,7 @@
 use glam::Vec3;
 use saya_run::window::WindowApp;
 use saya_run::{App, Code, Driver, Key, KeyEvent, Modifiers, Pad, Start, View};
-use saya_walk::{Image, Options, View as WalkView, Walk};
+use saya_walk::{Image, Options, View as WalkView, Walk, look};
 
 const SIZE: (u32, u32) = (480, 300);
 
@@ -202,6 +202,72 @@ fn every_view_draws_the_box_and_v_changes_between_them() {
         [WalkView::FirstPerson, WalkView::Follow, WalkView::Above]
     );
     assert_eq!(driver.app().view(), WalkView::FirstPerson, "round again");
+}
+
+#[test]
+fn the_camera_draws_only_the_things_it_may_see() {
+    // From the opening place, looking along the floor: some of the things about it, not all.
+    let Some(mut driver) = driven(Options::default()) else {
+        return;
+    };
+    capture(&mut driver);
+    let (ahead, total) = driver.app().things_seen();
+    assert_eq!(
+        total,
+        look::SCATTERED_BOULDERS + look::SCATTERED_SHAPES,
+        "every thing scattered is kept"
+    );
+    assert!(
+        ahead > 50 && (ahead as usize) < total * 2 / 3,
+        "{ahead} of {total} seen ahead"
+    );
+    // Looking down at their feet, far fewer; from above, a part of the floor's.
+    let Some(mut down) = driven(Options {
+        pitch: Some(-1.4),
+        ..Options::default()
+    }) else {
+        return;
+    };
+    capture(&mut down);
+    let (at_feet, _) = down.app().things_seen();
+    assert!(
+        at_feet < ahead / 4,
+        "{at_feet} at their feet, {ahead} ahead"
+    );
+    let Some(mut above) = driven(Options {
+        view: WalkView::Above,
+        ..Options::default()
+    }) else {
+        return;
+    };
+    capture(&mut above);
+    let (below, _) = above.app().things_seen();
+    assert!(
+        below > 0 && (below as usize) < total,
+        "{below} of {total} below"
+    );
+    eprintln!("things drawn of {total}: {ahead} ahead, {at_feet} at the feet, {below} from above");
+}
+
+#[test]
+fn the_walkers_stand_in_is_drawn_where_they_stand_seen_from_outside() {
+    for view in [WalkView::Follow, WalkView::Above] {
+        let Some(mut driver) = driven(Options {
+            view,
+            ..Options::default()
+        }) else {
+            return;
+        };
+        let image = capture(&mut driver);
+        let middle = driver.app().walker().position() + Vec3::Y * look::STAND_IN_HEIGHT * 0.5;
+        let at = driver.app().to_pixels(middle, (image.width, image.height));
+        let [r, g, b, _] = image.pixel(at.x as u32, at.y as u32).map(i32::from);
+        assert!(
+            b > r + 60 && b > g + 20,
+            "{view:?}: the stand-in's blue at {at}: {:?}",
+            [r, g, b]
+        );
+    }
 }
 
 #[test]

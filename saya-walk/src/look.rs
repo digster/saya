@@ -92,6 +92,39 @@ pub const FAR_BOULDERS: [[f32; 4]; 8] = [
     [-11.0, 7.5, 1.5, 5.0],
 ];
 
+/// Things about the floor (the additions plan, checkpoint 4): copies of the boulder and of
+/// saya-gfx's shapes, each with a place of its own (`src/things.rs`). How many of each, a
+/// boulder's size and a shape's height (smallest and largest), and how far apart any two stand.
+pub const SCATTERED_BOULDERS: usize = 300;
+pub const SCATTERED_SHAPES: usize = 140;
+pub const SCATTERED_BOULDER_SIZE: [f32; 2] = [0.18, 0.55];
+pub const SCATTERED_SHAPE_SIZE: [f32; 2] = [0.3, 0.8];
+pub const SCATTER_SPACING: f32 = 0.8;
+/// Where nothing is placed: round the box and the boulder beside it, round the opening place, and
+/// along the way between, so the first view of the box stays open; and round each far boulder,
+/// this many times its size.
+pub const CLEAR_ROUND_BOX: f32 = 3.2;
+pub const CLEAR_ROUND_OPENING: f32 = 2.2;
+pub const CLEAR_ALONG_THE_WAY: f32 = 1.4;
+pub const CLEAR_ROUND_FAR_BOULDERS: f32 = 0.9;
+/// The scatter's seed: the same yard every run, on every platform.
+pub const SCATTER_SEED: u64 = 0x5a7a_0004;
+/// The shapes' colours (linear rgb) and roughness (a), painted, matte to semi-gloss.
+pub const SHAPE_COLORS: [[f32; 4]; 6] = [
+    [0.62, 0.16, 0.12, 0.55],
+    [0.14, 0.36, 0.55, 0.45],
+    [0.80, 0.62, 0.20, 0.60],
+    [0.22, 0.45, 0.25, 0.70],
+    [0.55, 0.50, 0.46, 0.85],
+    [0.36, 0.22, 0.48, 0.50],
+];
+
+/// The walker's stand-in, seen from the following camera and from above until checkpoint 10's
+/// figure: a capsule this wide (radius) and tall, its colour (linear rgb) and roughness.
+pub const STAND_IN_RADIUS: f32 = 0.28;
+pub const STAND_IN_HEIGHT: f32 = 1.7;
+pub const STAND_IN_COLOR: [f32; 4] = [0.10, 0.30, 0.80, 0.5];
+
 /// Motes: soft glowing sprites drifting over the floor round the box (saya-gfx's sprite
 /// batches). How many, how high they float (their lowest and how far they bob), how far out they
 /// circle, how fast they go round (radians a second), how big they are (across, in world units),
