@@ -13,7 +13,7 @@
   its own (A13); and three ideas were weighed for the plan and left for later. Nothing is built.
   saya's first plan of its own. The plans that built saya are Rubirium's (its
   docs/plan/graphics-library-plan.html and template-plan.html), and this one is in their design.
-  It's a proposal until approved.
+  Approved on 8 December 2026 ("Start working on the plan"), the open decisions as recommended.
 -->
 <html lang="en">
 <head>
@@ -481,7 +481,7 @@ pre.formula { color: var(--ink); }
 <body>
 <div class="page">
   <header class="masthead">
-    <p class="eyebrow">Plan draft 2 · 8 December 2026 · saya's first plan of its own · a proposal: nothing is built · changed the same day, on your word, before your review · A11 and A14 chosen, the environment's setup approved and three ideas weighed 8 December, by your comments</p>
+    <p class="eyebrow">Plan draft 2 · 8 December 2026 · saya's first plan of its own · approved 8 December, by your word ("Start working on the plan"), the open decisions as recommended · changed the same day, on your word, before your review · A11 and A14 chosen, the environment's setup approved and three ideas weighed 8 December, by your comments</p>
     <h1>saya's Next Parts</h1>
     <p class="lede">You asked for a plan for the graphics library's additions: what saya still needs so that a small low-poly 3D game can be drawn and steered on it, in a page, a desktop window and an iPhone, from one crate. This draft says what's there today, what's added and in what order, and what's written down for Rubirium along the way. The engine-lite layer over it isn't planned here: it's kept <a href="#future">for future consideration</a>, with Windows and Android.</p>
     <div class="callout">
@@ -901,22 +901,24 @@ let bytes = saya_run::files::read("models/yard.glb").await?;</pre>
           <li>
             <div class="ms-id">CP0<span>BEFORE</span></div>
             <div class="ms-body">
-              <div class="ms-head"><h3>Baselines</h3></div>
+              <div class="ms-head"><h3>Baselines</h3><span class="pill next">Built · 8 Dec 2026</span></div>
               <dl>
                 <dt>Delivers</dt><dd>saya's <code>pnpm check</code> and its five stills as they stand at <code>v0.2.0</code>, run here, to hold the example's look to. A scratch copy of Rubirium, checked once on <code>v0.2.0</code>, so what fails later is known to be new. <code>docs/upgrading.md</code>, begun.</dd>
                 <dt>Needs</dt><dd>The wasm-bindgen CLI and libudev's headers in this cloud environment's setup: approved on 8 December, by your comment. I install both by hand here, and send the setup change after checkpoint 1, once the upgrade has settled which wasm-bindgen the lockfile wants. The app shows its own prompt for it then.</dd>
+                <dt>Built</dt><dd>8 December, at <code>f1f458f</code> (<code>v0.2.0</code> with the plan). The wasm-bindgen CLI (0.2.129) and libudev's headers installed by hand. On lavapipe and SwiftShader: <code>cargo test --workspace</code> 164 passed, none skipped for want of a GPU; <code>cargo test -p saya-run --all-features</code> 31; the unit tests 75; clippy natively and for wasm32, oxlint, both formatters and the type checks clean; <code>pnpm test:example</code> 15 of 15, the five stills unchanged. Five native frames of the example on lavapipe kept, with the binary that drew them, and found to come out the same twice. A scratch copy of Rubirium at <code>b6d131e</code> checked clean (<code>cargo check --workspace --all-targets</code>, 1 m 34 s). <code>docs/upgrading.md</code> begun.</dd>
               </dl>
             </div>
           </li>
           <li>
             <div class="ms-id">CP1<span>SIZE M</span></div>
             <div class="ms-body">
-              <div class="ms-head"><h3>wgpu 31</h3></div>
+              <div class="ms-head"><h3>wgpu 31</h3><span class="pill next">Built · 8 Dec 2026</span></div>
               <dl>
                 <dt>Delivers</dt><dd>wgpu and naga at <code>=31.0.1</code> (A14), by the steps of <code>docs/upgrading-wgpu.md</code>: its changelog read first, and the new calls written from its source, not from memory; the pins and the lockfile; the pinned Rust checked against it; each crate fixed in the order they depend on each other, then the example; wasm-bindgen's pin and its CLI, if the lockfile moved them; the fill, if 31 reads a property Safari lacks. The doc's notes for this upgrade. Nothing else changes here: these commits are the upgrade alone, and become <code>v0.3.0</code>.</dd>
                 <dt>Done here when</dt><dd><code>pnpm check</code> passes on lavapipe and SwiftShader. The example's five stills and its shaders' text are as they were before it: an upgrade shouldn't move the look, and a still that moves is looked at before it's recorded again.</dd>
                 <dt>For your Mac</dt><dd><code>pnpm check:mac</code>, <code>pnpm check:ios</code> and the example's page in Safari, at this checkpoint's commit. They can wait for the end. They're the ones I'd run sooner, if you have ten minutes.</dd>
                 <dt>Noted</dt><dd>wgpu itself: Rubirium's own pin, and each change in wgpu's calls that saya met, since Rubirium's renderer calls wgpu too.</dd>
+                <dt>Built</dt><dd>8 December. The crates carry no changelog, so wgpu 30.0.2's source and 31.0.1's were read side by side. One change met saya's code: <code>TextureDescriptor</code>'s <code>texture_binding_view_dimension</code>, named where saya binds other than wgpu would infer (the shadow maps and far cards' atlases as arrays, the sky's cube maps as cubes) and <code>None</code> elsewhere. wgpu 31 reads four more WebGPU limits a browser may lack; the fill has them, under a new test that reads the limits the resolved wgpu reads and fails for one it lacks (written first: it failed naming exactly those four). wasm-bindgen and web-sys didn't move, so the CLI didn't either. Checked: 164 Rust tests on lavapipe, saya-run's 31, the unit tests 76, clippy for both targets; the five native frames identical to <code>v0.2.0</code>'s, pixel for pixel, from binaries checked to carry wgpu 30.0.2 and 31.0.1; the shaders' fingerprints unchanged; the five stills unchanged. The lost-device test failed once: its helper read the camera a second time after its poll saw it, which a restart could land between (this browser's software GPU loses a live page's device about once a second). It returns what the poll saw now, and the page's tests passed 28 of 28 run four times each. A scratch Rubirium on this saya, its pin moved, failed at nine textures in <code>rubi-render</code> and nothing else; they're in the record, and with them filled in the scratch copy its whole workspace and its lab's wasm32 module checked clean.</dd>
               </dl>
             </div>
           </li>
@@ -1056,9 +1058,9 @@ let bytes = saya_run::files::read("models/yard.glb").await?;</pre>
       <!-- ================= DECISIONS ================= -->
       <section id="decisions" aria-labelledby="dec-h">
         <div class="sec-head">
-          <p class="eyebrow">Eleven open · four chosen</p>
+          <p class="eyebrow">Four chosen · eleven taken as recommended</p>
           <h2 id="dec-h">Decisions</h2>
-          <p class="sec-intro">Each has what I'd do and the other way. A1 and A2 are yours already, from your changes to draft 1, and A11 and A14 from your comments. Of the rest, A3 shapes the most. The plan goes by my recommendations until you say otherwise.</p>
+          <p class="sec-intro">Each has what I'd do and the other way. A1 and A2 are yours already, from your changes to draft 1, and A11 and A14 from your comments. The rest were taken as recommended with your word to start, on 8 December. Say if you'd do one otherwise, and it changes from the next checkpoint.</p>
         </div>
         <div class="table-wrap wide">
           <table>
@@ -1090,8 +1092,8 @@ let bytes = saya_run::files::read("models/yard.glb").await?;</pre>
           <h2 id="needs-h">What I need from you</h2>
         </div>
         <ul class="plain">
-          <li><strong>Your word on this plan</strong>, and on the open decisions (A3 to A10, A12, A13 and A15) where you'd do otherwise. Nothing is built until then. After it I keep going, checkpoint to checkpoint.</li>
-          <li><strong>A3 with that word</strong>: it decides what the walk is, and under what name. And which maker's packs, Kenney's or Quaternius's, if you have one in mind (A11): otherwise I choose at checkpoint 6 by what reads cleanly and sits well together, and say which.</li>
+          <li><s><strong>Your word on this plan</strong></s>: given on 8 December ("Start working on the plan"), the open decisions as recommended. I keep going, checkpoint to checkpoint.</li>
+          <li><s><strong>A3 with that word</strong></s>: taken as recommended, the walk is <code>saya-walk</code>. Still open: which maker's packs, Kenney's or Quaternius's, if you have one in mind (A11): otherwise I choose at checkpoint 6 by what reads cleanly and sits well together, and say which.</li>
           <li><strong>This cloud environment's setup</strong>: the wasm-bindgen CLI and libudev's headers. <strong>Approved on 8 December</strong>, by your comment here ("consider it already approved"). I install both by hand at checkpoint 0, and send the setup change after checkpoint 1, once the wgpu upgrade has settled which wasm-bindgen the lockfile wants. The app still shows its own prompt for it then, which isn't mine to skip.</li>
           <li><strong>Your Mac, an iPhone or an iPad, and a pad: once</strong>, at checkpoint 12. I'll give every command in its own block then.</li>
           <li><strong>The tags</strong>, <code>v0.3.0</code> and <code>v0.4.0</code>, pushed by you if this session's git refuses them, as it has before.</li>

@@ -67,8 +67,8 @@ js-sys = "0.3.106"
 # upgrade is a release of its own (docs/upgrading-wgpu.md). naga is wgpu's own shader compiler, at
 # the same version. A project uses the same wgpu, or its types and saya's don't meet. Each crate
 # turns on the backend it needs: `webgpu` for a page, `metal` and `vulkan` for a window.
-wgpu = { version = "=30.0.2", default-features = false, features = ["std", "wgsl"] }
-naga = { version = "=30.0.2", features = ["wgsl-in", "msl-out"] }
+wgpu = { version = "=31.0.1", default-features = false, features = ["std", "wgsl"] }
+naga = { version = "=31.0.1", features = ["wgsl-in", "msl-out"] }
 # 0.4.0: the newest that builds with this workspace's rust-version (0.4.3 onwards need Rust 1.97).
 wesl = "=0.4.0"
 bytemuck = { version = "1.25.2", features = ["derive"] }

@@ -37,9 +37,9 @@ saya's own plans are in `docs/plan/`. The first is the additions plan
 (`docs/plan/library-additions-plan.html`): what a small 3D game still needs from the library, in
 eleven checkpoints built in the cloud, the first of them the move to wgpu 31, and one on the
 user's Mac at the end, with an engine-lite layer, Windows and Android listed for future
-consideration. It's a proposal until the user approves it:
-build nothing of it before. Its decisions are A1 to A15, and a comment that means it says
-"additions plan, checkpoint 3". Once it's approved:
+consideration. The user approved it on 8 December, the open decisions as recommended. Its
+decisions are A1 to A15, and a comment that means it says "additions plan, checkpoint 3". While
+it's being built:
 
 - Go from one checkpoint to the next without waiting for the user, and say at each what was built,
   what was checked and what's left for their Mac. Every check that needs the Mac, a phone or a pad

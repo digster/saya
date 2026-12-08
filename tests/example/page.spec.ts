@@ -116,8 +116,11 @@ async function eye(page: Page): Promise<number[]> {
     page.evaluate(() =>
       (window as unknown as { __SAYA__: { eye(): number[] | null } }).__SAYA__.eye(),
     );
-  await expect.poll(read, { timeout: 30_000 }).not.toBeNull();
-  return (await read())!;
+  // The eye the poll saw, not a second read: this browser's software GPU loses the live page's
+  // device about once a second, so a read just after can land while the page starts again.
+  let seen: number[] | null = null;
+  await expect.poll(async () => (seen = await read()), { timeout: 30_000 }).not.toBeNull();
+  return seen!;
 }
 
 /** How far the eye is from what the camera orbits, the box's middle. */

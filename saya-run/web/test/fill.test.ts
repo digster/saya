@@ -2,6 +2,10 @@
 // device request is kept to the limits the browser knows. Every WebGPU class here is a plain
 // prototype standing in for a browser's.
 
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_ADAPTER_INFO,
@@ -11,6 +15,39 @@ import {
   unreadProperty,
   type WebGpuGlobals,
 } from "../fill.js";
+
+/** cargo can take a while on its first run after the machine sat idle (LEARNINGS). */
+const CARGO_TIMEOUT = 60_000;
+
+/**
+ * The JavaScript names of the limits wgpu's web backend reads into Rust numbers, from the source
+ * of the wgpu this workspace builds with (`cargo metadata` says where it is): each
+ * `limits.<name>()` read in its `map_wgt_limits`, named as its `set_properties!` list pairs it.
+ */
+function limitsWgpuReads(): string[] {
+  const workspace = join(dirname(fileURLToPath(import.meta.url)), "../../..");
+  const metadata = JSON.parse(
+    execFileSync("cargo", ["metadata", "--format-version", "1", "--locked"], {
+      cwd: workspace,
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+    }),
+  ) as { packages: { name: string; manifest_path: string }[] };
+  const wgpu = metadata.packages.find((p) => p.name === "wgpu");
+  if (!wgpu) throw new Error("cargo metadata names no wgpu");
+  const source = readFileSync(join(dirname(wgpu.manifest_path), "src/backend/webgpu.rs"), "utf8");
+  const mapping = source.slice(source.indexOf("fn map_wgt_limits"));
+  const body = mapping.slice(0, mapping.indexOf("\n}\n"));
+  const read = [...body.matchAll(/limits\s*\.([a-z0-9_]+)\(\)/g)].map((m) => m[1]!);
+  const jsName = new Map(
+    [...source.matchAll(/\(([A-Za-z0-9]+), ([a-z0-9_]+)\)/g)].map((m) => [m[2]!, m[1]!]),
+  );
+  return read.map((name) => {
+    const js = jsName.get(name);
+    if (!js) throw new Error(`wgpu reads ${name}, which its set_properties! list doesn't name`);
+    return js;
+  });
+}
 
 /** A browser's WebGPU classes, with only the limits and adapter facts given, as plain prototypes. */
 function browser(limits: Record<string, number>, info: Record<string, number | boolean>) {
@@ -126,6 +163,19 @@ describe("WebGPU as wgpu expects it", () => {
     expect(requests).toEqual([{ requiredLimits: { maxBindGroups: 4 } }]);
     expect(fillUndefinedWebGpu(null)).toEqual({ limits: [], adapterInfo: [] });
   });
+
+  // wgpu reads every limit it knows, and each wgpu release can know more: wgpu 31 read four
+  // limits wgpu 30 didn't, which a browser that lacks them would have tripped it on. So the list
+  // is held to wgpu's own web backend, the version cargo resolved for this workspace.
+  it(
+    "has a default for every limit the workspace's wgpu reads",
+    () => {
+      const read = limitsWgpuReads();
+      expect(read.length).toBeGreaterThan(30);
+      expect(read.filter((name) => !(name in DEFAULT_LIMITS))).toEqual([]);
+    },
+    CARGO_TIMEOUT,
+  );
 
   it("names the property wgpu read from the error its bindings threw", () => {
     const thrown = new Error("expected a number argument, found undefined");

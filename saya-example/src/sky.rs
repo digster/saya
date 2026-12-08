@@ -44,6 +44,7 @@ impl Sky {
             format: HDR_FORMAT,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
+            texture_binding_view_dimension: Some(wgpu::TextureViewDimension::Cube),
         });
         let mut light = SkyLight::new(device, HDR_FORMAT);
         let mut encoder =

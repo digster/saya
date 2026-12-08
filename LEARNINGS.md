@@ -6,6 +6,21 @@ ones about building and testing saya itself. Most were learnt while saya was sti
 Rubirium (github.com/digster/rubirium, whose own LEARNINGS.md keeps them with their history), so
 "the plan" and its checkpoints are Rubirium's graphics library plan.
 
+## The additions plan (from 8 December)
+
+- **A live page's test reads what its poll saw, not a second read after.** The example's `eye`
+  helper polled until the camera read non-null, then read it again to return it; on wgpu 31 a
+  restart landed between the two once (headless Chromium's software GPU loses a live page's device
+  about once a second), and the test failed on `null`. Anything a live page gives only while its
+  app runs is taken from the poll that waited for it.
+- **A wgpu release can read WebGPU properties a browser lacks.** wgpu 31's web backend reads four
+  limits wgpu 30 didn't (the per-stage storage buffers and textures) and names them in its device
+  request. The fill covered them only because a test now reads `map_wgt_limits` in the wgpu cargo
+  resolved and fails for a limit the fill lacks; written first, it named exactly the four.
+- **wgpu crates ship no changelog.** Read the old and new source side by side in cargo's registry
+  (`diff` of the public `fn` and `struct` lines in `src/api/` finds most of it), then let the
+  compiler find the rest. wgpu 31's one break for saya was a new field on `TextureDescriptor`.
+
 ## Its own repository (graphics library plan, checkpoint 8, 29 November)
 
 - **A `workspace:` dependency can't be installed from git.** pnpm installs one package of a git

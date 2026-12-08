@@ -62,6 +62,7 @@ impl SkyLight {
             format,
             usage: wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
+            texture_binding_view_dimension: Some(wgpu::TextureViewDimension::Cube),
         });
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("environment"),

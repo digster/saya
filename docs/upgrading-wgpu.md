@@ -1,6 +1,6 @@
 # Upgrading wgpu
 
-saya pins wgpu exactly (`wgpu = { version = "=30.0.2", … }` in `Cargo.toml`). Its major versions
+saya pins wgpu exactly (`wgpu = { version = "=31.0.1", … }` in `Cargo.toml`). Its major versions
 break the API every three months or so (every 11 to 15 weeks since early 2025), and a project
 hands saya wgpu's own types (a device, a texture view, a format), so a project and saya must be
 on one wgpu. An upgrade is therefore a release of saya's own, made on purpose, in a commit of its
@@ -11,10 +11,10 @@ own, and a project moves when it chooses (the graphics library plan's L14).
 | What               | Where                                                                                                                         | Why                                                                                                                                                                                                                                     |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `wgpu` and `naga`  | `Cargo.toml`'s `[workspace.dependencies]`, both `=` the same version                                                          | naga is wgpu's shader compiler; `saya-wgsl`'s checks validate and translate with it, and the device compiles with wgpu's own copy                                                                                                       |
-| The Rust toolchain | `rust-toolchain.toml`'s `channel` and the workspace's `rust-version`, together (`saya-tools/test/version.test.ts` holds them) | a new wgpu may need a newer Rust (30.0.2 needs 1.87); every dependency must build with the pinned toolchain                                                                                                                             |
+| The Rust toolchain | `rust-toolchain.toml`'s `channel` and the workspace's `rust-version`, together (`saya-tools/test/version.test.ts` holds them) | a new wgpu may need a newer Rust (30.0.2 and 31.0.1 need 1.87); every dependency must build with the pinned toolchain                                                                                                                   |
 | wasm-bindgen       | the `=` pin in `Cargo.toml`, and the CLI on every machine (`cargo install wasm-bindgen-cli --version <version> --locked`)     | wgpu's WebGPU backend depends on web-sys, js-sys and wasm-bindgen; if the lockfile's wasm-bindgen moves, the pin and the CLI move with it, since the glue and the module are a matched pair (`saya build` checks and names the command) |
 | WESL               | `wesl` in `Cargo.toml`                                                                                                        | it doesn't depend on naga, so it needn't move; move it only if it must, and record the fingerprints again in a commit that shows the frames identical                                                                                   |
-| The WebGPU fill    | `saya-run/web/fill.js`                                                                                                        | wgpu reads every `GPUSupportedLimits` and `GPUAdapterInfo` property it knows into Rust numbers; a new version that reads a property Safari lacks needs it in the fill                                                                   |
+| The WebGPU fill    | `saya-run/web/fill.js`                                                                                                        | wgpu reads every `GPUSupportedLimits` and `GPUAdapterInfo` property it knows into Rust numbers; a new version that reads a property Safari lacks needs it in the fill (a test fails for a limit it reads that the fill lacks)           |
 
 ## The steps
 
@@ -52,7 +52,40 @@ in `package.json`, and `wgpu = "=<version>"`. Then it fixes its own code against
 runs its own checks. Rubirium's are its 19 native frames, its 54 stills and its suites; it moves
 wgpu only between its own checkpoints.
 
-## Notes from the last upgrade (to 30.0.2)
+## Notes from the upgrade to 31.0.1
+
+8 December 2026, the additions plan's checkpoint 1 (`docs/plan/library-additions-plan.html`),
+released alone as `v0.3.0`. 31.0.0 came out on 4 December and 31.0.1 on the 5th; the crates carry
+no changelog, so these come from the compiler and from wgpu's source, 30.0.2's beside 31.0.1's.
+
+- **`TextureDescriptor` has `texture_binding_view_dimension`**, the one change saya's code met.
+  On a device without `DownlevelFlags::ARBITRARY_BINDING_VIEW_DIMENSIONS` (WebGPU's compatibility
+  mode, GL) a texture's views used as bindings must have that dimension; `None` infers it from the
+  texture's dimension and layer count, which makes a texture of six layers a 2D array, not a cube.
+  saya names it where it binds a texture other than by that inference: the shadow maps and the far
+  cards' atlases as `D2Array` (a map of one light is still read as an array), the sky's cube maps
+  (saya-gfx's placeholder, the example's sky) as `Cube`. Everything else is `None`. Every other
+  device ignores it, so nothing draws differently: the example's native frames on lavapipe and its
+  five stills came out the same as on 30.0.2, pixel for pixel.
+- **Four more limits are read and asked for**: `maxStorageBuffersInVertexStage`,
+  `maxStorageBuffersInFragmentStage`, `maxStorageTexturesInVertexStage` and
+  `maxStorageTexturesInFragmentStage` (`Limits::max_storage_buffers_in_vertex_stage` and so on,
+  defaults 8, 8, 4 and 4). wgpu's web backend reads them on the adapter and names them in its device
+  request, so a browser that lacks them would trip it as Safari's missing subgroup sizes did. The
+  fill has them at the spec's defaults, and `saya-run/web/test/fill.test.ts` now reads the limits
+  the resolved wgpu's `map_wgt_limits` reads and fails for one the fill lacks.
+- **Moved, and re-exported where they were**: `Error`, `ErrorFilter`, `ErrorSource`, `MapMode` and
+  `CompilationInfo` now live in wgpu-types; `wgpu::Error` and the rest still name them.
+- **Gone**: `Instance::generate_report`, with nothing in its place; neither saya nor Rubirium
+  called it.
+- **New, unused by saya**: `Device::queue()`, `Device::is_surface_supported`,
+  `Queue::present_with_damage`, ray tracing pipelines and passes, `from_core` and `as_core` on
+  every object, WebGL texture interop.
+- **Unchanged in the lockfile**: wasm-bindgen (0.2.129), web-sys and js-sys, so the CLI and its pin
+  stay; wgpu 31 accepts web-sys from 0.3.104. `wgpu-core-deps-windows-linux-android` split into a
+  crate for Windows and one for Linux, Android and the BSDs.
+
+## Notes from the upgrade to 30.0.2
 
 - `ShaderSource::Wgsl` needs the `wgsl` feature.
 - `get_current_texture()` returns a `CurrentSurfaceTexture` enum, and `Queue::present(frame)`

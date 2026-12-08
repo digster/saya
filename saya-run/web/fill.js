@@ -1,7 +1,7 @@
 // WebGPU as wgpu expects to find it, on browsers that implement less of the spec (Safari).
 //
 // saya's WebGPU fill (`@saya/run/fill`; graphics library plan, checkpoint 6, where the lab's
-// `compat.ts` and the example's copy became this one file). wgpu 30's web backend reads every
+// `compat.ts` and the example's copy became this one file). wgpu's web backend reads every
 // property it knows on `GPUSupportedLimits` and `GPUAdapterInfo` straight into Rust numbers and
 // booleans. A browser that lacks one hands back `undefined`: the dev build's bindings then throw
 // ("expected a number argument, found undefined") deep inside the async start, where nothing
@@ -23,7 +23,10 @@
 // names the property from the error if wgpu still meets one. Nothing changes on a browser that
 // has them all (Chrome today).
 
-/** The WebGPU spec's default for every limit wgpu 30 reads (its `map_wgt_limits`). */
+/**
+ * The WebGPU spec's default for every limit wgpu reads (its `map_wgt_limits`); a test holds the
+ * list to the wgpu cargo resolved. wgpu 31 added the four per-stage storage limits.
+ */
 export const DEFAULT_LIMITS = Object.freeze({
   maxTextureDimension1D: 8192,
   maxTextureDimension2D: 8192,
@@ -37,7 +40,11 @@ export const DEFAULT_LIMITS = Object.freeze({
   maxSampledTexturesPerShaderStage: 16,
   maxSamplersPerShaderStage: 16,
   maxStorageBuffersPerShaderStage: 8,
+  maxStorageBuffersInVertexStage: 8,
+  maxStorageBuffersInFragmentStage: 8,
   maxStorageTexturesPerShaderStage: 4,
+  maxStorageTexturesInVertexStage: 4,
+  maxStorageTexturesInFragmentStage: 4,
   maxUniformBuffersPerShaderStage: 12,
   maxUniformBufferBindingSize: 65536,
   maxStorageBufferBindingSize: 134217728,
