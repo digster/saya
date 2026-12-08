@@ -78,3 +78,23 @@ ok, i will take the smaller offer.
 ## 404. 2026-12-08
 
 Start working on the plan.
+
+## 405. 2026-12-08
+
+(Eight screenshots attached: `pnpm check:ios` failing at both tips of the branch, then the walk's
+frame times on the Mac, in the order asked.)
+
+I have attached all the screenshots in order except the ones for mobile, which we will do on a local session when I connect my device(when we are done doing the changes in this session), so that it's easier.
+There are errors for pnpm check:ios for both the tips of the branches. The game screenshots are in order in which they were asked. The higher ms are mostly for fullscreen, traa being higher than normal and the safari one the highest.
+
+## 406. 2026-12-08
+
+(Two screenshots, no words: `pnpm check:ios`'s summaries after the first simulator fix.)
+
+## 407. 2026-12-08
+
+pnpm check:mac was fine
+
+## 408. 2026-12-08
+
+The tests pass now.
