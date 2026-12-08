@@ -20,6 +20,37 @@ alpha is a **glow mask**: what glows writes it, and bloom reads it, so only ligh
 threshold on brightness can't tell a lava's orange from sunlit snow). A surface that doesn't glow
 writes 0.
 
+### Smooth edges: MSAA
+
+`SceneTargets::multisampled(device, size, format, copies, &resolve)` draws the scene at four
+samples a pixel (`MULTISAMPLES`), so an edge's pixels blend what each side covers, every frame
+and every capture, with no frame before it as TRAA needs. Make one `DepthResolve::new(device)` at
+the start and hand it to each. A pass draws through the targets' attachments, and every pipeline
+in it takes their sample count:
+
+```rust
+let pipeline = PipelineBuilder::new("scene", &module)
+    // …its groups, vertex, fragment and depth, as before…
+    .samples(targets.samples())
+    .build(&device);
+
+let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+    color_attachments: &[Some(targets.color_attachment(wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT)))],
+    depth_stencil_attachment: Some(targets.depth_attachment(wgpu::LoadOp::Clear(1.0))),
+    ..Default::default()
+});
+// …draw…
+drop(pass);
+targets.resolve_depth(&mut encoder); // before the occlusion or depth of field reads the depth
+```
+
+The light is resolved as each pass ends; the depth isn't (WebGPU resolves colour only), so
+`resolve_depth` writes each pixel's first sample as its depth. Everything that reads the targets
+afterwards (`color()`, `depth_texture()`, the copies, saya-post) reads one sample a pixel, as
+before. `SceneTargets::new` and the same attachments draw at one sample: a project can choose at
+the start. Turn TRAA off with MSAA (`PostSettings::traa`). An edge a shader cuts out with
+`discard` (a leaf's) isn't smoothed: a discard covers every sample of its pixel.
+
 ## Shadows (`saya_gfx::shadow`)
 
 `ShadowMaps` is an array of depth maps, one layer a light, with its pass; `directional_view_proj`

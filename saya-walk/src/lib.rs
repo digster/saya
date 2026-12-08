@@ -56,8 +56,8 @@ use saya_gfx::pipeline::{LayoutBuilder, PipelineBuilder, shader};
 use saya_gfx::screen::{Screen, ScreenFrame};
 use saya_gfx::shadow::{Cascade, CascadeBlock, CascadeCamera, ShadowMaps, cascades};
 use saya_gfx::sky_light::SkyLight;
-use saya_gfx::target::{DEPTH_FORMAT, SceneTargets};
-use saya_post::post::{Post, PostCamera, PostFrame, jittered};
+use saya_gfx::target::{DEPTH_FORMAT, DepthResolve, SceneTargets};
+use saya_post::post::{Post, PostCamera, PostFrame, PostSettings, jittered};
 use saya_post::{HDR_FORMAT, OutputPass};
 use wgpu::util::DeviceExt;
 
@@ -86,6 +86,40 @@ pub struct Options {
     /// Whether surfaces are drawn as facets, each triangle lit by its own face (G turns it on
     /// and off).
     pub facets: bool,
+    /// How the edges of what's drawn are smoothed.
+    pub antialias: Antialias,
+}
+
+/// How the walk smooths the edges of what it draws (the additions plan, checkpoint 8).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Antialias {
+    /// Four samples a pixel (MSAA): every frame's edges blended as it's drawn, with no frame
+    /// before it needed, captures too. The walk's own.
+    #[default]
+    Msaa,
+    /// saya-post's TRAA: each frame drawn a sub-pixel off and blended with those before. A
+    /// capture, drawn alone, has none.
+    Traa,
+    /// Neither: one sample a pixel.
+    Off,
+}
+
+impl Antialias {
+    /// Its name, as the page's address and the window's flag give it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Msaa => "msaa",
+            Self::Traa => "traa",
+            Self::Off => "off",
+        }
+    }
+
+    /// The way named `name`.
+    pub fn named(name: &str) -> Option<Self> {
+        [Self::Msaa, Self::Traa, Self::Off]
+            .into_iter()
+            .find(|antialias| antialias.name() == name)
+    }
 }
 
 /// The walk's views, which V changes between.
@@ -136,6 +170,7 @@ impl Default for Options {
             pitch: None,
             view: View::FirstPerson,
             facets: false,
+            antialias: Antialias::Msaa,
         }
     }
 }
@@ -255,13 +290,20 @@ struct Targets {
 }
 
 impl Targets {
+    /// The scene's targets at `size`, multisampled where `resolve` is given, and the
+    /// post-processing's (as `settings` ask) when it runs.
     fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         post: Option<&Post>,
+        settings: PostSettings,
+        resolve: Option<&DepthResolve>,
         size: (u32, u32),
     ) -> Self {
-        let scene = SceneTargets::new(device, size, HDR_FORMAT, None);
+        let scene = match resolve {
+            Some(resolve) => SceneTargets::multisampled(device, size, HDR_FORMAT, None, resolve),
+            None => SceneTargets::new(device, size, HDR_FORMAT, None),
+        };
         let post = post.map(|post| {
             post.frame(
                 device,
@@ -269,7 +311,7 @@ impl Targets {
                 scene.color(),
                 scene.depth_texture(),
                 scene.size(),
-                look::POST,
+                settings,
             )
         });
         Self { scene, post }
@@ -322,6 +364,9 @@ pub struct Walk {
     /// The post-processing's passes, and whether they run.
     post: Option<Post>,
     output: OutputPass,
+    /// How edges are smoothed, and with MSAA what resolves the scene's depth.
+    antialias: Antialias,
+    depth_resolve: Option<DepthResolve>,
     /// The walker: where they stand and look, as a first-person camera.
     walker: FirstPersonCamera,
     /// The camera following them, and which view is drawn.
@@ -414,15 +459,23 @@ impl Walk {
             ],
         });
 
-        let backdrop_pipeline = backdrop_pipeline(&device, &frame_layout);
-        let scene_pipeline = scene_pipeline(&device, &frame_layout);
+        // With MSAA, every pipeline that draws the scene draws at four samples a pixel.
+        let depth_resolve =
+            (options.antialias == Antialias::Msaa).then(|| DepthResolve::new(&device));
+        let samples = if depth_resolve.is_some() {
+            saya_gfx::target::MULTISAMPLES
+        } else {
+            1
+        };
+        let backdrop_pipeline = backdrop_pipeline(&device, &frame_layout, samples);
+        let scene_pipeline = scene_pipeline(&device, &frame_layout, samples);
         let shadow_pipeline = shadow_pipeline(&device, &shadow_layout);
-        let cards = cards::Cards::new(&device, &queue, &frame_layout);
-        let motes = motes::Motes::new(&device, &queue, &frame_layout);
-        let things = things::Things::new(&device, &frame_layout, &shadow_layout);
+        let cards = cards::Cards::new(&device, &queue, &frame_layout, samples);
+        let motes = motes::Motes::new(&device, &queue, &frame_layout, samples);
+        let things = things::Things::new(&device, &frame_layout, &shadow_layout, samples);
         let material_layout = materials::layout(&device);
         let material_pipelines =
-            materials::Pipelines::new(&device, &frame_layout, &material_layout);
+            materials::Pipelines::new(&device, &frame_layout, &material_layout, samples);
         let pictures = pictures::Pictures::load(&device, &queue, &material_layout).await?;
         let leaves = leaves::Leaves::load(&device, &queue, &material_layout).await?;
         let mut models = models::Models::load(
@@ -451,7 +504,14 @@ impl Walk {
         }
         let output = OutputPass::new(&device, &queue, &formats);
         let post = options.post.then(|| Post::new(&device, &queue));
-        let targets = Targets::new(&device, &queue, post.as_ref(), size);
+        let targets = Targets::new(
+            &device,
+            &queue,
+            post.as_ref(),
+            post_settings(options.antialias),
+            depth_resolve.as_ref(),
+            size,
+        );
         let [x, z] = options.at.unwrap_or(look::OPENING_AT);
         let mut walker = FirstPersonCamera::new(
             Vec3::new(x, 0.0, z),
@@ -498,6 +558,8 @@ impl Walk {
             elapsed: 0.0,
             post,
             output,
+            antialias: options.antialias,
+            depth_resolve,
             walker,
             follow,
             view: options.view,
@@ -591,7 +653,7 @@ impl Walk {
             return;
         }
         self.size = size;
-        self.targets = Targets::new(&self.device, &self.queue, self.post.as_ref(), size);
+        self.targets = self.targets_at(size);
         self.history = false;
         if let Some(screen) = &mut self.screen {
             screen.resize(&self.device, size);
@@ -653,7 +715,7 @@ impl Walk {
         let texture = capture_texture(&self.device, size.0, size.1);
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         // A capture is drawn alone, with no jitter and no history, into targets of its own.
-        let targets = Targets::new(&self.device, &self.queue, self.post.as_ref(), size);
+        let targets = self.targets_at(size);
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -816,6 +878,23 @@ impl Walk {
         self.post.is_some()
     }
 
+    /// How the walk smooths the edges of what it draws.
+    pub fn antialias(&self) -> Antialias {
+        self.antialias
+    }
+
+    /// The scene's targets and the post-processing's for a drawing of `size`.
+    fn targets_at(&self, size: (u32, u32)) -> Targets {
+        Targets::new(
+            &self.device,
+            &self.queue,
+            self.post.as_ref(),
+            post_settings(self.antialias),
+            self.depth_resolve.as_ref(),
+            size,
+        )
+    }
+
     /// Records one frame into `target` (`format`, `size` pixels): the sun's shadow map, the
     /// backdrop and the scene into `targets`' HDR light, the post-processing (`jitter`: drawn a
     /// sub-pixel off for TRAA; `history`: last frame's can be blended), then the output pass.
@@ -833,7 +912,7 @@ impl Walk {
         let aspect = size.0 as f32 / size.1.max(1) as f32;
         let camera = self.camera();
         // TRAA draws each frame a sub-pixel off, from saya-post's sequence.
-        let traa = self.post.is_some() && look::POST.traa;
+        let traa = self.post.is_some() && self.antialias == Antialias::Traa;
         let offset = if traa && jitter {
             saya_post::post::jitter(self.jitter_frame)
         } else {
@@ -897,25 +976,18 @@ impl Walk {
 
         // The sky behind, then the scene, lit by the sun and the sky, into the HDR light.
         {
+            // Multisampled or not, as the scene's targets were made: with MSAA its light is
+            // resolved as the pass ends.
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("scene"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: targets.scene.color(),
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: targets.scene.depth(),
-                    depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(1.0),
-                        store: wgpu::StoreOp::Store,
-                    }),
-                    stencil_ops: None,
-                }),
+                color_attachments: &[Some(
+                    targets
+                        .scene
+                        .color_attachment(wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT)),
+                )],
+                depth_stencil_attachment: Some(
+                    targets.scene.depth_attachment(wgpu::LoadOp::Clear(1.0)),
+                ),
                 timestamp_writes: None,
                 occlusion_query_set: None,
                 multiview_mask: None,
@@ -941,6 +1013,9 @@ impl Walk {
                 .draw_blended(&mut pass, &self.material_pipelines);
             self.motes.draw(&mut pass);
         }
+
+        // With MSAA, the depth resolved for what reads it: the occlusion.
+        targets.scene.resolve_depth(encoder);
 
         // Occlusion, bloom, TRAA and depth of field, when they run.
         let mut finished = targets.scene.color();
@@ -1060,6 +1135,14 @@ fn within_bounds(position: Vec3) -> Vec3 {
     )
 }
 
+/// The post-processing the walk asks for (`look::POST`), TRAA only where it smooths the edges.
+fn post_settings(antialias: Antialias) -> PostSettings {
+    PostSettings {
+        traa: antialias == Antialias::Traa,
+        ..look::POST
+    }
+}
+
 /// The vector with a fourth component of 0.
 fn four(v: [f32; 3]) -> [f32; 4] {
     [v[0], v[1], v[2], 0.0]
@@ -1070,6 +1153,7 @@ fn four(v: [f32; 3]) -> [f32; 4] {
 fn backdrop_pipeline(
     device: &wgpu::Device,
     frame_layout: &wgpu::BindGroupLayout,
+    samples: u32,
 ) -> wgpu::RenderPipeline {
     let module = shader(device, "backdrop", shaders::SCENE);
     PipelineBuilder::new("backdrop", &module)
@@ -1077,13 +1161,16 @@ fn backdrop_pipeline(
         .vertex("backdrop_vs", &[])
         .fragment("backdrop_fs", &[HDR_FORMAT.into()])
         .depth(DEPTH_FORMAT, false, wgpu::CompareFunction::Always)
+        .samples(samples)
         .build(device)
 }
 
-/// The scene pass's pipeline: lit and shadowed, into the HDR target, depth-tested.
+/// The scene pass's pipeline: lit and shadowed, into the HDR target, depth-tested, at `samples` a
+/// pixel.
 fn scene_pipeline(
     device: &wgpu::Device,
     frame_layout: &wgpu::BindGroupLayout,
+    samples: u32,
 ) -> wgpu::RenderPipeline {
     let module = shader(device, "scene", shaders::SCENE);
     PipelineBuilder::new("scene", &module)
@@ -1092,6 +1179,7 @@ fn scene_pipeline(
         .fragment("fs", &[HDR_FORMAT.into()])
         .cull(wgpu::Face::Back)
         .depth(DEPTH_FORMAT, true, wgpu::CompareFunction::Less)
+        .samples(samples)
         .build(device)
 }
 

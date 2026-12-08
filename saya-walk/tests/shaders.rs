@@ -9,11 +9,12 @@ use saya_wgsl::assert_same_layout;
 use saya_wgsl::check::ShaderSuite;
 
 /// Every shader the walk builds a pipeline from: its own, saya-gfx's (the sky light's mip
-/// chain and its irradiance) and saya-post's.
+/// chain and its irradiance, and MSAA's depth resolve) and saya-post's.
 static SUITE: LazyLock<ShaderSuite> = LazyLock::new(|| {
     let theirs = [
         ("gfx:mip", saya_gfx::shaders::MIP),
         ("gfx:irradiance", saya_gfx::shaders::IRRADIANCE),
+        ("gfx:depth_resolve", saya_gfx::shaders::DEPTH_RESOLVE),
         ("post:output", saya_post::shaders::OUTPUT),
         ("post:gtao", saya_post::shaders::GTAO),
         ("post:bloom", saya_post::shaders::BLOOM),

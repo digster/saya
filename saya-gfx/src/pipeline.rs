@@ -177,7 +177,8 @@ impl<'a> LayoutBuilder<'a> {
 }
 
 /// A render pipeline from one shader module: its groups, its vertex entry point and buffers, its
-/// fragment entry point and targets (none for a depth-only pass), culling, topology and depth.
+/// fragment entry point and targets (none for a depth-only pass), culling, topology, depth, and
+/// the samples a pixel of its targets holds.
 #[derive(Clone, Debug)]
 pub struct PipelineBuilder<'a> {
     label: &'a str,
@@ -188,6 +189,7 @@ pub struct PipelineBuilder<'a> {
     fragment: Option<(&'a str, Vec<Option<wgpu::ColorTargetState>>)>,
     primitive: wgpu::PrimitiveState,
     depth: Option<wgpu::DepthStencilState>,
+    samples: u32,
 }
 
 impl<'a> PipelineBuilder<'a> {
@@ -203,6 +205,7 @@ impl<'a> PipelineBuilder<'a> {
             fragment: None,
             primitive: wgpu::PrimitiveState::default(),
             depth: None,
+            samples: 1,
         }
     }
 
@@ -262,6 +265,14 @@ impl<'a> PipelineBuilder<'a> {
         self
     }
 
+    /// Draws into targets of `count` samples a pixel (1 unless told): a multisampled scene's
+    /// ([`crate::target::SceneTargets::samples`]; the additions plan, checkpoint 8). Every
+    /// pipeline in a pass takes its targets' count.
+    pub fn samples(mut self, count: u32) -> Self {
+        self.samples = count.max(1);
+        self
+    }
+
     /// The pipeline on `device`, with a layout of its groups.
     pub fn build(&self, device: &wgpu::Device) -> wgpu::RenderPipeline {
         let groups: Vec<Option<&wgpu::BindGroupLayout>> =
@@ -293,7 +304,10 @@ impl<'a> PipelineBuilder<'a> {
                 }),
             primitive: self.primitive,
             depth_stencil: self.depth.clone(),
-            multisample: wgpu::MultisampleState::default(),
+            multisample: wgpu::MultisampleState {
+                count: self.samples,
+                ..wgpu::MultisampleState::default()
+            },
             multiview_mask: None,
             cache: None,
         })

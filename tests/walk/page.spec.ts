@@ -276,3 +276,65 @@ test("three thousand leaves are drawn in one call (checkpoint 7)", async ({ page
   );
   expect(drawn).toEqual([1, 6_000]);
 });
+
+/** The offscreen frame's light, a value a pixel, and its width. */
+async function frameLight(page: Page): Promise<{ light: number[]; width: number }> {
+  return page.evaluate(() => {
+    const canvas = document.querySelector("canvas")!;
+    const { width, height } = canvas;
+    const { data } = canvas.getContext("2d")!.getImageData(0, 0, width, height);
+    const light: number[] = [];
+    for (let i = 0; i < data.length; i += 4) {
+      light.push(0.2126 * data[i]! + 0.7152 * data[i + 1]! + 0.0722 * data[i + 2]!);
+    }
+    return { light, width };
+  });
+}
+
+/** Of the hard steps in `aliased`, the share `smoothed` softens, as the walk's GPU test counts
+ * them (`softened` in saya-walk/tests/gpu.rs). */
+function softened(smoothed: number[], aliased: number[], width: number): number {
+  const height = aliased.length / width;
+  let [soft, steps] = [0, 0];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      for (const [nx, ny] of [
+        [x + 1, y],
+        [x, y + 1],
+      ] as const) {
+        if (nx >= width || ny >= height) continue;
+        const [i, j] = [y * width + x, ny * width + nx];
+        const [low, high] = [
+          Math.min(aliased[i]!, aliased[j]!),
+          Math.max(aliased[i]!, aliased[j]!),
+        ];
+        if (high - low <= 40) continue;
+        steps++;
+        const inside = (v: number) =>
+          v > low + (high - low) * 0.15 && v < high - (high - low) * 0.15;
+        if (inside(smoothed[i]!) || inside(smoothed[j]!)) soft++;
+      }
+    }
+  }
+  return soft / Math.max(steps, 1);
+}
+
+test("drawn with MSAA, the post-processing on, the frame's edges blend (checkpoint 8)", async ({
+  page,
+}) => {
+  const frames: number[][] = [];
+  let width = 0;
+  for (const query of ["", "&antialias=traa", "&antialias=off"]) {
+    const { saya, errors } = await open(page, `/?offscreen${query}`);
+    expect(saya.ready).toBe(true);
+    expect(errors).toEqual([]);
+    const frame = await frameLight(page);
+    frames.push(frame.light);
+    width = frame.width;
+  }
+  const [msaa, traa, off] = frames;
+  // MSAA softens a good share of the steps a frame drawn with neither has; TRAA, in a capture
+  // drawn alone with no frame before it, softens none.
+  expect(softened(msaa!, off!, width)).toBeGreaterThan(0.15);
+  expect(softened(traa!, off!, width)).toBeLessThan(0.03);
+});

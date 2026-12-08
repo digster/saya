@@ -170,11 +170,23 @@ final class MetalView: UIView {
         }
     }
 
+    /// How the walk smooths its edges: MSAA, unless the app is launched with `-antialias traa`
+    /// or `-antialias off` (a scheme's arguments in Xcode, or after the bundle identifier in
+    /// `xcrun simctl launch`), to weigh what each costs on a phone.
+    private static var antialias: UInt32 {
+        switch UserDefaults.standard.string(forKey: "antialias") {
+        case "traa": UInt32(SAYA_WALK_TRAA)
+        case "off": UInt32(SAYA_WALK_ANTIALIAS_OFF)
+        default: UInt32(SAYA_WALK_MSAA)
+        }
+    }
+
     private func start() {
         let layer = Unmanaged.passUnretained(self.layer).toOpaque()
         guard
             let app = saya_walk_start(
-                layer, Float(bounds.width), Float(bounds.height), Float(contentScaleFactor), true)
+                layer, Float(bounds.width), Float(bounds.height), Float(contentScaleFactor), true,
+                Self.antialias)
         else {
             fail(WalkError.last(or: "The walk didn't start."))
             return

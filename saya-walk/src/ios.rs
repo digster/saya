@@ -14,7 +14,7 @@ use std::ffi::c_void;
 
 use saya_run::c::{self, Handle};
 
-use crate::{Options, Walk};
+use crate::{Antialias, Options, Walk};
 
 saya_run::c_interface! {
     Walk;
@@ -33,7 +33,8 @@ saya_run::c_interface! {
 
 /// Starts the walk drawing to `layer` (the view's `CAMetalLayer`; NULL to draw only into
 /// captures), whose view is `width` × `height` points at `scale` pixels a point, post-processed
-/// unless `post` is false. NULL on failure, with the reason in `saya_walk_last_error`.
+/// unless `post` is false, its edges smoothed as `antialias` says ([`antialias_of`]). NULL on
+/// failure, with the reason in `saya_walk_last_error`.
 ///
 /// # Safety
 /// `layer` is NULL or a `CAMetalLayer` that outlives the walk.
@@ -44,6 +45,7 @@ pub unsafe extern "C" fn saya_walk_start(
     height: f32,
     scale: f32,
     post: bool,
+    antialias: u32,
 ) -> *mut Handle<Walk> {
     let view = saya_run::View::new(width, height, scale);
     // SAFETY: the caller's promise for the layer.
@@ -51,9 +53,22 @@ pub unsafe extern "C" fn saya_walk_start(
         c::start::<Walk>(layer, view, move || {
             Ok(Options {
                 post,
+                antialias: antialias_of(antialias)
+                    .ok_or_else(|| format!("no way of antialiasing is numbered {antialias}"))?,
                 ..Options::default()
             })
         })
+    }
+}
+
+/// The way of smoothing edges the header numbers `number` (`SAYA_WALK_MSAA` 0, `SAYA_WALK_TRAA`
+/// 1, `SAYA_WALK_ANTIALIAS_OFF` 2), if it numbers one.
+pub fn antialias_of(number: u32) -> Option<Antialias> {
+    match number {
+        0 => Some(Antialias::Msaa),
+        1 => Some(Antialias::Traa),
+        2 => Some(Antialias::Off),
+        _ => None,
     }
 }
 

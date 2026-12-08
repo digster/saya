@@ -4,7 +4,8 @@
 //! and its release stops them, the held mouse turns them, a pad's stick walks them, and a lost
 //! device starts the walk again where they stood. And checkpoint 7's light: the sun's cascades
 //! ring the camera, each drawing only what its box holds; facets face the way their surfaces do;
-//! three thousand leaves are drawn in one call. Runs where the machine has an adapter (a Mac, or
+//! three thousand leaves are drawn in one call. And checkpoint 8's: drawn with MSAA, with the
+//! post-processing on, the frame's edges blend. Runs where the machine has an adapter (a Mac, or
 //! Linux's lavapipe on Vulkan); elsewhere it says so and passes, so look for "no GPU here" in a run
 //! that should have drawn.
 #![cfg(not(target_arch = "wasm32"))]
@@ -12,7 +13,7 @@
 use glam::Vec3;
 use saya_run::window::WindowApp;
 use saya_run::{App, Code, Driver, Key, KeyEvent, Modifiers, Pad, Start, View};
-use saya_walk::{Image, Options, View as WalkView, Walk, look};
+use saya_walk::{Antialias, Image, Options, View as WalkView, Walk, look};
 
 const SIZE: (u32, u32) = (480, 300);
 
@@ -432,4 +433,69 @@ fn three_thousand_leaves_are_drawn_in_one_call() {
     frames(&mut driver, 0.0, 0.5);
     let after = capture(&mut driver);
     assert_ne!(before.rgba, after.rgba, "the leaves move");
+}
+
+/// Of the hard steps in `aliased` (neighbours, across or down, whose light differs by more than
+/// 40 of 255), the share `smoothed` softens: one of the two pixels lies between the step's sides
+/// there, more than 15% in from each. Drawn at one sample a pixel an edge is a step; MSAA mixes
+/// its pixels. A step inside a texture (the gravel), or at a cut-out's edge (a leaf, discarded
+/// for every sample of a pixel at once), stays a step either way.
+fn softened(smoothed: &Image, aliased: &Image) -> f32 {
+    let light = |image: &Image, x: u32, y: u32| {
+        let [r, g, b, _] = image.pixel(x, y).map(f32::from);
+        0.2126 * r + 0.7152 * g + 0.0722 * b
+    };
+    let (mut soft, mut steps) = (0usize, 0usize);
+    for y in 0..aliased.height {
+        for x in 0..aliased.width {
+            let next = [(x + 1, y), (x, y + 1)];
+            for (nx, ny) in next {
+                if nx >= aliased.width || ny >= aliased.height {
+                    continue;
+                }
+                let (a, b) = (light(aliased, x, y), light(aliased, nx, ny));
+                let (low, high) = (a.min(b), a.max(b));
+                if high - low <= 40.0 {
+                    continue;
+                }
+                steps += 1;
+                let inside =
+                    |v: f32| v > low + (high - low) * 0.15 && v < high - (high - low) * 0.15;
+                if inside(light(smoothed, x, y)) || inside(light(smoothed, nx, ny)) {
+                    soft += 1;
+                }
+            }
+        }
+    }
+    soft as f32 / steps.max(1) as f32
+}
+
+#[test]
+fn with_msaa_and_the_post_processing_on_the_frame_s_edges_blend() {
+    // The same frame three ways: with MSAA (the walk's own), with TRAA (which a capture, drawn
+    // alone with no frame before it, can't use) and with neither, the post-processing on in each.
+    let mut frames = Vec::new();
+    for antialias in [Antialias::Msaa, Antialias::Traa, Antialias::Off] {
+        let Some(mut driver) = driven(Options {
+            antialias,
+            ..Options::default()
+        }) else {
+            return;
+        };
+        assert_eq!(driver.app().antialias(), antialias);
+        assert!(driver.app().post_processing());
+        let image = capture(&mut driver);
+        assert!(
+            driver.app().check(&image).is_ok(),
+            "{antialias:?} draws the scene"
+        );
+        frames.push(image);
+    }
+    let [msaa, traa, off] = &frames[..] else {
+        unreachable!()
+    };
+    let (by_msaa, by_traa) = (softened(msaa, off), softened(traa, off));
+    eprintln!("steps softened: {by_msaa} by MSAA, {by_traa} by TRAA in a capture");
+    assert!(by_msaa > 0.15, "MSAA softens {by_msaa} of the steps");
+    assert!(by_traa < 0.03, "TRAA in a capture softens {by_traa}");
 }

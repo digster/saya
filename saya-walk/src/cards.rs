@@ -62,11 +62,12 @@ pub struct Cards {
 
 impl Cards {
     /// Bakes the boulder (submitted on `queue` at once) and builds the cards' pipeline, which
-    /// shares the scene's group 0 (`frame_layout`).
+    /// shares the scene's group 0 (`frame_layout`) and draws at `samples` a pixel.
     pub fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         frame_layout: &wgpu::BindGroupLayout,
+        samples: u32,
     ) -> Self {
         let boulder = model::boulder().expect("the embedded boulder reads (model.rs's test)");
         let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -100,7 +101,7 @@ impl Cards {
         );
         queue.submit([encoder.finish()]);
         cards.free_bake();
-        let pipeline = card_pipeline(device, frame_layout, cards.group_layout());
+        let pipeline = card_pipeline(device, frame_layout, cards.group_layout(), samples);
         let placed = instances();
         let instances = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("far boulders"),
@@ -140,11 +141,12 @@ fn bake_pipeline(device: &wgpu::Device, layout: &wgpu::BindGroupLayout) -> wgpu:
 }
 
 /// The cards' pipeline: two triangles an instance, facing the camera, into the scene's light
-/// with its depth (what the atlas leaves clear is discarded).
+/// with its depth (what the atlas leaves clear is discarded), at `samples` a pixel.
 fn card_pipeline(
     device: &wgpu::Device,
     frame_layout: &wgpu::BindGroupLayout,
     card_layout: &wgpu::BindGroupLayout,
+    samples: u32,
 ) -> wgpu::RenderPipeline {
     let module = shader(device, "boulder cards", shaders::CARD);
     PipelineBuilder::new("boulder cards", &module)
@@ -152,6 +154,7 @@ fn card_pipeline(
         .vertex("vs", &[CardInstance::layout()])
         .fragment("fs", &[HDR_FORMAT.into()])
         .depth(DEPTH_FORMAT, true, wgpu::CompareFunction::Less)
+        .samples(samples)
         .build(device)
 }
 

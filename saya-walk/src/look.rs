@@ -307,8 +307,10 @@ pub const MOTE_SIZE: f32 = 0.09;
 pub const MOTE_LIGHT: [f32; 3] = [3.2, 2.4, 0.9];
 pub const MOTE_OPACITY: f32 = 0.9;
 
-/// The post-processing: the example's soft occlusion in the creases, bloom round what glows (the
-/// sun's disc) and TRAA, but no depth of field: a walker looks wherever they turn.
+/// The post-processing: the example's soft occlusion in the creases and bloom round what glows
+/// (the sun's disc), but no depth of field: a walker looks wherever they turn. TRAA is on only
+/// where the walk is asked to smooth edges that way (`Antialias::Traa`); it draws with MSAA
+/// (checkpoint 8).
 pub const POST: PostSettings = PostSettings {
     occlusion: Some(Occlusion {
         radius: 0.4,
@@ -322,6 +324,7 @@ pub const POST: PostSettings = PostSettings {
         strength: 0.6,
         radius: 0.5,
     }),
-    traa: true,
+    // Turned on by `Antialias::Traa` alone (`post_settings` in src/lib.rs).
+    traa: false,
     depth_of_field: None,
 };

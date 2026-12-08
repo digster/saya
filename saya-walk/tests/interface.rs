@@ -53,6 +53,19 @@ fn the_header_declares_exactly_what_the_library_exports() {
     assert_eq!(exported.len(), 13, "{exported:?}");
 }
 
+#[test]
+fn the_header_numbers_the_ways_of_antialiasing_as_the_library_does() {
+    for (name, antialias) in [
+        ("MSAA", saya_walk::Antialias::Msaa),
+        ("TRAA", saya_walk::Antialias::Traa),
+        ("ANTIALIAS_OFF", saya_walk::Antialias::Off),
+    ] {
+        let number = header_value(&format!("SAYA_WALK_{name}"));
+        assert_eq!(antialias_of(number), Some(antialias), "{name}");
+    }
+    assert_eq!(antialias_of(3), None);
+}
+
 /// The value the header gives `name` in its enums (`NAME = 12,`).
 fn header_value(name: &str) -> u32 {
     let at = HEADER
@@ -179,7 +192,7 @@ fn a_walk_with_no_layer_is_walked_by_fingers_keys_and_pads() {
     // SAFETY: a NULL layer starts a walk that draws only into captures; the app is used on this
     // thread and stopped at the end.
     unsafe {
-        let app = saya_walk_start(std::ptr::null_mut(), 400.0, 300.0, 2.0, false);
+        let app = saya_walk_start(std::ptr::null_mut(), 400.0, 300.0, 2.0, false, 0);
         if app.is_null() {
             let why = last_error();
             assert!(

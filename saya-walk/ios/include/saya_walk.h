@@ -80,13 +80,22 @@ enum {
     SAYA_PAD_HOME = 16,
 };
 
+/* How the walk smooths the edges of what it draws: saya_walk_start's `antialias`. */
+enum {
+    SAYA_WALK_MSAA = 0,          /* four samples a pixel: the walk's own */
+    SAYA_WALK_TRAA = 1,          /* saya-post's TRAA, each frame blended with those before */
+    SAYA_WALK_ANTIALIAS_OFF = 2, /* one sample a pixel */
+};
+
 /*
  * Starts the walk drawing to `layer`, a CAMetalLayer (the app's view's layer), whose view is
- * `width` x `height` points at `scale` pixels a point; post-processed unless `post` is false.
- * Every pipeline is built before it returns. NULL for `layer` starts one that draws only into
- * captures, for tests. Returns NULL on failure, and saya_walk_last_error says why.
+ * `width` x `height` points at `scale` pixels a point; post-processed unless `post` is false, its
+ * edges smoothed as `antialias` says (SAYA_WALK_MSAA and the rest). Every pipeline is built before
+ * it returns. NULL for `layer` starts one that draws only into captures, for tests. Returns NULL
+ * on failure, and saya_walk_last_error says why.
  */
-SayaWalk *saya_walk_start(void *layer, float width, float height, float scale, bool post);
+SayaWalk *saya_walk_start(void *layer, float width, float height, float scale, bool post,
+                          uint32_t antialias);
 
 /*
  * Why the last call that failed on this thread failed, or NULL if none has. Valid until the next

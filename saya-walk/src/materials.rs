@@ -141,11 +141,13 @@ pub struct Pipelines {
 }
 
 impl Pipelines {
-    /// The three, reading the frame's group 0 and a material's group 1.
+    /// The three, reading the frame's group 0 and a material's group 1, drawing at `samples` a
+    /// pixel.
     pub fn new(
         device: &wgpu::Device,
         frame_layout: &wgpu::BindGroupLayout,
         material_layout: &wgpu::BindGroupLayout,
+        samples: u32,
     ) -> Self {
         let module = shader(device, "textured", shaders::SCENE);
         let opaque = |label, cull: Option<wgpu::Face>| {
@@ -153,7 +155,8 @@ impl Pipelines {
                 .groups(&[frame_layout, material_layout])
                 .vertex("textured_vs", &[MeshVertex::layout(), Instance::layout()])
                 .fragment("textured_fs", &[HDR_FORMAT.into()])
-                .depth(DEPTH_FORMAT, true, wgpu::CompareFunction::Less);
+                .depth(DEPTH_FORMAT, true, wgpu::CompareFunction::Less)
+                .samples(samples);
             match cull {
                 Some(face) => builder.cull(face),
                 None => builder,
@@ -172,6 +175,7 @@ impl Pipelines {
                 }],
             )
             .depth(DEPTH_FORMAT, false, wgpu::CompareFunction::Less)
+            .samples(samples)
             .build(device);
         Self {
             front: opaque("textured", Some(wgpu::Face::Back)),

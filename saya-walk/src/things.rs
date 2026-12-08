@@ -280,12 +280,13 @@ pub struct Things {
 
 impl Things {
     /// Every kind's mesh and copies on `device`, and the pipelines that draw them: the scene
-    /// pass's (reading `frame_layout`, as the scene's own pipeline does), upright and mirrored,
-    /// and the shadow pass's.
+    /// pass's (reading `frame_layout`, as the scene's own pipeline does, at `samples` a pixel),
+    /// upright and mirrored, and the shadow pass's.
     pub fn new(
         device: &wgpu::Device,
         frame_layout: &wgpu::BindGroupLayout,
         shadow_layout: &wgpu::BindGroupLayout,
+        samples: u32,
     ) -> Self {
         let mut scattered: Vec<(Kind, Instance)> = scatter()
             .boulders
@@ -327,7 +328,8 @@ impl Things {
             .vertex("things_vs", &[MeshVertex::layout(), Instance::layout()])
             .fragment("fs", &[HDR_FORMAT.into()])
             .cull(wgpu::Face::Back)
-            .depth(DEPTH_FORMAT, true, wgpu::CompareFunction::Less);
+            .depth(DEPTH_FORMAT, true, wgpu::CompareFunction::Less)
+            .samples(samples);
         let shadow_module = shader(device, "things shadow", shaders::SHADOW);
         Self {
             copies,

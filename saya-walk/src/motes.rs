@@ -52,17 +52,19 @@ pub struct Motes {
 }
 
 impl Motes {
-    /// The batch, written for time 0, and the pipeline, which shares the scene's group 0.
+    /// The batch, written for time 0, and the pipeline, which shares the scene's group 0 and
+    /// draws at `samples` a pixel.
     pub fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         frame_layout: &wgpu::BindGroupLayout,
+        samples: u32,
     ) -> Self {
         let mut batch = SpriteBatch::new(device, "motes", look::MOTES);
         batch.write(queue, &motes(0.0));
         Self {
             batch,
-            pipeline: pipeline(device, frame_layout),
+            pipeline: pipeline(device, frame_layout, samples),
         }
     }
 
@@ -80,7 +82,11 @@ impl Motes {
 
 /// Soft quads added to the scene's light and its glow mask, tested against its depth but not
 /// writing it.
-fn pipeline(device: &wgpu::Device, frame_layout: &wgpu::BindGroupLayout) -> wgpu::RenderPipeline {
+fn pipeline(
+    device: &wgpu::Device,
+    frame_layout: &wgpu::BindGroupLayout,
+    samples: u32,
+) -> wgpu::RenderPipeline {
     let module = shader(device, "motes", shaders::MOTES);
     let glowing = wgpu::ColorTargetState {
         format: HDR_FORMAT,
@@ -93,6 +99,7 @@ fn pipeline(device: &wgpu::Device, frame_layout: &wgpu::BindGroupLayout) -> wgpu
         .fragment("fs", &[glowing])
         .topology(wgpu::PrimitiveTopology::TriangleStrip)
         .depth(DEPTH_FORMAT, false, wgpu::CompareFunction::Less)
+        .samples(samples)
         .build(device)
 }
 

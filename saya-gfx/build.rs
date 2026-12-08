@@ -1,4 +1,4 @@
-//! Joins saya-gfx's own WESL shaders (the mip blit and the sky light's sum) with saya-wgsl's
+//! Joins saya-gfx's own WESL shaders (the mip blit, the sky light's sum and the depth resolve) with saya-wgsl's
 //! library into finished WGSL (graphics library plan, checkpoint 2), as every crate that draws
 //! with shaders does: the GPU, and the browser, only ever see plain WGSL.
 
@@ -16,6 +16,12 @@ const SHADERS: &[ShaderBuild] = &[
     ShaderBuild {
         name: "irradiance",
         module: "irradiance",
+        switches: &[],
+    },
+    // A multisampled depth resolved to one sample a pixel (`target::DepthResolve`).
+    ShaderBuild {
+        name: "depth_resolve",
+        module: "depth_resolve",
         switches: &[],
     },
 ];
