@@ -1,0 +1,378 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXContainerItemProxy section */
+		903F82C277047BDE40E14063 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 17920FD22E22281631F2F42A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 2716163ED5336F08608C3767;
+			remoteInfo = SayaWalk;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		35205BE293488B988912F934 /* build-rust.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "build-rust.sh"; sourceTree = "<group>"; };
+		36CBD9785D752561ED578A34 /* SayaWalk.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SayaWalk.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		6B88F1B7D71D8CCB5C1D04AE /* SayaWalk.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = SayaWalk.xcconfig; sourceTree = "<group>"; };
+		659B838233E3D2B8C714F238 /* SayaWalkUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SayaWalkUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		30AC47C24AFFCD91B330CFAB /* SayaWalk */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = SayaWalk;
+			sourceTree = "<group>";
+		};
+		1FA681F62614D56034597565 /* SayaWalkUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = SayaWalkUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		001CAF980078F03E7F5B6657 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		15997AF8A3B61B1E02912A1B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		30469E871BBCB3AB1D92FCEA = {
+			isa = PBXGroup;
+			children = (
+				30A55EACF2F60D99FA3E51F8 /* Config */,
+				30AC47C24AFFCD91B330CFAB /* SayaWalk */,
+				1FA681F62614D56034597565 /* SayaWalkUITests */,
+				F140A4313C1D16829E9A500E /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		30A55EACF2F60D99FA3E51F8 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				6B88F1B7D71D8CCB5C1D04AE /* SayaWalk.xcconfig */,
+				35205BE293488B988912F934 /* build-rust.sh */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		F140A4313C1D16829E9A500E /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				36CBD9785D752561ED578A34 /* SayaWalk.app */,
+				659B838233E3D2B8C714F238 /* SayaWalkUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		2716163ED5336F08608C3767 /* SayaWalk */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9B5DF3481DBEF6136C5CA267 /* Build configuration list for PBXNativeTarget "SayaWalk" */;
+			buildPhases = (
+				45A18DB8E0923772232D6CB0 /* Build the Rust library */,
+				469B44ECB44042217E8CF226 /* Sources */,
+				001CAF980078F03E7F5B6657 /* Frameworks */,
+				B994E2BF6E57496348959C99 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				30AC47C24AFFCD91B330CFAB /* SayaWalk */,
+			);
+			name = SayaWalk;
+			productName = SayaWalk;
+			productReference = 36CBD9785D752561ED578A34 /* SayaWalk.app */;
+			productType = "com.apple.product-type.application";
+		};
+		01534184542E0BEA008ECB45 /* SayaWalkUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EFE84145829FBD152B810E86 /* Build configuration list for PBXNativeTarget "SayaWalkUITests" */;
+			buildPhases = (
+				BA100A195B7295FA69FA64DF /* Sources */,
+				15997AF8A3B61B1E02912A1B /* Frameworks */,
+				89A010385423359965D42988 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				9F347C7ACF69951C4460C13F /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				1FA681F62614D56034597565 /* SayaWalkUITests */,
+			);
+			name = SayaWalkUITests;
+			productName = SayaWalkUITests;
+			productReference = 659B838233E3D2B8C714F238 /* SayaWalkUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		17920FD22E22281631F2F42A /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2720;
+				LastUpgradeCheck = 2720;
+				TargetAttributes = {
+					2716163ED5336F08608C3767 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					01534184542E0BEA008ECB45 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = 2716163ED5336F08608C3767;
+					};
+				};
+			};
+			buildConfigurationList = EEFC59B3137E2D9B307F9D17 /* Build configuration list for PBXProject "SayaWalk" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 30469E871BBCB3AB1D92FCEA;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = F140A4313C1D16829E9A500E /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				2716163ED5336F08608C3767 /* SayaWalk */,
+				01534184542E0BEA008ECB45 /* SayaWalkUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B994E2BF6E57496348959C99 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		89A010385423359965D42988 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		45A18DB8E0923772232D6CB0 /* Build the Rust library */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build the Rust library";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/Config/build-rust.sh\"\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		469B44ECB44042217E8CF226 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BA100A195B7295FA69FA64DF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		9F347C7ACF69951C4460C13F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 2716163ED5336F08608C3767 /* SayaWalk */;
+			targetProxy = 903F82C277047BDE40E14063 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		66910A811E840D1923212840 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 6B88F1B7D71D8CCB5C1D04AE /* SayaWalk.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		982FD6A96FB8A57E5986C284 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 6B88F1B7D71D8CCB5C1D04AE /* SayaWalk.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		D9551B531F648808107D765D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "saya walk";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIStatusBarHidden = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"$(SAYA_LINK)",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SAYA_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+			};
+			name = Debug;
+		};
+		D840B51D8611D756D0EE1153 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "saya walk";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIStatusBarHidden = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"$(SAYA_LINK)",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SAYA_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+			};
+			name = Release;
+		};
+		CFAFED3F1420100B7B772C02 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SAYA_BUNDLE_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TEST_TARGET_NAME = SayaWalk;
+			};
+			name = Debug;
+		};
+		F8234119E4C46599E4991214 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SAYA_BUNDLE_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TEST_TARGET_NAME = SayaWalk;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		EEFC59B3137E2D9B307F9D17 /* Build configuration list for PBXProject "SayaWalk" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				66910A811E840D1923212840 /* Debug */,
+				982FD6A96FB8A57E5986C284 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		9B5DF3481DBEF6136C5CA267 /* Build configuration list for PBXNativeTarget "SayaWalk" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D9551B531F648808107D765D /* Debug */,
+				D840B51D8611D756D0EE1153 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		EFE84145829FBD152B810E86 /* Build configuration list for PBXNativeTarget "SayaWalkUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CFAFED3F1420100B7B772C02 /* Debug */,
+				F8234119E4C46599E4991214 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 17920FD22E22281631F2F42A /* Project object */;
+}

@@ -268,6 +268,18 @@ impl OrbitCamera {
         self.projection(aspect) * self.view()
     }
 
+    /// The camera as a pass takes it ([`crate::Camera`]; the additions plan, checkpoint 3): its
+    /// eye, looking at its target, with its field of view and clip planes.
+    pub fn camera(&self) -> crate::Camera {
+        crate::Camera::perspective(
+            self.eye,
+            self.target - self.eye,
+            self.settings.field_of_view_deg,
+            self.settings.near,
+            self.settings.far,
+        )
+    }
+
     /// The ray from the eye through `point` (CSS pixels from the top-left) of a drawing `size`
     /// CSS pixels big.
     pub fn ray(&self, point: Vec2, size: Vec2) -> Ray {

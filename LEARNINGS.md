@@ -35,6 +35,11 @@ Rubirium (github.com/digster/rubirium, whose own LEARNINGS.md keeps them with th
   `self.locked()` inside the walk's `App` impl (where `self` is `&mut Walk`) resolved to the trait's
   method, whose receiver matched first, and failed to build. Name a project's own accessors apart
   from the trait's calls (`mouse_held`).
+- **An iOS app copied by a script of one's own loses its build step's executable bit.** The walk's
+  app was copied from the example's with `renameText` and `writeFileSync`, which wrote
+  `Config/build-rust.sh` as 0644; Xcode runs that script directly (`"$SRCROOT/Config/build-rust.sh"`),
+  so the first build would have failed on the Mac. `saya new` keeps each file's mode; a hand-made
+  copy must too (`chmod +x`), and `git diff --summary` shows the mode a commit records.
 
 ## Its own repository (graphics library plan, checkpoint 8, 29 November)
 

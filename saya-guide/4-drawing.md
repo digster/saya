@@ -72,10 +72,28 @@ example's boulder is written by code (`assets/boulder.py`, a uv script) and embe
 
 ## The camera (`saya_view`)
 
-`OrbitCamera` orbits a target: drag to turn, wheel and pinch to zoom, with limits
-(`OrbitSettings`); its `view_proj` is what a frame's block carries. `saya_view` also has rays for
-picking, flights between poses, and the inspector, which flies to a face, orbits its centre, and
-flies back.
+A pass takes a `Camera`: where it stands, which way it looks, a perspective or an orthographic
+projection (`Projection`), and its clip planes. Its `view_proj(aspect)` is what a frame's block
+carries, `ray` and `to_screen` go between the screen and the world, and `frustum` gives what it
+sees, to cull by (`Frustum::sees_sphere`, `sees_box`). Whoever steers it gives one, so a renderer
+draws through `Camera` alone and a project changes how it's steered without touching its passes:
+
+- `OrbitCamera` orbits a target: drag to turn, wheel and pinch to zoom, with limits
+  (`OrbitSettings`); `camera()` gives its `Camera`.
+- `FirstPersonCamera` is a person standing somewhere: `turn` by yaw and pitch, `walk` along the
+  ground whatever they look at; where they may stand is the project's (`set_position`).
+- `FollowCamera` stands behind and above something that moves, easing after it alike at any frame
+  rate (`update(target, dt)`), turned round it by the person.
+- `Camera::orthographic` looks without perspective: a plan from above, a map.
+
+```rust
+let camera = walker.camera(); // or orbit.camera(), follow.camera()
+let view_proj = camera.view_proj(width as f32 / height as f32);
+if camera.frustum(aspect).sees_sphere(centre, radius) { /* draw it */ }
+```
+
+`saya_view` also has rays against a plane, a box, a triangle and a sphere for picking, flights
+between poses, and the inspector, which flies to a face, orbits its centre, and flies back.
 
 ## Builders (`saya_gfx::pipeline`)
 

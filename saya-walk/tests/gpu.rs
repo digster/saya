@@ -10,7 +10,7 @@
 use glam::Vec3;
 use saya_run::window::WindowApp;
 use saya_run::{App, Code, Driver, Key, KeyEvent, Modifiers, Pad, Start, View};
-use saya_walk::{Image, Options, Walk};
+use saya_walk::{Image, Options, View as WalkView, Walk};
 
 const SIZE: (u32, u32) = (480, 300);
 
@@ -161,6 +161,73 @@ fn f_asks_for_the_whole_screen_and_again_stops_asking() {
         driver.app().pointer_lock(),
         "the walk always wants the mouse held"
     );
+}
+
+/// How many of a frame's pixels are the box's orange.
+fn orange(image: &Image) -> usize {
+    image
+        .rgba
+        .chunks_exact(4)
+        .filter(|p| {
+            let [r, g, b] = [p[0], p[1], p[2]].map(i32::from);
+            r > g + 25 && g > b + 15
+        })
+        .count()
+}
+
+#[test]
+fn every_view_draws_the_box_and_v_changes_between_them() {
+    let Some(mut driver) = driven(Options::default()) else {
+        return;
+    };
+    let mut seen = Vec::new();
+    for _ in 0..3 {
+        let view = driver.app().view();
+        let image = capture(&mut driver);
+        let box_middle = driver
+            .app()
+            .to_pixels(Vec3::new(0.0, 0.5, 0.0), (image.width, image.height));
+        assert!(orange(&image) > 100, "{view:?}: the box is drawn");
+        assert!(
+            (0.0..SIZE.0 as f32).contains(&box_middle.x)
+                && (0.0..SIZE.1 as f32).contains(&box_middle.y),
+            "{view:?}: the box's middle lands on the frame at {box_middle}"
+        );
+        seen.push(view);
+        assert!(driver.key(KeyEvent::press(Code::KeyV, None, Modifiers::default())));
+        driver.key(KeyEvent::release(Code::KeyV));
+    }
+    assert_eq!(
+        seen,
+        [WalkView::FirstPerson, WalkView::Follow, WalkView::Above]
+    );
+    assert_eq!(driver.app().view(), WalkView::FirstPerson, "round again");
+}
+
+#[test]
+fn the_follow_camera_stays_behind_the_walker_as_they_walk_and_turn() {
+    let Some(mut driver) = driven(Options {
+        view: WalkView::Follow,
+        ..Options::default()
+    }) else {
+        return;
+    };
+    driver.key(key(Code::KeyW, true));
+    driver.app_mut().motion(-200.0, 0.0);
+    let t = frames(&mut driver, 0.0, 1.0);
+    driver.key(key(Code::KeyW, false));
+    frames(&mut driver, t, 1.5);
+    let app = driver.app();
+    let (walker, follow) = (app.walker(), app.follow());
+    // At rest again, the camera looks the walker's way from behind them.
+    let behind = walker.position() - follow.eye();
+    let (ahead, _) = walker.ground_axes();
+    assert!(
+        behind.normalize().dot(ahead) > 0.5,
+        "{behind} against {ahead}"
+    );
+    assert!((follow.yaw() - walker.yaw()).abs() < 1e-4);
+    assert!(follow.eye().y > walker.eye().y, "and above them");
 }
 
 #[test]

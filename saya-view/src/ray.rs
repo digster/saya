@@ -92,11 +92,87 @@ impl Ray {
         let t = offset / facing;
         (t >= 0.0).then_some(t)
     }
+
+    /// How far along the ray it meets the triangle `a`, `b`, `c` from either side, if it does
+    /// ahead of its origin (Möller and Trumbore's test; the additions plan, checkpoint 3). A ray
+    /// along the triangle's plane misses it.
+    pub fn intersect_triangle(&self, a: Vec3, b: Vec3, c: Vec3) -> Option<f32> {
+        let (ab, ac) = (b - a, c - a);
+        let p = self.direction.cross(ac);
+        let det = ab.dot(p);
+        if det.abs() < 1e-9 {
+            return None;
+        }
+        let inverse = 1.0 / det;
+        let to_origin = self.origin - a;
+        let u = to_origin.dot(p) * inverse;
+        if !(0.0..=1.0).contains(&u) {
+            return None;
+        }
+        let q = to_origin.cross(ab);
+        let v = self.direction.dot(q) * inverse;
+        if v < 0.0 || u + v > 1.0 {
+            return None;
+        }
+        let t = ac.dot(q) * inverse;
+        (t >= 0.0).then_some(t)
+    }
+
+    /// How far along the ray it meets the sphere at `centre` of `radius`: where it enters, or
+    /// where it leaves when it starts inside. `None` when it misses or the sphere is behind it.
+    pub fn intersect_sphere(&self, centre: Vec3, radius: f32) -> Option<f32> {
+        let to_centre = centre - self.origin;
+        let along = to_centre.dot(self.direction);
+        let off_square = to_centre.length_squared() - along * along;
+        let reach_square = radius * radius - off_square;
+        if reach_square < 0.0 {
+            return None;
+        }
+        let reach = reach_square.sqrt();
+        let (enter, leave) = (along - reach, along + reach);
+        if leave < 0.0 {
+            None
+        } else if enter >= 0.0 {
+            Some(enter)
+        } else {
+            Some(leave)
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn meets_a_triangle_from_either_side_inside_its_edges() {
+        let (a, b, c) = (
+            Vec3::new(-1.0, 0.0, -1.0),
+            Vec3::new(1.0, 0.0, -1.0),
+            Vec3::new(0.0, 0.0, 1.0),
+        );
+        let down = Ray::new(Vec3::new(0.0, 3.0, 0.0), Vec3::NEG_Y);
+        assert_eq!(down.intersect_triangle(a, b, c), Some(3.0));
+        let up = Ray::new(Vec3::new(0.0, -2.0, 0.0), Vec3::Y);
+        assert_eq!(up.intersect_triangle(a, b, c), Some(2.0));
+        let outside = Ray::new(Vec3::new(0.9, 3.0, 0.9), Vec3::NEG_Y);
+        assert_eq!(outside.intersect_triangle(a, b, c), None);
+        let away = Ray::new(Vec3::new(0.0, 3.0, 0.0), Vec3::Y);
+        assert_eq!(away.intersect_triangle(a, b, c), None);
+        let along = Ray::new(Vec3::new(-5.0, 0.0, 0.0), Vec3::X);
+        assert_eq!(along.intersect_triangle(a, b, c), None);
+    }
+
+    #[test]
+    fn meets_a_sphere_where_it_enters_or_leaves_from_inside() {
+        let ray = Ray::new(Vec3::new(0.0, 0.0, 5.0), Vec3::NEG_Z);
+        assert_eq!(ray.intersect_sphere(Vec3::ZERO, 1.0), Some(4.0));
+        let inside = Ray::new(Vec3::ZERO, Vec3::X);
+        assert_eq!(inside.intersect_sphere(Vec3::ZERO, 2.0), Some(2.0));
+        assert_eq!(ray.intersect_sphere(Vec3::new(3.0, 0.0, 0.0), 1.0), None);
+        let behind = Ray::new(Vec3::new(0.0, 0.0, 5.0), Vec3::Z);
+        assert_eq!(behind.intersect_sphere(Vec3::ZERO, 1.0), None);
+    }
 
     const UNIT_MIN: Vec3 = Vec3::splat(-0.5);
     const UNIT_MAX: Vec3 = Vec3::splat(0.5);

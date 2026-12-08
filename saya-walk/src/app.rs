@@ -8,7 +8,7 @@ use saya_run::{
     App, Code, Drawn, KeyEvent, Pad, Phase, Pointer, PointerKind, Readback, Start, View,
 };
 
-use crate::{Options, Walk, look};
+use crate::{Options, View as WalkView, Walk, look};
 
 impl App for Walk {
     type Setup = Options;
@@ -50,13 +50,24 @@ impl App for Walk {
         Walk::resize(self, drawing.width, drawing.height, drawing.pixel_ratio);
     }
 
-    /// Where the mouse isn't held, its main button dragged looks round. While it's held its
-    /// presses do nothing more: the motion turns the walker.
+    /// Where the mouse isn't held, its main button dragged looks round; while it's held its presses
+    /// do nothing more (the motion turns the walker). A finger on the left half of the view walks,
+    /// one on the right half looks round.
     fn pointer(&mut self, phase: Phase, pointer: Pointer) {
-        if pointer.kind != PointerKind::Mouse || self.mouse_held() {
+        let at = Vec2::new(pointer.x, pointer.y);
+        if pointer.kind != PointerKind::Mouse {
+            let width = self.view_width();
+            let input = self.input();
+            match phase {
+                Phase::Down => input.touch_down(pointer.id, at, width),
+                Phase::Move => input.touch_move(pointer.id, at),
+                Phase::Up | Phase::Cancel => input.touch_up(pointer.id),
+            }
             return;
         }
-        let at = Vec2::new(pointer.x, pointer.y);
+        if self.mouse_held() {
+            return;
+        }
         let input = self.input();
         match phase {
             Phase::Down if pointer.button == 0 => input.drag_from(pointer.id, at),
@@ -67,16 +78,26 @@ impl App for Walk {
     }
 
     /// W, A, S and D (by their place), the arrows, Q and E, and Shift steer; F asks for the whole
-    /// screen or stops asking.
+    /// screen or stops asking; V changes the view.
     fn key(&mut self, event: KeyEvent) -> bool {
-        if event.code == Code::KeyF {
-            if event.down && !event.modifiers.repeat {
-                let fullscreen = !self.wants_fullscreen();
-                self.set_wants_fullscreen(fullscreen);
+        let pressed = event.down && !event.modifiers.repeat;
+        match event.code {
+            Code::KeyF => {
+                if pressed {
+                    let fullscreen = !self.wants_fullscreen();
+                    self.set_wants_fullscreen(fullscreen);
+                }
+                true
             }
-            return true;
+            Code::KeyV => {
+                if pressed {
+                    let next = self.view().next();
+                    self.set_view(next);
+                }
+                true
+            }
+            _ => self.input().key(event),
         }
-        self.input().key(event)
     }
 
     /// The mouse is held for looking whenever the walk runs: a press over it takes the hold.
@@ -127,14 +148,16 @@ impl App for Walk {
             at: Some([at.x, at.z]),
             yaw: Some(walker.yaw()),
             pitch: Some(walker.pitch()),
+            view: self.view(),
             ..*options
         }
     }
 }
 
-/// Reads `--no-post`, `--at x,z`, `--turn degrees` and `--pitch degrees` (the window's), or
-/// `post=off`, `at=x,z`, `turn=degrees` and `pitch=degrees` (the page's query, already split),
-/// into the options. A turn is to the left of facing −Z; a pitch up.
+/// Reads `--no-post`, `--at x,z`, `--turn degrees`, `--pitch degrees` and `--view name` (the
+/// window's), or `post=off`, `at=x,z`, `turn=degrees`, `pitch=degrees` and `view=name` (the
+/// page's query, already split), into the options. A turn is to the left of facing −Z; a pitch
+/// up; a view `first`, `follow` or `above`.
 fn options_from<'a>(
     words: impl Iterator<Item = (&'a str, Option<&'a str>)>,
 ) -> Result<Options, String> {
@@ -147,7 +170,13 @@ fn options_from<'a>(
             ("at", Some(text)) => options.at = Some(place_of(text)?),
             ("turn", Some(text)) => options.yaw = Some(degrees_of(text)?.to_radians()),
             ("pitch", Some(text)) => options.pitch = Some(degrees_of(text)?.to_radians()),
-            ("at" | "turn" | "pitch", None) => return Err(format!("--{name} needs a value")),
+            ("view", Some(text)) => {
+                options.view = WalkView::named(text)
+                    .ok_or_else(|| format!("a view is first, follow or above, not {text}"))?;
+            }
+            ("at" | "turn" | "pitch" | "view", None) => {
+                return Err(format!("--{name} needs a value"));
+            }
             ("offscreen", _) => {}
             (other, _) => return Err(format!("unknown argument {other}")),
         }
@@ -185,11 +214,12 @@ mod window {
 
     impl WindowApp for Walk {
         const NAME: &'static str = "saya-walk";
-        const USAGE: &'static str = "[--no-post] [--at x,z] [--turn degrees] [--pitch degrees]";
+        const USAGE: &'static str =
+            "[--no-post] [--at x,z] [--turn degrees] [--pitch degrees] [--view first|follow|above]";
         const TITLE: &'static str = env!("CARGO_PKG_NAME");
         const HINT: &'static str = "Click to look round with the mouse, W A S D to walk, Shift to \
-                                    run, a gamepad's sticks, F for the whole screen; Esc lets go \
-                                    of the mouse, then closes.";
+                                    run, a gamepad's sticks, V for another view, F for the whole \
+                                    screen; Esc lets go of the mouse, then closes.";
         const CHECK_SIZE: (u32, u32) = (320, 200);
 
         /// `--no-post`, and `--at`, `--turn` and `--pitch` with their values.
@@ -197,7 +227,7 @@ mod window {
             let mut words = Vec::new();
             let mut args = args.iter();
             while let Some(arg) = args.next() {
-                let takes = matches!(arg.as_str(), "--at" | "--turn" | "--pitch");
+                let takes = matches!(arg.as_str(), "--at" | "--turn" | "--pitch" | "--view");
                 let value = takes.then(|| args.next()).flatten();
                 words.push((arg.as_str(), value.map(String::as_str)));
             }
@@ -223,7 +253,7 @@ mod window {
                 let px = self.to_pixels(p, size);
                 let inside =
                     px.x >= 0.0 && px.y >= 0.0 && px.x < size.0 as f32 && px.y < size.1 as f32;
-                let ahead = (p - self.walker().eye()).dot(self.walker().forward()) > 0.0;
+                let ahead = self.camera().ahead(p);
                 (inside && ahead)
                     .then(|| frame.pixel(px.x as u32, px.y as u32))
                     .ok_or_else(|| format!("{what} isn't in the frame from here"))
@@ -292,11 +322,13 @@ mod tests {
         let page = words(&[
             ("post", Some("off")),
             ("pitch", Some("-10")),
+            ("view", Some("above")),
             ("offscreen", None),
         ])
         .unwrap();
         assert!(!page.post);
         assert!(page.pitch.unwrap() < 0.0);
+        assert_eq!(page.view, WalkView::Above);
     }
 
     #[test]
@@ -304,6 +336,11 @@ mod tests {
         assert!(words(&[("--at", Some("1"))]).is_err());
         assert!(words(&[("at", Some("1,x"))]).is_err());
         assert!(words(&[("turn", Some("north"))]).is_err());
+        assert!(
+            words(&[("view", Some("sideways"))])
+                .unwrap_err()
+                .contains("above")
+        );
         assert!(words(&[("--pitch", None)]).unwrap_err().contains("--pitch"));
         assert!(words(&[("--seed", None)]).unwrap_err().contains("seed"));
     }

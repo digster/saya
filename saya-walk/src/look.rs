@@ -48,6 +48,15 @@ pub const NEAR: f32 = 0.05;
 pub const FAR: f32 = 200.0;
 /// How far from the floor's middle the walker may go: short of its edge.
 pub const BOUNDS: f32 = crate::scene::FLOOR_HALF - 0.5;
+/// The camera following the walker: how far behind, how high above their feet it looks, how
+/// far down at first (radians), and how long it takes to catch up about two thirds of the way.
+pub const FOLLOW_DISTANCE: f32 = 6.0;
+pub const FOLLOW_LOOK_HEIGHT: f32 = 1.0;
+pub const FOLLOW_PITCH: f32 = -0.35;
+pub const FOLLOW_LAG: f32 = 0.2;
+/// The plan from above: how high it stands, and how many metres the drawing's height spans.
+pub const ABOVE_HEIGHT: f32 = 40.0;
+pub const ABOVE_SPAN: f32 = 16.0;
 /// Walking and running, metres a second.
 pub const WALK_SPEED: f32 = 2.5;
 pub const RUN_SPEED: f32 = 6.0;
@@ -56,6 +65,10 @@ pub const RUN_SPEED: f32 = 6.0;
 pub const KEY_TURN: f32 = 1.8;
 pub const PAD_TURN: f32 = 2.4;
 pub const MOUSE_TURN: f32 = 0.003;
+/// On a phone: how far a walking finger moves from where it touched down for a whole stick's
+/// lean (points), and how much more a looking finger turns than the mouse does for as far.
+pub const TOUCH_STICK: f32 = 60.0;
+pub const TOUCH_LOOK: f32 = 1.5;
 /// How far a pad's stick may lean before it moves anything: a stick at rest seldom reads 0.
 pub const PAD_DEAD_ZONE: f32 = 0.15;
 

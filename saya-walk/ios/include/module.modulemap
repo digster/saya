@@ -1,0 +1,6 @@
+// Swift's view of the walk's C interface: `import SayaWalkC` (not `SayaWalk`, the app's own
+// module's name).
+module SayaWalkC {
+    header "saya_walk.h"
+    export *
+}

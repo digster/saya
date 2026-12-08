@@ -22,6 +22,10 @@ const STILLS: readonly { readonly name: string; readonly query: string }[] = [
   { name: "post-off", query: "post=off" },
   // From out on the floor's far side, looking back across it.
   { name: "far-side", query: "at=-8,9&turn=-40&pitch=-4" },
+  // Where the walk opens, from the camera following the walker (saya-view's, checkpoint 3).
+  { name: "follow", query: "view=follow" },
+  // And from straight above, the walker in the middle (an orthographic camera).
+  { name: "above", query: "view=above" },
 ];
 
 test.use({ viewport: SIZE, deviceScaleFactor: 1 });

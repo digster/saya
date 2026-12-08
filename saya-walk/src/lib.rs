@@ -5,16 +5,20 @@
 //! So far it's the example's scene on a wider floor (the box, the boulder, far boulders as cards,
 //! motes, the sky, the post-processing), walked with the keyboard (W, A, S and D by their place,
 //! Shift to run, the arrows to turn), looked round with the mouse held (pointer lock) or dragged,
-//! or steered with a gamepad; F asks for the whole screen. Every platform runs this same code:
+//! or steered with a gamepad; F asks for the whole screen, and V changes the view between the
+//! walker's own eyes, a camera following them and a plan from above (saya-view's cameras, the
+//! additions plan's checkpoint 3). Every platform runs this same code:
 //!
 //! - a desktop window (`src/main.rs`: `cargo run -p saya-walk`), with `--capture` and `--check`;
-//! - a page in a browser with WebGPU (`src/web.rs` and `web/`: `saya serve saya-walk`).
+//! - a page in a browser with WebGPU (`src/web.rs` and `web/`: `saya serve saya-walk`);
+//! - an iOS app, a Swift shell round a C interface (`src/ios.rs`, `ios/`), made as `saya new`
+//!   makes one: a finger on the left half walks, one on the right looks, and an attached keyboard
+//!   or pad steers as on a desktop.
 //!
-//! It's written once as saya-run's `App` (`src/app.rs`). Its camera (`src/camera.rs`) and the way
-//! it reads what a person holds (`src/input.rs`) are its own, with no GPU, under their own tests.
+//! It's written once as saya-run's `App` (`src/app.rs`). The way it reads what a person holds
+//! (`src/input.rs`) is its own, with no GPU, under its own tests; its cameras are saya-view's.
 
 mod app;
-pub mod camera;
 mod cards;
 pub mod input;
 pub mod look;
@@ -23,6 +27,8 @@ mod motes;
 pub mod scene;
 mod sky;
 
+#[cfg(not(target_arch = "wasm32"))]
+pub mod ios;
 #[cfg(target_arch = "wasm32")]
 mod web;
 
@@ -46,8 +52,8 @@ use saya_post::post::{Post, PostCamera, PostFrame, jittered};
 use saya_post::{HDR_FORMAT, OutputPass};
 use wgpu::util::DeviceExt;
 
-use camera::{Walker, WalkerSettings};
 use input::Input;
+use saya_view::{Camera, FirstPersonCamera, FirstPersonSettings, FollowCamera, FollowSettings};
 use sky::Sky;
 
 pub use saya_gfx::capture::Image;
@@ -63,6 +69,47 @@ pub struct Options {
     /// Their turn about the upright and their look up, radians; none, the opening ones.
     pub yaw: Option<f32>,
     pub pitch: Option<f32>,
+    /// Which view the walk draws.
+    pub view: View,
+}
+
+/// The walk's views, which V changes between.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum View {
+    /// Through the walker's own eyes.
+    #[default]
+    FirstPerson,
+    /// From behind and above the walker, a camera easing after them.
+    Follow,
+    /// A plan from straight above, the drawing's top toward −Z.
+    Above,
+}
+
+impl View {
+    /// The next view, as V turns them.
+    pub fn next(self) -> Self {
+        match self {
+            Self::FirstPerson => Self::Follow,
+            Self::Follow => Self::Above,
+            Self::Above => Self::FirstPerson,
+        }
+    }
+
+    /// Its name, as the page's address and the window's flag give it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::FirstPerson => "first",
+            Self::Follow => "follow",
+            Self::Above => "above",
+        }
+    }
+
+    /// The view named `name`.
+    pub fn named(name: &str) -> Option<Self> {
+        [Self::FirstPerson, Self::Follow, Self::Above]
+            .into_iter()
+            .find(|view| view.name() == name)
+    }
 }
 
 impl Default for Options {
@@ -72,17 +119,29 @@ impl Default for Options {
             at: None,
             yaw: None,
             pitch: None,
+            view: View::FirstPerson,
         }
     }
 }
 
 /// The walker, from the walk's look.
-const WALKER: WalkerSettings = WalkerSettings {
+const WALKER: FirstPersonSettings = FirstPersonSettings {
     eye_height: look::EYE_HEIGHT,
     field_of_view_deg: look::FIELD_OF_VIEW_DEG,
     near: look::NEAR,
     far: look::FAR,
-    bounds: look::BOUNDS,
+};
+
+/// The camera following the walker, from the walk's look.
+const FOLLOWING: FollowSettings = FollowSettings {
+    distance: look::FOLLOW_DISTANCE,
+    look_height: look::FOLLOW_LOOK_HEIGHT,
+    lag: look::FOLLOW_LAG,
+    lowest_pitch: -1.3,
+    highest_pitch: 0.3,
+    field_of_view_deg: look::FIELD_OF_VIEW_DEG,
+    near: look::NEAR,
+    far: look::FAR,
 };
 
 /// The block every scene draw shares. Its WGSL twin is `Frame` in shaders/scene.wesl; a test
@@ -215,7 +274,11 @@ pub struct Walk {
     /// The post-processing's passes, and whether they run.
     post: Option<Post>,
     output: OutputPass,
-    walker: Walker,
+    /// The walker: where they stand and look, as a first-person camera.
+    walker: FirstPersonCamera,
+    /// The camera following them, and which view is drawn.
+    follow: FollowCamera,
+    view: View,
     input: Input,
     /// Whether the walk asks for the whole screen (F turns it on and off).
     fullscreen: bool,
@@ -319,11 +382,19 @@ impl Walk {
         let output = OutputPass::new(&device, &queue, &formats);
         let post = options.post.then(|| Post::new(&device, &queue));
         let targets = Targets::new(&device, &queue, post.as_ref(), size);
-        let walker = Walker::new(
-            options.at.unwrap_or(look::OPENING_AT),
+        let [x, z] = options.at.unwrap_or(look::OPENING_AT);
+        let mut walker = FirstPersonCamera::new(
+            Vec3::new(x, 0.0, z),
             options.yaw.unwrap_or(look::OPENING_YAW),
             options.pitch.unwrap_or(look::OPENING_PITCH),
             WALKER,
+        );
+        walker.set_position(within_bounds(walker.position()));
+        let follow = FollowCamera::new(
+            walker.position(),
+            walker.yaw(),
+            look::FOLLOW_PITCH,
+            FOLLOWING,
         );
         tracing::info!("saya walk ready ({:?}, {})", info.backend, info.name);
         Ok(Self {
@@ -350,6 +421,8 @@ impl Walk {
             post,
             output,
             walker,
+            follow,
+            view: options.view,
             input: Input::default(),
             fullscreen: false,
             locked: false,
@@ -376,8 +449,44 @@ impl Walk {
     }
 
     /// The walker: where they stand and look.
-    pub fn walker(&self) -> &Walker {
+    pub fn walker(&self) -> &FirstPersonCamera {
         &self.walker
+    }
+
+    /// The camera following the walker.
+    pub fn follow(&self) -> &FollowCamera {
+        &self.follow
+    }
+
+    /// Which view the walk draws.
+    pub fn view(&self) -> View {
+        self.view
+    }
+
+    /// Draws `view` from now on.
+    pub fn set_view(&mut self, view: View) {
+        self.view = view;
+        // History from another view would smear into this one's first frames.
+        self.history = false;
+    }
+
+    /// The camera the walk draws through now: the walker's eyes, the following camera, or a plan
+    /// from above, centred on the walker.
+    pub fn camera(&self) -> Camera {
+        match self.view {
+            View::FirstPerson => self.walker.camera(),
+            View::Follow => self.follow.camera(),
+            View::Above => {
+                let below = self.walker.position();
+                Camera::orthographic(
+                    below + Vec3::Y * look::ABOVE_HEIGHT,
+                    Vec3::NEG_Y,
+                    look::ABOVE_SPAN,
+                    look::NEAR,
+                    look::ABOVE_HEIGHT + 10.0,
+                )
+            }
+        }
     }
 
     /// The drawing's size in pixels.
@@ -481,6 +590,11 @@ impl Walk {
         }
     }
 
+    /// The view's width in points, as pointers are measured.
+    pub fn view_width(&self) -> f32 {
+        self.size.0 as f32 / self.pixel_ratio
+    }
+
     /// What steers the walker, for the app to hand what its runner passes.
     pub fn input(&mut self) -> &mut Input {
         &mut self.input
@@ -494,13 +608,26 @@ impl Walk {
             0.0
         };
         let step = self.input.step(dt);
-        self.walker.turn(step.turn.x, step.turn.y);
+        // Turning turns the walker in every view; looking up or down tips the view drawn (the
+        // walker's eyes, or the following camera round them).
+        match self.view {
+            View::Follow => {
+                self.walker.turn(step.turn.x, 0.0);
+                self.follow.turn(0.0, step.turn.y);
+            }
+            View::FirstPerson | View::Above => self.walker.turn(step.turn.x, step.turn.y),
+        }
         let speed = if step.run {
             look::RUN_SPEED
         } else {
             look::WALK_SPEED
         };
         self.walker.walk(step.way, speed * dt);
+        self.walker
+            .set_position(within_bounds(self.walker.position()));
+        // The following camera stays behind the walker, easing after them.
+        self.follow.turn(self.walker.yaw() - self.follow.yaw(), 0.0);
+        self.follow.update(self.walker.position(), dt);
     }
 
     /// Whether the walk asks for the whole screen.
@@ -525,7 +652,7 @@ impl Walk {
 
     /// Where world point `point` falls on the drawing, in pixels from its top left.
     pub fn to_pixels(&self, point: Vec3, size: (u32, u32)) -> Vec2 {
-        self.walker
+        self.camera()
             .to_screen(point, Vec2::new(size.0 as f32, size.1 as f32))
     }
 
@@ -554,6 +681,7 @@ impl Walk {
         history: bool,
     ) {
         let aspect = size.0 as f32 / size.1.max(1) as f32;
+        let camera = self.camera();
         // TRAA draws each frame a sub-pixel off, from saya-post's sequence.
         let traa = self.post.is_some() && look::POST.traa;
         let offset = if traa && jitter {
@@ -562,14 +690,14 @@ impl Walk {
             [0.0, 0.0]
         };
         let projection = Mat4::from_cols_array_2d(&jittered(
-            self.walker.projection(aspect).to_cols_array_2d(),
+            camera.projection(aspect).to_cols_array_2d(),
             offset,
             size,
         ));
-        let view_proj = projection * self.walker.view();
+        let view_proj = projection * camera.view();
         let sun = Self::sun();
         let sun_view = directional_view_proj(sun, Vec3::ZERO, scene::radius());
-        let eye = self.walker.eye();
+        let eye = camera.eye;
         let block = FrameBlock {
             view_proj: view_proj.to_cols_array_2d(),
             inverse_view_proj: view_proj.inverse().to_cols_array_2d(),
@@ -645,7 +773,7 @@ impl Walk {
                     projection: projection.to_cols_array_2d(),
                     inverse_projection: projection.inverse().to_cols_array_2d(),
                     inverse_view_projection: view_proj.inverse().to_cols_array_2d(),
-                    view_projection: self.walker.view_proj(aspect).to_cols_array_2d(),
+                    view_projection: camera.view_proj(aspect).to_cols_array_2d(),
                     history,
                 },
                 &|| None,
@@ -665,6 +793,15 @@ impl Walk {
             None,
         );
     }
+}
+
+/// `position` kept on the floor and inside its bounds: the walker can't walk off its edge.
+fn within_bounds(position: Vec3) -> Vec3 {
+    Vec3::new(
+        position.x.clamp(-look::BOUNDS, look::BOUNDS),
+        0.0,
+        position.z.clamp(-look::BOUNDS, look::BOUNDS),
+    )
 }
 
 /// The vector with a fourth component of 0.

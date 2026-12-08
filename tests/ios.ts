@@ -8,7 +8,10 @@
  * 3. a frame at a phone's size, the simulator's against this Mac's (`--capture`, `--compare`);
  * 4. the example's app, its UI test (saya-example/ios/, `xcodebuild test`);
  * 5. a project made from the example by `saya new` on this checkout, its app's UI test: its app
- *    builds its own Rust (ios/Config/build-rust.sh), as any made project's does.
+ *    builds its own Rust (ios/Config/build-rust.sh), as any made project's does;
+ * 6. the walk (saya's second example, the additions plan): its C interface's tests in step 1,
+ *    every pipeline it builds in the simulator (`saya-walk --check`), and its app's UI tests
+ *    (saya-walk/ios/), a finger walking and looking round.
  *
  * The simulator runs a Rust binary built for it with `xcrun simctl spawn`, reading the
  * repository's files from the Mac's disk, so the tests and the checks need no app round them. The
@@ -24,15 +27,21 @@ import { makeProject } from "@saya/tools/new";
 /** The simulator's Rust target on Apple silicon. */
 export const SIMULATOR_TARGET = "aarch64-apple-ios-sim";
 
-/** The tests run inside the simulator: the example's C interface, on saya-run's C runner. */
+/** The tests run inside the simulator: the example's and the walk's C interfaces, on saya-run's C
+ * runner. */
 export const SIMULATOR_TESTS: readonly { readonly crate: string; readonly test: string }[] = [
   { crate: "saya-example", test: "interface" },
+  { crate: "saya-walk", test: "interface" },
 ];
 
 /** The example's iOS app, and its frame compared with the Mac's: the opening view at a phone's size. */
 export const EXAMPLE_PROJECT = "saya-example/ios/SayaExample.xcodeproj";
 export const EXAMPLE_SCHEME = "SayaExample";
 export const EXAMPLE_CAPTURE = { size: "393x852", tolerance: "1" } as const;
+
+/** The walk's iOS app (the additions plan, checkpoint 3). */
+export const WALK_PROJECT = "saya-walk/ios/SayaWalk.xcodeproj";
+export const WALK_SCHEME = "SayaWalk";
 
 /** One command: the program, its arguments and anything set in its environment. */
 export interface Command {
@@ -120,7 +129,7 @@ function check(): void {
   const targetDir = process.env["CARGO_TARGET_DIR"] ?? join(process.cwd(), "target");
   const captures = mkdtempSync(join(tmpdir(), "saya-check-ios-"));
   try {
-    step("The example's C interface's tests, in the simulator", () => {
+    step("The example's and the walk's C interfaces' tests, in the simulator", () => {
       const crates = SIMULATOR_TESTS.flatMap(({ crate, test }) => ["-p", crate, "--test", test]);
       const binaries = testExecutables(
         read({
@@ -157,6 +166,24 @@ function check(): void {
         appTestCommand(simulator.udid, join(captures, "example-tests.xcresult"), {
           project: EXAMPLE_PROJECT,
           scheme: EXAMPLE_SCHEME,
+        }),
+      ),
+    );
+    // The walk's command line without a window, built for the simulator.
+    const walk = join(targetDir, SIMULATOR_TARGET, "debug", "saya-walk");
+    step("The walk, every pipeline in the simulator (saya-walk --check)", () =>
+      run({
+        command: "cargo",
+        args: ["build", "-p", "saya-walk", "--bin", "saya-walk", ...target],
+      })
+        ? run(spawn(walk, "--check"))
+        : false,
+    );
+    step("The walk's app, its UI tests (saya-walk/ios/, xcodebuild test)", () =>
+      run(
+        appTestCommand(simulator.udid, join(captures, "walk-tests.xcresult"), {
+          project: WALK_PROJECT,
+          scheme: WALK_SCHEME,
         }),
       ),
     );

@@ -28,7 +28,8 @@ says how the parts fit.
   (libudev's headers on Linux). A change to it is checked with `cargo test -p saya-walk` and
   `pnpm test:walk` (its page steered by real keys, the mouse and a made-up pad, and its stills,
   `tests/walk/`); re-record its stills (`pnpm test:walk --update-snapshots`) only for a change meant
-  to alter them, and look at each.
+  to alter them, and look at each. Its iOS app (`saya-walk/ios/`) was made from the example's and
+  is kept as the example's is (below); `pnpm check:ios` runs it on the Mac.
 - A project asks the device for the inter-stage variables its shaders use, never WebGPU's default
   16: the iOS simulator offers 15 and won't give a device asked for more. The example's is
   `saya_example::INTER_STAGE_VARIABLES`, under a test that counts its shaders.
@@ -116,7 +117,8 @@ upgrade is a release of its own (`docs/upgrading-wgpu.md`).
 The example's iOS app (`saya-example/ios/`) is kept by hand: Swift files in its two folders
 (synchronized groups), settings in `Config/SayaExample.xcconfig`, never `Config/Local.xcconfig`
 (a person's signing). Keep `ios/include/saya_example.h` and `src/ios.rs` in step:
-`tests/interface.rs` fails if they differ.
+`tests/interface.rs` fails if they differ. The walk's (`saya-walk/ios/`, `SayaWalk`) is kept the
+same way, its header `saya_walk.h`, whose pad numbers its interface test also holds to saya-run's.
 
 ## The browser suite
 

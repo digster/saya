@@ -29,7 +29,7 @@ Read 1, then 8, to have a scene of your own running; read 2 to 6 as you change m
 | `saya-gfx`    | The device and the screen, a frame's targets, shadow maps, a sky's light, mip chains, sprites, far cards, blend presets, the builders, captures |
 | `saya-wgsl`   | The shared WGSL library, joining WESL shaders at build time, checking shaders in tests                        |
 | `saya-post`   | The output pass (exposure, AgX, a grade, a spotlight) and the post-processing passes before it              |
-| `saya-view`   | The orbit camera, rays, flights and inspecting a face; no GPU                                                 |
+| `saya-view`   | Cameras (orbit, first person, follow; perspective or orthographic), the frustum, rays, flights; no GPU        |
 | `saya-assets` | Reading models (GLB) and smooth normals; no GPU                                                               |
 | `saya-run`    | The loop: what an app answers, and a runner for a window, a page and a phone's C interface                   |
 

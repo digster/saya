@@ -18,11 +18,11 @@ your own without asking you to read saya's source.
 | `saya-gfx`     | The device and the screen, a frame's targets, shadow maps, a sky's light, mip chains, sprites, far cards, blend presets, builders, captures          |
 | `saya-wgsl`    | The shared WGSL library, joining WESL shaders at build time, checking shaders in tests                                                               |
 | `saya-post`    | The output pass (exposure, AgX, a grade, a spotlight) and the post-processing passes before it                                                       |
-| `saya-view`    | The orbit camera, rays, flights and the inspector; no GPU                                                                                            |
+| `saya-view`    | Cameras (orbit, first person, follow; perspective or orthographic), the frustum, rays, flights and the inspector; no GPU                             |
 | `saya-assets`  | Reading models (GLB) and smooth normals; no GPU                                                                                                      |
 | `saya-run`     | The loop: what an app answers, and a runner for a window, a page and a phone's C interface (its script half, `@saya/run`, in `web/`)                 |
 | `saya-example` | [The example](saya-example/README.md): a lit box and boulders on a floor, in a window, a page and an iOS app; the template every project starts from |
-| `saya-walk`    | The walk: saya's second example, a yard walked with the keys, the held mouse or a pad; shows each part the additions plan adds                       |
+| `saya-walk`    | The walk: saya's second example, a yard walked with the keys, the held mouse, a pad or a finger, in three views; shows each part the plan adds       |
 | `saya-tools`   | [`@saya/tools`](saya-tools/README.md): the `saya` command (`new`, `serve`, `build`, `ios`) and the stills' plumbing                                  |
 | `saya-guide`   | [The guide](saya-guide/README.md)                                                                                                                    |
 | `tests`        | The example's page, its stills and a made project in Chromium; the Mac's and the iOS simulator's checks                                              |
@@ -72,7 +72,7 @@ pnpm install
 | `pnpm lint`, `pnpm fmt:check`, `pnpm typecheck` | oxlint and clippy (native and wasm32), oxfmt and cargo fmt, the packages' declarations             |
 | `pnpm check`                                    | All of the above                                                                                   |
 | `pnpm check:mac`                                | On a Mac: the example's `--check` through Metal, the GPU tests on the Mac's GPU                    |
-| `pnpm check:ios`                                | On a Mac with Xcode: the example and a made project in the iOS simulator                           |
+| `pnpm check:ios`                                | On a Mac with Xcode: the example, the walk and a made project in the iOS simulator                 |
 
 GPU tests draw where there's an adapter: a Mac, Linux with a GPU, or Linux with lavapipe
 (`VK_ICD_FILENAMES` pointing at its ICD). Elsewhere they print "no GPU here" and pass;

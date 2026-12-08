@@ -1,7 +1,8 @@
-//! How a person steers the walk (the additions plan, checkpoint 2), whatever they hold: the keys
-//! by their place, so W, A, S and D are the same four keys on any layout; the mouse held for
-//! looking (pointer lock), or dragged where it isn't held; and a gamepad's sticks. Each frame,
-//! what's held becomes one [`Step`]: which way to walk, how fast, and how far to turn.
+//! How a person steers the walk (the additions plan, checkpoints 2 and 3), whatever they hold: the
+//! keys by their place, so W, A, S and D are the same four keys on any layout; the mouse held for
+//! looking (pointer lock), or dragged where it isn't held; a gamepad's sticks; and on a phone, a
+//! finger on the left half of the view as a stick that walks, one on the right half looking round.
+//! Each frame, what's held becomes one [`Step`]: which way to walk, how fast, and how far to turn.
 //!
 //! No GPU and no platform: the app hands it what its runner passes, and the tests drive it
 //! directly.
@@ -33,6 +34,10 @@ pub struct Input {
     look: Vec2,
     /// A mouse dragging to look while it isn't held: its pointer and where it was.
     drag: Option<(i32, Vec2)>,
+    /// The finger walking: its pointer, where it touched down and where it is.
+    stick: Option<(i32, Vec2, Vec2)>,
+    /// The finger looking round: its pointer and where it was.
+    looking: Option<(i32, Vec2)>,
 }
 
 /// The keys the walk reads, by their place.
@@ -105,6 +110,45 @@ impl Input {
         }
     }
 
+    /// A finger touched down at `at` on a view `width` points wide: on the left half it's a stick
+    /// that walks, on the right half it looks round. A third finger, while both are taken, does
+    /// nothing.
+    pub fn touch_down(&mut self, id: i32, at: Vec2, width: f32) {
+        if at.x < width / 2.0 {
+            if self.stick.is_none() {
+                self.stick = Some((id, at, at));
+            }
+        } else if self.looking.is_none() {
+            self.looking = Some((id, at));
+        }
+    }
+
+    /// A finger moved to `at`.
+    pub fn touch_move(&mut self, id: i32, at: Vec2) {
+        if let Some((walking, _, now)) = &mut self.stick
+            && *walking == id
+        {
+            *now = at;
+        }
+        if let Some((turning, from)) = &mut self.looking
+            && *turning == id
+        {
+            let moved = at - *from;
+            *from = at;
+            self.look += moved * look::TOUCH_LOOK;
+        }
+    }
+
+    /// A finger lifted, or the platform took it back.
+    pub fn touch_up(&mut self, id: i32) {
+        if self.stick.is_some_and(|(walking, ..)| walking == id) {
+            self.stick = None;
+        }
+        if self.looking.is_some_and(|(turning, _)| turning == id) {
+            self.looking = None;
+        }
+    }
+
     /// Any drag ends: the mouse was taken for looking, or let go.
     pub fn stop_drag(&mut self) {
         self.drag = None;
@@ -119,6 +163,8 @@ impl Input {
     pub fn release(&mut self) {
         self.held.clear();
         self.drag = None;
+        self.stick = None;
+        self.looking = None;
         self.look = Vec2::ZERO;
     }
 
@@ -140,6 +186,12 @@ impl Input {
             &[Code::ArrowRight, Code::KeyE],
         );
         let mut way = keys;
+        // The walking finger, as far from where it touched down as a stick leans: up is ahead.
+        if let Some((_, from, now)) = self.stick {
+            let lean = (now - from) / look::TOUCH_STICK;
+            let [x, y] = dead_zone([lean.x, lean.y]);
+            way += Vec2::new(x, -y);
+        }
         let mut turn = Vec2::new(key_turn * look::KEY_TURN * dt, 0.0);
         let mut run = self.holds(Code::ShiftLeft) || self.holds(Code::ShiftRight);
         if let Some(pad) = self.pad {
@@ -272,6 +324,27 @@ mod tests {
         assert!(input.step(0.0).run);
         input.pads(&[]);
         assert_eq!(input.step(0.5), Step::default());
+    }
+
+    #[test]
+    fn a_finger_on_the_left_walks_and_one_on_the_right_looks() {
+        let mut input = Input::default();
+        let width = 400.0;
+        input.touch_down(1, Vec2::new(80.0, 500.0), width);
+        input.touch_down(2, Vec2::new(300.0, 300.0), width);
+        // A third finger, both halves taken, does nothing.
+        input.touch_down(3, Vec2::new(60.0, 400.0), width);
+        // The walking finger pushed up a whole stick's lean: ahead at full speed.
+        input.touch_move(1, Vec2::new(80.0, 500.0 - look::TOUCH_STICK));
+        input.touch_move(3, Vec2::new(500.0, 0.0));
+        input.touch_move(2, Vec2::new(320.0, 300.0));
+        let step = input.step(0.1);
+        assert!((step.way - Vec2::new(0.0, 1.0)).length() < 1e-5, "{step:?}");
+        assert!((step.turn.x + 20.0 * look::TOUCH_LOOK * look::MOUSE_TURN).abs() < 1e-6);
+        // Lifted, the walk stops; the looking finger turns no more.
+        input.touch_up(1);
+        input.touch_up(2);
+        assert_eq!(input.step(0.1), Step::default());
     }
 
     #[test]

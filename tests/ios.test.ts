@@ -7,6 +7,8 @@ import {
   EXAMPLE_SCHEME,
   SIMULATOR_TARGET,
   SIMULATOR_TESTS,
+  WALK_PROJECT,
+  WALK_SCHEME,
   testExecutables,
 } from "./ios.ts";
 
@@ -36,7 +38,7 @@ describe("check:ios", () => {
     expect(testExecutables(messages)).toEqual(["/t/interface-1"]);
   });
 
-  it("runs the example's C interface's tests, which exist", () => {
+  it("runs the example's and the walk's C interfaces' tests, which exist", () => {
     for (const { crate, test } of SIMULATOR_TESTS) {
       expect(existsSync(repo(`${crate}/tests/${test}.rs`)), `${crate}/tests/${test}.rs`).toBe(true);
     }
@@ -46,20 +48,14 @@ describe("check:ios", () => {
     expect(readFileSync(repo("rust-toolchain.toml"), "utf8")).toContain(`"${SIMULATOR_TARGET}"`);
   });
 
-  it("runs the example's app through its own project and scheme", () => {
-    const command = appTestCommand("pro", "/tmp/e.xcresult", {
-      project: EXAMPLE_PROJECT,
-      scheme: EXAMPLE_SCHEME,
-    });
-    expect(command.args.slice(0, 5)).toEqual([
-      "test",
-      "-project",
-      EXAMPLE_PROJECT,
-      "-scheme",
-      EXAMPLE_SCHEME,
-    ]);
-    for (const file of ["project.pbxproj", `xcshareddata/xcschemes/${EXAMPLE_SCHEME}.xcscheme`]) {
-      expect({ file, exists: existsSync(repo(`${EXAMPLE_PROJECT}/${file}`)) }).toEqual({
+  it.each([
+    ["example", EXAMPLE_PROJECT, EXAMPLE_SCHEME],
+    ["walk", WALK_PROJECT, WALK_SCHEME],
+  ])("runs the %s's app through its own project and scheme", (_, project, scheme) => {
+    const command = appTestCommand("pro", "/tmp/e.xcresult", { project, scheme });
+    expect(command.args.slice(0, 5)).toEqual(["test", "-project", project, "-scheme", scheme]);
+    for (const file of ["project.pbxproj", `xcshareddata/xcschemes/${scheme}.xcscheme`]) {
+      expect({ file, exists: existsSync(repo(`${project}/${file}`)) }).toEqual({
         file,
         exists: true,
       });

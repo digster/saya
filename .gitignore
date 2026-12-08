@@ -35,11 +35,13 @@ __pycache__/
 # Playwright MCP sessions (screenshots, console logs)
 .playwright-mcp/
 
-# The example's iOS app (saya-example/ios/): your signing for a device (copy
-# Config/Local.example.xcconfig), and what Xcode keeps per user. Builds go to Xcode's DerivedData,
-# outside the repository.
+# The example's and the walk's iOS apps (saya-example/ios/, saya-walk/ios/): your signing for a
+# device (copy Config/Local.example.xcconfig), and what Xcode keeps per user. Builds go to Xcode's
+# DerivedData, outside the repository.
 saya-example/ios/Config/Local.xcconfig
-# `saya ios`'s builds of the example's app (saya-tools/ios.js).
+saya-walk/ios/Config/Local.xcconfig
+# `saya ios`'s builds of either app (saya-tools/ios.js).
 saya-example/ios/build/
+saya-walk/ios/build/
 xcuserdata/
 *.xcuserstate
