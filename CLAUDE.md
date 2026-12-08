@@ -45,8 +45,9 @@ saya's own plans are in `docs/plan/`. The first is the additions plan
 eleven checkpoints built in the cloud, the first of them the move to wgpu 31, and one on the
 user's Mac at the end, with an engine-lite layer, Windows and Android listed for future
 consideration. The user approved it on 8 December, the open decisions as recommended. Its
-decisions are A1 to A15, and a comment that means it says "additions plan, checkpoint 3". While
-it's being built:
+decisions are A1 to A15, and a comment that means it says "additions plan, checkpoint 3". Every
+checkpoint is done, by the user's word on 8 December, with `v0.3.0` and `v0.4.0` released. While
+it was being built:
 
 - Go from one checkpoint to the next without waiting for the user, and say at each what was built,
   what was checked and what's left for their Mac. Every check that needs the Mac, a phone or a pad
