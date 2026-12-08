@@ -98,3 +98,9 @@ pnpm check:mac was fine
 ## 408. 2026-12-08
 
 The tests pass now.
+
+## 409. 2026-12-08
+
+(Asked: tag commit `ae04856` as `v0.3.0`, push the tag to GitHub, and fast-forward `main` to it?)
+
+yes, tag and push it
