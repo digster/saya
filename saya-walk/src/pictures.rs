@@ -148,11 +148,13 @@ impl Pictures {
     }
 
     /// Draws the ground and the sign into the scene pass, whose group 0 is the frame's.
-    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, pipelines: &Pipelines) {
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, pipelines: &Pipelines) -> u32 {
         pass.set_pipeline(&pipelines.front);
+        let mut draws = 0;
         for picture in [&self.ground, &self.sign] {
             pass.set_bind_group(1, &picture.material.group, &[]);
-            picture.copy.draw(pass, &picture.mesh);
+            draws += picture.copy.draw(pass, &picture.mesh).0;
         }
+        draws
     }
 }

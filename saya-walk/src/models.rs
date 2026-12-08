@@ -27,7 +27,8 @@ use std::rc::Rc;
 use glam::{Mat4, Vec3};
 use saya_assets::scenes::{self, Alpha, Loader, Scene};
 use saya_gfx::instances::{Instance, InstanceBatch, back_to_front, cull};
-use saya_gfx::mesh::{Mesh, MeshBuffers, MeshVertex};
+use saya_gfx::lines::LineList;
+use saya_gfx::mesh::{Bounds, Mesh, MeshBuffers, MeshVertex};
 use saya_gfx::pipeline::{PipelineBuilder, shader};
 use saya_gfx::target::DEPTH_FORMAT;
 use saya_gfx::texture::{Filter, Sampling, Texture, TextureUse, Wrap};
@@ -71,6 +72,9 @@ async fn read_scene(name: &str) -> Result<Rc<Scene>, WalkError> {
 /// One primitive of a model: its mesh, where its file places it, its material, and its copies.
 struct Part {
     mesh: MeshBuffers,
+    /// The box round its mesh in its own space, and the copies the camera may see now.
+    bounds: Bounds,
+    kept: Vec<Instance>,
     local: Mat4,
     material: usize,
     all: Vec<Instance>,
@@ -310,8 +314,11 @@ impl Models {
                     let at = local.transform_point3(Vec3::from(*p));
                     (min, max) = (min.min(at), max.max(at));
                 }
+                let mesh = mesh_of(primitive, uv);
                 parts.push(Part {
-                    mesh: MeshBuffers::new(device, name, &mesh_of(primitive, uv)),
+                    bounds: mesh.bounds(),
+                    kept: Vec::new(),
+                    mesh: MeshBuffers::new(device, name, &mesh),
                     local,
                     material: first + material,
                     all: Vec::new(),
@@ -375,6 +382,7 @@ impl Models {
                 }
                 part.seen.write(device, queue, &seen);
                 self.seen += seen.len() as u32;
+                part.kept = seen;
 
                 while part.shadows.len() < cascades.len() {
                     part.shadows
@@ -398,36 +406,52 @@ impl Models {
 
     /// Draws every opaque part the camera may see into the scene pass (whose group 0 is the
     /// frame's), those seen from the front, then those seen from both sides.
-    pub fn draw_opaque(&self, pass: &mut wgpu::RenderPass<'_>, pipelines: &Pipelines) {
-        for seen in [Seen::Front, Seen::BothSides] {
-            self.draw_seen(pass, pipelines, seen);
-        }
+    pub fn draw_opaque(&self, pass: &mut wgpu::RenderPass<'_>, pipelines: &Pipelines) -> u32 {
+        [Seen::Front, Seen::BothSides]
+            .into_iter()
+            .map(|seen| self.draw_seen(pass, pipelines, seen))
+            .sum()
     }
 
     /// Draws the blended parts, after everything opaque.
-    pub fn draw_blended(&self, pass: &mut wgpu::RenderPass<'_>, pipelines: &Pipelines) {
-        self.draw_seen(pass, pipelines, Seen::Blended);
+    pub fn draw_blended(&self, pass: &mut wgpu::RenderPass<'_>, pipelines: &Pipelines) -> u32 {
+        self.draw_seen(pass, pipelines, Seen::Blended)
     }
 
-    fn draw_seen(&self, pass: &mut wgpu::RenderPass<'_>, pipelines: &Pipelines, seen: Seen) {
+    /// Draws the parts seen as `seen`; returns the draws.
+    fn draw_seen(&self, pass: &mut wgpu::RenderPass<'_>, pipelines: &Pipelines, seen: Seen) -> u32 {
         pass.set_pipeline(pipelines.for_seen(seen));
+        let mut draws = 0;
         for part in self.models.iter().flat_map(|m| &m.parts) {
             let material = &self.materials[part.material];
             if material.seen == seen && part.seen.count() > 0 {
                 pass.set_bind_group(1, &material.group, &[]);
-                part.seen.draw(pass, &part.mesh);
+                draws += part.seen.draw(pass, &part.mesh).0;
             }
         }
+        draws
     }
 
     /// Draws the opaque copies cascade `cascade`'s map may hold into it.
-    pub fn draw_shadows(&self, pass: &mut wgpu::RenderPass<'_>, cascade: usize) {
+    pub fn draw_shadows(&self, pass: &mut wgpu::RenderPass<'_>, cascade: usize) -> u32 {
         pass.set_pipeline(&self.shadow_pipeline);
+        let mut draws = 0;
         for part in self.models.iter().flat_map(|m| &m.parts) {
             if let Some(shadow) = part.shadows.get(cascade)
                 && shadow.count() > 0
             {
-                shadow.draw(pass, &part.mesh);
+                draws += shadow.draw(pass, &part.mesh).0;
+            }
+        }
+        draws
+    }
+
+    /// Adds the box of every copy of a part the camera may see now (its mesh's box, placed as it
+    /// is) to `list`, in `color`.
+    pub fn boxes(&self, list: &mut LineList, color: [f32; 4]) {
+        for part in self.models.iter().flat_map(|m| &m.parts) {
+            for copy in &part.kept {
+                list.cuboid(copy.model(), part.bounds.min, part.bounds.max, color);
             }
         }
     }

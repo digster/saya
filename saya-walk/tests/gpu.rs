@@ -5,14 +5,16 @@
 //! device starts the walk again where they stood. And checkpoint 7's light: the sun's cascades
 //! ring the camera, each drawing only what its box holds; facets face the way their surfaces do;
 //! three thousand leaves are drawn in one call. And checkpoint 8's: drawn with MSAA, with the
-//! post-processing on, the frame's edges blend. Runs where the machine has an adapter (a Mac, or
+//! post-processing on, the frame's edges blend. And checkpoint 9's: the readout says the frame's
+//! time and its draws inside the safe area, and B draws the kept copies' boxes. Runs where the
+//! machine has an adapter (a Mac, or
 //! Linux's lavapipe on Vulkan); elsewhere it says so and passes, so look for "no GPU here" in a run
 //! that should have drawn.
 #![cfg(not(target_arch = "wasm32"))]
 
 use glam::Vec3;
 use saya_run::window::WindowApp;
-use saya_run::{App, Code, Driver, Key, KeyEvent, Modifiers, Pad, Start, View};
+use saya_run::{App, Code, Driver, Insets, Key, KeyEvent, Modifiers, Pad, Start, View};
 use saya_walk::{Antialias, Image, Options, View as WalkView, Walk, look};
 
 const SIZE: (u32, u32) = (480, 300);
@@ -498,4 +500,79 @@ fn with_msaa_and_the_post_processing_on_the_frame_s_edges_blend() {
     eprintln!("steps softened: {by_msaa} by MSAA, {by_traa} by TRAA in a capture");
     assert!(by_msaa > 0.15, "MSAA softens {by_msaa} of the steps");
     assert!(by_traa < 0.03, "TRAA in a capture softens {by_traa}");
+}
+
+#[test]
+fn the_readout_says_the_frame_s_time_and_draws_inside_the_safe_area() {
+    // A phone's view: its notch's side and its status bar's top kept clear.
+    let insets = Insets::clean(30.0, 0.0, 0.0, 44.0);
+    let start = Start {
+        instance: wgpu::Instance::default(),
+        surface: None,
+        view: View {
+            insets,
+            ..View::new(SIZE.0 as f32, SIZE.1 as f32, 1.0)
+        },
+    };
+    let Ok(mut driver) = pollster::block_on(Driver::<Walk>::start(start, Options::default()))
+    else {
+        eprintln!("no GPU here: the readout isn't drawn");
+        return;
+    };
+    let first = capture(&mut driver);
+    // Drawn alone, before any frame: no frame's time yet, and the draws it took.
+    let said = driver.app().readout();
+    let draws: u32 = said
+        .strip_prefix("– ms · ")
+        .and_then(|rest| rest.strip_suffix(" draws"))
+        .and_then(|n| n.parse().ok())
+        .unwrap_or_else(|| panic!("the readout says {said:?}"));
+    assert!(draws > 20, "{draws} draws");
+    // Its panel inside the safe area, darker than the frame beside it.
+    let [left, top, width, height] = driver.app().readout_panel();
+    assert!(left >= insets.left + look::READOUT_MARGIN - 1e-3, "{left}");
+    assert!(top >= insets.top + look::READOUT_MARGIN - 1e-3, "{top}");
+    assert!(width > 60.0 && height > 10.0, "{width} × {height}");
+    let light = |x: f32, y: f32| {
+        let [r, g, b, _] = first.pixel(x as u32, y as u32).map(f32::from);
+        r + g + b
+    };
+    let (inside, beside) = (
+        light(left + 2.0, top + 2.0),
+        light(left + 2.0, top + height + 4.0),
+    );
+    assert!(
+        inside < 0.8 * beside,
+        "the panel {inside}, beside it {beside}"
+    );
+    // After a second of frames at 60 a second, it says the frame's time.
+    frames(&mut driver, 0.0, 1.0);
+    capture(&mut driver);
+    let said = driver.app().readout();
+    assert!(said.starts_with("16.7 ms · "), "{said}");
+}
+
+#[test]
+fn b_draws_the_box_of_every_copy_the_camera_keeps() {
+    let Some(mut driver) = driven(Options::default()) else {
+        return;
+    };
+    capture(&mut driver);
+    assert_eq!(driver.app().box_lines(), 0, "none until asked");
+    assert!(driver.key(KeyEvent::press(Code::KeyB, None, Modifiers::default())));
+    driver.key(KeyEvent::release(Code::KeyB));
+    assert!(driver.app().boxes());
+    let plain = capture(&mut driver);
+    let (kept, _) = seen(&driver);
+    assert_eq!(
+        driver.app().box_lines() as usize,
+        12 * kept,
+        "twelve edges for each of the {kept} copies kept"
+    );
+    // B again turns them off, and the frame is as it was before them.
+    assert!(driver.key(KeyEvent::press(Code::KeyB, None, Modifiers::default())));
+    driver.key(KeyEvent::release(Code::KeyB));
+    let without = capture(&mut driver);
+    assert_eq!(driver.app().box_lines(), 0);
+    assert_ne!(plain.rgba, without.rgba, "the boxes were drawn");
 }

@@ -15,7 +15,7 @@ impl App for Walk {
 
     async fn start(start: Start, options: Options) -> Result<Self, String> {
         let drawing = start.view.drawing(look::MAX_PIXEL_RATIO);
-        Walk::new(
+        let mut walk = Walk::new(
             start.instance,
             start.surface,
             (drawing.width, drawing.height),
@@ -23,7 +23,9 @@ impl App for Walk {
             options,
         )
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+        walk.set_insets(start.view.insets);
+        Ok(walk)
     }
 
     fn device(&self) -> &wgpu::Device {
@@ -48,6 +50,7 @@ impl App for Walk {
     fn resize(&mut self, view: View) {
         let drawing = view.drawing(look::MAX_PIXEL_RATIO);
         Walk::resize(self, drawing.width, drawing.height, drawing.pixel_ratio);
+        self.set_insets(view.insets);
     }
 
     /// Where the mouse isn't held, its main button dragged looks round; while it's held its presses
@@ -78,7 +81,8 @@ impl App for Walk {
     }
 
     /// W, A, S and D (by their place), the arrows, Q and E, and Shift steer; F asks for the whole
-    /// screen or stops asking; V changes the view; G draws surfaces as facets or not.
+    /// screen or stops asking; V changes the view; G draws surfaces as facets or not; B draws the
+    /// kept copies' boxes or not.
     fn key(&mut self, event: KeyEvent) -> bool {
         let pressed = event.down && !event.modifiers.repeat;
         match event.code {
@@ -100,6 +104,13 @@ impl App for Walk {
                 if pressed {
                     let facets = !self.facets();
                     self.set_facets(facets);
+                }
+                true
+            }
+            Code::KeyB => {
+                if pressed {
+                    let boxes = !self.boxes();
+                    self.set_boxes(boxes);
                 }
                 true
             }
@@ -157,15 +168,16 @@ impl App for Walk {
             pitch: Some(walker.pitch()),
             view: self.view(),
             facets: self.facets(),
+            boxes: self.boxes(),
             ..*options
         }
     }
 }
 
 /// Reads `--no-post`, `--at x,z`, `--turn degrees`, `--pitch degrees`, `--view name`,
-/// `--facets` and `--antialias name` (the window's), or `post=off`, `at=x,z`, `turn=degrees`,
-/// `pitch=degrees`, `view=name`, `facets=on` and `antialias=name` (the page's query, already
-/// split), into the options. A turn is to the left of facing −Z; a pitch up; a view `first`,
+/// `--facets`, `--boxes` and `--antialias name` (the window's), or `post=off`, `at=x,z`,
+/// `turn=degrees`, `pitch=degrees`, `view=name`, `facets=on`, `boxes=on` and `antialias=name`
+/// (the page's query, already split), into the options. A turn is to the left of facing −Z; a pitch up; a view `first`,
 /// `follow` or `above`; antialiasing `msaa`, `traa` or `off`.
 fn options_from<'a>(
     words: impl Iterator<Item = (&'a str, Option<&'a str>)>,
@@ -177,6 +189,9 @@ fn options_from<'a>(
             ("post", Some("off")) | ("no-post", None) => options.post = false,
             ("post", Some(_)) => {}
             ("facets", None | Some("on")) => options.facets = true,
+            ("boxes", None | Some("on")) => options.boxes = true,
+            ("boxes", Some("off")) => options.boxes = false,
+            ("boxes", Some(text)) => return Err(format!("boxes are on or off, not {text}")),
             ("facets", Some("off")) => options.facets = false,
             ("facets", Some(text)) => return Err(format!("facets are on or off, not {text}")),
             ("at", Some(text)) => options.at = Some(place_of(text)?),
@@ -231,14 +246,15 @@ mod window {
     impl WindowApp for Walk {
         const NAME: &'static str = "saya-walk";
         const USAGE: &'static str = "[--no-post] [--at x,z] [--turn degrees] [--pitch degrees] \
-             [--view first|follow|above] [--facets] [--antialias msaa|traa|off]";
+             [--view first|follow|above] [--facets] [--boxes] [--antialias msaa|traa|off]";
         const TITLE: &'static str = env!("CARGO_PKG_NAME");
         const HINT: &'static str = "Click to look round with the mouse, W A S D to walk, Shift to \
-                                    run, a gamepad's sticks, V for another view, G for facets, F \
-                                    for the whole screen; Esc lets go of the mouse, then closes.";
+                                    run, a gamepad's sticks, V for another view, G for facets, B \
+                                    for boxes, F for the whole screen; Esc lets go of the mouse, \
+                                    then closes.";
         const CHECK_SIZE: (u32, u32) = (320, 200);
 
-        /// `--no-post` and `--facets`, and `--at`, `--turn`, `--pitch`, `--view` and
+        /// `--no-post`, `--facets` and `--boxes`, and `--at`, `--turn`, `--pitch`, `--view` and
         /// `--antialias` with their values.
         fn setup(args: &[String]) -> Result<Options, String> {
             let mut words = Vec::new();
@@ -303,8 +319,8 @@ mod window {
 impl saya_run::web::WebApp for Walk {
     const NAME: &'static str = "saya-walk";
 
-    /// `post=off`, `at=x,z`, `turn=degrees`, `pitch=degrees`, `view=name`, `facets=on` and
-    /// `antialias=name` from the page's address (commas may come encoded).
+    /// `post=off`, `at=x,z`, `turn=degrees`, `pitch=degrees`, `view=name`, `facets=on`,
+    /// `boxes=on` and `antialias=name` from the page's address (commas may come encoded).
     fn setup(query: &str) -> Result<Options, String> {
         let decoded = query.replace("%2C", ",").replace("%2c", ",");
         options_from(
@@ -352,6 +368,9 @@ mod tests {
         assert!(page.facets);
         assert!(words(&[("--facets", None)]).unwrap().facets);
         assert_eq!(page.antialias, Antialias::Msaa, "MSAA unless asked");
+        assert!(!page.boxes);
+        assert!(words(&[("boxes", Some("on"))]).unwrap().boxes);
+        assert!(words(&[("--boxes", None)]).unwrap().boxes);
         assert_eq!(
             words(&[("--antialias", Some("traa"))]).unwrap().antialias,
             Antialias::Traa

@@ -31,6 +31,7 @@ pub mod model;
 pub mod models;
 mod motes;
 mod pictures;
+pub mod readout;
 pub mod scene;
 mod sky;
 pub mod things;
@@ -45,13 +46,14 @@ pub mod shaders {
     include!(concat!(env!("OUT_DIR"), "/shaders.rs"));
 }
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::future::Future;
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec2, Vec3};
 use saya_gfx::capture::{CAPTURE_FORMAT, CaptureError, Readback, capture_texture};
 use saya_gfx::gpu::{Gpu, GpuError, GpuRequest};
+use saya_gfx::lines::LineList;
 use saya_gfx::pipeline::{LayoutBuilder, PipelineBuilder, shader};
 use saya_gfx::screen::{Screen, ScreenFrame};
 use saya_gfx::shadow::{Cascade, CascadeBlock, CascadeCamera, ShadowMaps, cascades};
@@ -88,6 +90,8 @@ pub struct Options {
     pub facets: bool,
     /// How the edges of what's drawn are smoothed.
     pub antialias: Antialias,
+    /// Whether the box of every copy the camera keeps is drawn (B turns it on and off).
+    pub boxes: bool,
 }
 
 /// How the walk smooths the edges of what it draws (the additions plan, checkpoint 8).
@@ -171,6 +175,7 @@ impl Default for Options {
             view: View::FirstPerson,
             facets: false,
             antialias: Antialias::Msaa,
+            boxes: false,
         }
     }
 }
@@ -254,6 +259,8 @@ pub enum WalkError {
     Picture(String),
     /// A model's file couldn't be read: its name, and why.
     Model(String),
+    /// The readout's font couldn't be read: its name, and why.
+    Font(String),
 }
 
 impl std::fmt::Display for WalkError {
@@ -264,6 +271,7 @@ impl std::fmt::Display for WalkError {
             Self::Capture(error) => error.fmt(f),
             Self::Picture(why) => write!(f, "a picture: {why}"),
             Self::Model(why) => write!(f, "a model: {why}"),
+            Self::Font(why) => write!(f, "the font: {why}"),
         }
     }
 }
@@ -367,6 +375,13 @@ pub struct Walk {
     /// How edges are smoothed, and with MSAA what resolves the scene's depth.
     antialias: Antialias,
     depth_resolve: Option<DepthResolve>,
+    /// The readout and the boxes, over the finished frame (laid out as each frame is drawn), the
+    /// view's safe area, the frame's time (smoothed, none before the first frame), and whether the
+    /// boxes are drawn.
+    readout: RefCell<readout::Readout>,
+    insets: saya_run::Insets,
+    frame_ms: Option<f32>,
+    boxes: bool,
     /// The walker: where they stand and look, as a first-person camera.
     walker: FirstPersonCamera,
     /// The camera following them, and which view is drawn.
@@ -503,6 +518,7 @@ impl Walk {
             formats.push(screen.view_format());
         }
         let output = OutputPass::new(&device, &queue, &formats);
+        let readout = readout::Readout::load(&device, &queue, &formats).await?;
         let post = options.post.then(|| Post::new(&device, &queue));
         let targets = Targets::new(
             &device,
@@ -560,6 +576,10 @@ impl Walk {
             output,
             antialias: options.antialias,
             depth_resolve,
+            readout: RefCell::new(readout),
+            insets: saya_run::Insets::NONE,
+            frame_ms: None,
+            boxes: options.boxes,
             walker,
             follow,
             view: options.view,
@@ -615,6 +635,37 @@ impl Walk {
         self.facets
     }
 
+    /// Whether the box of every copy the camera keeps is drawn.
+    pub fn boxes(&self) -> bool {
+        self.boxes
+    }
+
+    /// Draws the kept copies' boxes, or not, from now on.
+    pub fn set_boxes(&mut self, boxes: bool) {
+        self.boxes = boxes;
+    }
+
+    /// The view's safe area from now on: the readout stays inside it.
+    pub fn set_insets(&mut self, insets: saya_run::Insets) {
+        self.insets = insets;
+    }
+
+    /// What the readout said in the last frame or capture.
+    pub fn readout(&self) -> String {
+        self.readout.borrow().said().to_owned()
+    }
+
+    /// Where the readout's panel was in the last frame or capture (points: left, top, width,
+    /// height).
+    pub fn readout_panel(&self) -> [f32; 4] {
+        self.readout.borrow().panel()
+    }
+
+    /// The boxes' lines drawn in the last frame or capture (none unless they're on).
+    pub fn box_lines(&self) -> u32 {
+        self.readout.borrow().box_lines()
+    }
+
     /// Draws surfaces as facets, each triangle lit by its own face, or not, from now on.
     pub fn set_facets(&mut self, facets: bool) {
         self.facets = facets;
@@ -664,6 +715,13 @@ impl Walk {
     /// steered, then the scene is drawn. A frame the screen can't give now is skipped, not an
     /// error. Made without a screen, the walker steps and nothing is drawn: pictures are captures.
     pub fn frame(&mut self, dt_sec: f32) -> Result<(), WalkError> {
+        // The frame's time, eased toward each new one so the readout reads steadily.
+        if dt_sec.is_finite() && dt_sec > 0.0 {
+            let ms = dt_sec * 1000.0;
+            self.frame_ms = Some(self.frame_ms.map_or(ms, |before| {
+                before + (ms - before) * look::FRAME_TIME_SMOOTHING
+            }));
+        }
         self.step(dt_sec);
         self.elapsed += f64::from(dt_sec.max(0.0));
         self.motes.update(&self.queue, self.elapsed);
@@ -963,6 +1021,9 @@ impl Walk {
         self.queue
             .write_buffer(&self.frame_buffer, 0, bytemuck::bytes_of(&block));
 
+        // Every draw the frame makes, for the readout.
+        let mut draws = 0;
+
         // The sun's cascades, a map each: everything its box holds that casts, depth only.
         for (layer, cascade) in self.cascades.iter().enumerate() {
             self.shadows.set_view(&self.queue, layer, cascade.view_proj);
@@ -970,8 +1031,9 @@ impl Walk {
             pass.set_pipeline(&self.shadow_pipeline);
             pass.set_vertex_buffer(0, self.vertices.slice(..));
             pass.draw(0..self.vertex_count, 0..1);
-            self.things.draw_shadows(&mut pass, layer);
-            self.models.draw_shadows(&mut pass, layer);
+            draws += 1;
+            draws += self.things.draw_shadows(&mut pass, layer);
+            draws += self.models.draw_shadows(&mut pass, layer);
         }
 
         // The sky behind, then the scene, lit by the sun and the sky, into the HDR light.
@@ -998,20 +1060,23 @@ impl Walk {
             pass.set_pipeline(&self.scene_pipeline);
             pass.set_vertex_buffer(0, self.vertices.slice(..));
             pass.draw(0..self.vertex_count, 0..1);
+            draws += 2;
             // The things about the floor the camera may see, each kind in one call, Kenney's
             // models part by part, then the ground under them all and the sign.
-            self.things.draw(&mut pass);
-            self.models.draw_opaque(&mut pass, &self.material_pipelines);
-            self.pictures.draw(&mut pass, &self.material_pipelines);
+            draws += self.things.draw(&mut pass);
+            draws += self.models.draw_opaque(&mut pass, &self.material_pipelines);
+            draws += self.pictures.draw(&mut pass, &self.material_pipelines);
             // The far boulders' cards, then the motes over everything, glowing.
-            self.cards.draw(&mut pass);
+            draws += self.cards.draw(&mut pass);
             // The leaves, every one in one call, cut out of their picture.
-            self.leaves_drawn
-                .set(self.leaves.draw(&mut pass, &self.material_pipelines));
+            let leaves = self.leaves.draw(&mut pass, &self.material_pipelines);
+            self.leaves_drawn.set(leaves);
+            draws += leaves.0;
             // What's see-through (the fountain's water), over everything opaque, furthest first.
-            self.models
+            draws += self
+                .models
                 .draw_blended(&mut pass, &self.material_pipelines);
-            self.motes.draw(&mut pass);
+            draws += self.motes.draw(&mut pass);
         }
 
         // With MSAA, the depth resolved for what reads it: the occlusion.
@@ -1047,6 +1112,26 @@ impl Walk {
             None,
             None,
         );
+
+        // Over the finished frame, neither tone mapped nor bloomed: the boxes of what the camera
+        // keeps (B), through the camera's own view (not TRAA's jittered one), and the readout.
+        let mut boxes = LineList::new();
+        if self.boxes {
+            self.things.boxes(&mut boxes, look::BOX_COLOR);
+            self.models.boxes(&mut boxes, look::BOX_COLOR);
+        }
+        let mut readout = self.readout.borrow_mut();
+        readout.update(
+            &self.device,
+            &self.queue,
+            &readout::said(self.frame_ms, draws),
+            size,
+            self.pixel_ratio,
+            self.insets,
+            &boxes,
+            camera.view_proj(aspect),
+        );
+        readout.draw(encoder, target, format);
     }
 }
 

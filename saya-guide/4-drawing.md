@@ -205,6 +205,40 @@ names it. The walk's `src/models.rs` turns each primitive into a `Mesh` and its 
 bound group (`src/materials.rs`), and draws hundreds of copies of each, culled, the blended ones
 after everything opaque, furthest first.
 
+## Over the frame: quads, text and lines (`saya_gfx::overlay`, `text`, `lines`)
+
+What's drawn after the output pass is neither tone mapped nor bloomed: a readout, a button, a
+health bar, and lines for seeing what the code thinks. `Overlay::new(device, &formats)` builds
+its pipelines for every format it draws onto (the screen's and a capture's, as the output pass
+takes them). A `Quad` is a rect in **points** from the drawing's top left (as a page lays out CSS
+pixels), a piece of an atlas and a colour (linear, straight alpha); the screen's pixels per point
+put it on the drawing:
+
+```rust
+overlay.set_screen(&queue, size, pixel_ratio);
+panel.write(&device, &queue, &[Quad::solid([8.0, 8.0, 120.0, 22.0], [0.0, 0.0, 0.0, 0.6])]);
+let mut pass = Overlay::begin_pass(&mut encoder, &target); // the target as it stands
+overlay.draw(&mut pass, format, &white, &panel); // `overlay.white(..)`: a one-texel atlas
+overlay.draw(&mut pass, format, &glyphs, &letters);
+```
+
+An atlas is an image (`AtlasKind::Image`, filtered) or glyphs (`AtlasKind::Coverage`, an
+`R8Unorm` texture read texel for texel). With saya-gfx's `text` feature, `TextAtlas` makes a
+font's glyphs with fontdue as they're first laid out: `text.layout(said, at, size_pt, scale,
+color)` gives the quads and the box they fill, each glyph made at `size_pt × scale` pixels and
+placed on whole pixels, so text is sharp at 1, 2 or 3 and never stretched; `text.upload(&queue)`
+writes new glyphs. The project brings the font, read by name like any file of its own
+(`Font::from_bytes`). Lines break at `\n`; nothing is shaped, so scripts that join or reorder
+their letters don't read right.
+
+Keep what you draw inside the view's safe area: `View::insets` (in points) is how far in from
+each edge a phone's notch, rounded corners and home bar leave it clear.
+
+`LineList` gathers lines in the world on the CPU (`line`, `cuboid` for a box placed by a copy's
+transform, `sphere` for three great circles); `Lines` writes them with the camera's view (its own,
+not TRAA's jittered one) and draws them in the same pass, a pixel wide, over everything. The walk
+draws every kept copy's box with them (B).
+
 ## Sprites (`saya_gfx::sprites`, `saya_gfx::blend`)
 
 A `SpriteBatch` is an instance buffer of `Sprite`s (place and size, light, colour: three `vec4`s),

@@ -12,10 +12,20 @@ wgpu.workspace = true
 bytemuck.workspace = true
 glam.workspace = true
 tracing.workspace = true
+fontdue = { workspace = true, optional = true }
+
+[features]
+# Text over the frame (`text`; the additions plan, checkpoint 9): glyphs made by fontdue.
+text = ["dep:fontdue"]
 
 # Joins its shaders (the mip blit, the sky light's sum) with saya-wgsl's library at build time.
 [build-dependencies]
 saya-wgsl.workspace = true
+
+# The overlay's test draws text, so it needs the feature.
+[[test]]
+name = "overlay"
+required-features = ["text"]
 
 [dev-dependencies]
 saya-wgsl.workspace = true

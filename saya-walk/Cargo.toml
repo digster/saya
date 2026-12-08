@@ -13,7 +13,8 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-saya-gfx.workspace = true
+# With `text`: the readout's glyphs (the additions plan, checkpoint 9).
+saya-gfx = { workspace = true, features = ["text"] }
 saya-post.workspace = true
 saya-view.workspace = true
 # Models: the boulder, whole glTF files (checkpoint 6) and pictures (checkpoint 5), read in Rust.

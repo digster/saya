@@ -10,6 +10,10 @@ use std::collections::BTreeSet;
 const ALLOWED: &[(&str, &str)] = &[
     ("wgpu", "the GPU, on every platform"),
     (
+        "fontdue",
+        "a font's glyphs made as coverage for `text` (optional), no tie to wgpu (A8)",
+    ),
+    (
         "bytemuck",
         "casts vertex and uniform structs to bytes for upload, without unsafe code",
     ),

@@ -289,6 +289,22 @@ pub const LEAF_COLORS: [[f32; 3]; 4] = [
 ];
 pub const LEAF_ROUGHNESS: f32 = 0.8;
 
+/// The readout (checkpoint 9, `src/readout.rs`): its font, read by name; the glyph atlas's side
+/// (texels); its text's size (points a em), how far in from the safe area's corner it stands and
+/// how far its panel reaches round the text (points); its text's and its panel's colours (linear,
+/// straight alpha); and the boxes' colour (B).
+pub const READOUT_FONT: &str = "fonts/DMMono-Regular.ttf";
+pub const GLYPH_ATLAS: u32 = 256;
+pub const READOUT_SIZE: f32 = 13.0;
+pub const READOUT_MARGIN: f32 = 10.0;
+pub const READOUT_PAD: f32 = 6.0;
+pub const READOUT_TEXT_COLOR: [f32; 4] = [0.92, 0.92, 0.88, 1.0];
+pub const READOUT_PANEL_COLOR: [f32; 4] = [0.01, 0.012, 0.02, 0.6];
+pub const BOX_COLOR: [f32; 4] = [1.0, 0.7, 0.1, 0.85];
+/// How much of each new frame's time the readout's time takes (the rest is the time before), so
+/// it reads steadily.
+pub const FRAME_TIME_SMOOTHING: f32 = 0.1;
+
 /// The walker's stand-in, seen from the following camera and from above until checkpoint 10's
 /// figure: a capsule this wide (radius) and tall, its colour (linear rgb) and roughness.
 pub const STAND_IN_RADIUS: f32 = 0.28;

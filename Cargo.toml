@@ -75,6 +75,8 @@ naga = { version = "=31.0.1", features = ["wgsl-in", "msl-out"] }
 # 0.4.0: the newest that builds with this workspace's rust-version (0.4.3 onwards need Rust 1.97).
 wesl = "=0.4.0"
 bytemuck = { version = "1.25.2", features = ["derive"] }
+# Glyphs for saya-gfx's `text` (additions plan, checkpoint 9; A8): no tie to wgpu, no shaping.
+fontdue = "0.9.5"
 glam = "0.34.3"
 wasm-bindgen-futures = "0.4.79"
 web-sys = "0.3.106"

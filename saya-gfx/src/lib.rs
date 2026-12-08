@@ -16,9 +16,13 @@
 //! - [`instances`]: many copies of a mesh, each with a transform and a tint, drawn in one call;
 //!   the upright before the mirrored, what's see-through back to front, and culling.
 //! - [`target`]: the textures a frame draws into besides the screen: a depth buffer, and a
-//!   scene's light and depth with the copies of both that see-through surfaces read.
+//!   scene's light and depth with the copies of both that see-through surfaces read, at one
+//!   sample a pixel or four (MSAA, the additions plan, checkpoint 8).
 //! - [`shadow`]: shadow maps for directional lights, one layer each, their pass, and a light's
-//!   view round the scene.
+//!   view round the scene, or a camera's cascades (the additions plan, checkpoint 7).
+//! - [`overlay`], [`lines`] and, with the `text` feature, `text`: what's drawn over the finished
+//!   frame (the additions plan, checkpoint 9): quads in points over an atlas, a font's glyphs made
+//!   at the screen's scale, and lines in the world for seeing what the code thinks.
 //! - [`sky_light`]: a sky's light on a scene, prepared from its cube map: nine numbers for the
 //!   diffuse light and a mip chain for the reflections.
 //! - [`mips`]: mip chains made on the GPU, each level the mean of the one above.
@@ -44,8 +48,10 @@ pub mod far_cards;
 pub mod gpu;
 pub mod instances;
 pub mod kept;
+pub mod lines;
 pub mod mesh;
 pub mod mips;
+pub mod overlay;
 pub mod pipeline;
 pub mod screen;
 pub mod settle;
@@ -54,6 +60,8 @@ pub mod shapes;
 pub mod sky_light;
 pub mod sprites;
 pub mod target;
+#[cfg(feature = "text")]
+pub mod text;
 pub mod texture;
 pub mod timer;
 

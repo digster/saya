@@ -2,8 +2,8 @@
 //! made by saya-run's page runner for the walk's app (`src/app.rs`), which `@saya/run` drives.
 //! Beside the runner's own bindings, a few of the walk's, for the page's report and its tests:
 //! where the walker is and which way they look, where a point of the world falls on a drawing,
-//! whether facets are drawn, the leaves' draws, the adapter, the frames drawn, and the device
-//! lost on purpose.
+//! whether facets are drawn, the leaves' draws, what the readout says, the adapter, the frames
+//! drawn, and the device lost on purpose.
 
 use wasm_bindgen::prelude::*;
 
@@ -51,6 +51,11 @@ impl WebWalk {
                 vec![f64::from(draws), triangles as f64]
             })
             .unwrap_or_default()
+    }
+
+    /// What the readout said in the last frame or capture; empty while the walk starts again.
+    pub fn readout(&self) -> String {
+        self.page().with_app(Walk::readout).unwrap_or_default()
     }
 
     /// Whether the mouse is held for looking now.

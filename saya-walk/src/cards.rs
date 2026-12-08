@@ -117,14 +117,15 @@ impl Cards {
     }
 
     /// Draws the far boulders' cards, in a pass with the scene's group 0 set.
-    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>) -> u32 {
         let Some(group) = self.cards.group_of(BOULDER) else {
-            return;
+            return 0;
         };
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(1, group, &[]);
         pass.set_vertex_buffer(0, self.instances.slice(..));
         pass.draw(0..6, 0..self.count);
+        1
     }
 }
 

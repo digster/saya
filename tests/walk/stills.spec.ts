@@ -4,8 +4,9 @@ import { assertSoftwareGpu, canvasRgba, png } from "@saya/tools/stills";
 /**
  * saya's walk's stills (the additions plan): its page drawn offscreen on WebGPU on SwiftShader,
  * Chromium's software GPU (the config asks for it by flag), so a still comes out the same on any
- * machine. Each is one capture, drawn alone with no history. A checkpoint that adds to the walk
- * adds the stills that show it.
+ * machine. Each is one capture, drawn alone with no history, and each shows the readout
+ * (checkpoint 9) in its corner: a dash for the frame's time, as no frame came before it. A
+ * checkpoint that adds to the walk adds the stills that show it.
  *
  * Re-record after a change meant to alter the look with `pnpm test:walk --update-snapshots`, and
  * look at every changed picture first.
@@ -32,6 +33,8 @@ const STILLS: readonly { readonly name: string; readonly query: string }[] = [
   { name: "town", query: "at=5,-2&turn=-35&pitch=-8" },
   // Where the walk opens, drawn as facets (checkpoint 7): each triangle lit by its own face.
   { name: "facets", query: "facets=on" },
+  // Where the walk opens with B's boxes (checkpoint 9): every copy the camera keeps, boxed.
+  { name: "boxes", query: "boxes=on" },
 ];
 
 test.use({ viewport: SIZE, deviceScaleFactor: 1 });

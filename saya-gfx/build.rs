@@ -1,6 +1,7 @@
-//! Joins saya-gfx's own WESL shaders (the mip blit, the sky light's sum and the depth resolve) with saya-wgsl's
-//! library into finished WGSL (graphics library plan, checkpoint 2), as every crate that draws
-//! with shaders does: the GPU, and the browser, only ever see plain WGSL.
+//! Joins saya-gfx's own WESL shaders (the mip blit, the sky light's sum, the depth resolve, the
+//! overlay's quads and lines) with saya-wgsl's library into finished WGSL (graphics library plan,
+//! checkpoint 2), as every crate that draws with shaders does: the GPU, and the browser, only ever
+//! see plain WGSL.
 
 use saya_wgsl::join::ShaderBuild;
 
@@ -22,6 +23,18 @@ const SHADERS: &[ShaderBuild] = &[
     ShaderBuild {
         name: "depth_resolve",
         module: "depth_resolve",
+        switches: &[],
+    },
+    // Quads over the finished frame, an image's or a glyph's (`overlay::Overlay`).
+    ShaderBuild {
+        name: "overlay",
+        module: "overlay",
+        switches: &[],
+    },
+    // Lines in the world over the finished frame (`lines::Lines`).
+    ShaderBuild {
+        name: "lines",
+        module: "lines",
         switches: &[],
     },
 ];

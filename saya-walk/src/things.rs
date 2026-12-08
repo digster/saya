@@ -14,7 +14,8 @@
 
 use glam::{Mat4, Quat, Vec2, Vec3};
 use saya_gfx::instances::{Instance, InstanceBatch, cull, upright_first};
-use saya_gfx::mesh::{Mesh, MeshBuffers, MeshVertex};
+use saya_gfx::lines::LineList;
+use saya_gfx::mesh::{Bounds, Mesh, MeshBuffers, MeshVertex};
 use saya_gfx::pipeline::{PipelineBuilder, shader};
 use saya_gfx::shapes::{capsule, cuboid};
 use saya_gfx::target::DEPTH_FORMAT;
@@ -258,6 +259,9 @@ pub fn sign_parts() -> Vec<(Kind, Instance)> {
 struct Copies {
     kind: Kind,
     mesh: MeshBuffers,
+    /// The box round the mesh in its own space, and the copies the camera may see now.
+    bounds: Bounds,
+    kept: Vec<Instance>,
     all: Vec<Instance>,
     shadows: Vec<InstanceBatch<Instance>>,
     seen: InstanceBatch<Instance>,
@@ -303,9 +307,12 @@ impl Things {
                     .map(|(_, instance)| *instance)
                     .collect();
                 let label = format!("{kind:?} copies");
+                let mesh = kind.mesh();
                 Copies {
                     kind,
-                    mesh: MeshBuffers::new(device, &format!("{kind:?}"), &kind.mesh()),
+                    bounds: mesh.bounds(),
+                    kept: Vec::new(),
+                    mesh: MeshBuffers::new(device, &format!("{kind:?}"), &mesh),
                     seen: InstanceBatch::new(device, &label, all.len()),
                     all,
                     shadows: Vec::new(),
@@ -370,6 +377,7 @@ impl Things {
             copies.upright = upright_first(&mut seen) as u32;
             copies.seen.write(device, queue, &seen);
             self.seen += seen.len() as u32;
+            copies.kept = seen;
 
             while copies.shadows.len() < cascades.len() {
                 let label = format!("{:?} shadow", copies.kind);
@@ -404,31 +412,47 @@ impl Things {
 
     /// Draws the copies the camera may see, and the stand-in, into the scene pass (whose group 0
     /// is the frame's).
-    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>) -> u32 {
+        let mut draws = 0;
         pass.set_pipeline(&self.upright_pipeline);
         for copies in &self.copies {
-            copies
+            draws += copies
                 .seen
-                .draw_range(pass, &copies.mesh, 0..copies.upright);
+                .draw_range(pass, &copies.mesh, 0..copies.upright)
+                .0;
         }
-        self.stand_in.draw(pass, &self.stand_in_mesh);
+        draws += self.stand_in.draw(pass, &self.stand_in_mesh).0;
         pass.set_pipeline(&self.mirrored_pipeline);
         for copies in &self.copies {
-            copies
+            draws += copies
                 .seen
-                .draw_range(pass, &copies.mesh, copies.upright..copies.seen.count());
+                .draw_range(pass, &copies.mesh, copies.upright..copies.seen.count())
+                .0;
         }
+        draws
     }
 
-    /// Draws the copies cascade `cascade`'s map may hold, and the stand-in, into it.
-    pub fn draw_shadows(&self, pass: &mut wgpu::RenderPass<'_>, cascade: usize) {
+    /// Draws the copies cascade `cascade`'s map may hold, and the stand-in, into it; returns the
+    /// draws.
+    pub fn draw_shadows(&self, pass: &mut wgpu::RenderPass<'_>, cascade: usize) -> u32 {
         pass.set_pipeline(&self.shadow_pipeline);
+        let mut draws = 0;
         for copies in &self.copies {
             if let Some(shadow) = copies.shadows.get(cascade) {
-                shadow.draw(pass, &copies.mesh);
+                draws += shadow.draw(pass, &copies.mesh).0;
             }
         }
-        self.stand_in.draw(pass, &self.stand_in_mesh);
+        draws + self.stand_in.draw(pass, &self.stand_in_mesh).0
+    }
+
+    /// Adds the box of every copy the camera may see now (its mesh's box, placed as it is) to
+    /// `list`, in `color`.
+    pub fn boxes(&self, list: &mut LineList, color: [f32; 4]) {
+        for copies in &self.copies {
+            for copy in &copies.kept {
+                list.cuboid(copy.model(), copies.bounds.min, copies.bounds.max, color);
+            }
+        }
     }
 
     /// The copies the last update kept for the sun's cascades, all together.

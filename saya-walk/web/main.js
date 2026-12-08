@@ -7,9 +7,9 @@
 //
 // `window.__SAYA__` tells a test where the page is: `ready` once a frame is drawn, the adapter,
 // and with `?offscreen`, the captured frame's size, whether it was drawn as facets, the draws and
-// triangles its leaves took, and where a point of the world falls on it; on the live page, where
-// the walker is and which way they look, whether the mouse is held, and a way to lose the GPU's
-// device and count the starts after.
+// triangles its leaves took, what its readout said, and where a point of the world falls on it; on
+// the live page, where the walker is and which way they look, what the readout says, whether the
+// mouse is held, and a way to lose the GPU's device and count the starts after.
 
 import init, { WebWalk } from "./pkg/saya_walk.js";
 // saya's page runner (`@saya/run`, saya-run/web/), which `saya serve` serves here.
@@ -70,6 +70,7 @@ function showCapture(walk, rgba, { width, height }) {
     filled,
     facets: walk.facets(),
     leavesDrawn: Array.from(walk.leavesDrawn()),
+    readout: walk.readout(),
     // Where the world's point falls on the captured frame, in pixels from its top left.
     pixelOf: (x, y, z) => Array.from(walk.pixelOf(x, y, z, width, height)),
   };
@@ -105,6 +106,7 @@ async function start() {
           return walker.length === 5 ? walker : null;
         },
         mouseHeld: () => running.app().mouseHeld(),
+        readout: () => running.app().readout(),
         lose: () => running.app().lose(),
         restarts: () => running.restarts(),
       };

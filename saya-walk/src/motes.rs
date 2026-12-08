@@ -74,9 +74,9 @@ impl Motes {
     }
 
     /// Draws them, in a pass with the scene's group 0 set.
-    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>) -> u32 {
         pass.set_pipeline(&self.pipeline);
-        self.batch.draw(pass);
+        self.batch.draw(pass).0
     }
 }
 

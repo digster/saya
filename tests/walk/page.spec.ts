@@ -338,3 +338,30 @@ test("drawn with MSAA, the post-processing on, the frame's edges blend (checkpoi
   expect(softened(msaa!, off!, width)).toBeGreaterThan(0.15);
   expect(softened(traa!, off!, width)).toBeLessThan(0.03);
 });
+
+test("the readout says the frame's time and its draws, over the frame (checkpoint 9)", async ({
+  page,
+}) => {
+  // Offscreen, drawn alone: no frame's time, and the draws its capture took.
+  const { saya, errors } = await open(page, "/?offscreen");
+  expect(saya.ready).toBe(true);
+  expect(errors).toEqual([]);
+  const said = await page.evaluate(
+    () => (window as unknown as { __SAYA__: { readout: string } }).__SAYA__.readout,
+  );
+  expect(said).toMatch(/^– ms · \d+ draws$/);
+  // Live, after its frames: their time.
+  await page.goto("/");
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            (
+              window as unknown as { __SAYA__?: { readout?: () => string } }
+            ).__SAYA__?.readout?.() ?? "",
+        ),
+      { timeout: 60_000 },
+    )
+    .toMatch(/^\d+\.\d ms · \d+ draws$/);
+});

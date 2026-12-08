@@ -13,20 +13,20 @@ your own without asking you to read saya's source.
 
 ## What's here
 
-| Folder         | What it holds                                                                                                                                        |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `saya-gfx`     | The device and the screen, a frame's targets, shadow maps, a sky's light, meshes and shapes, instances, sprites, far cards, builders, captures       |
-| `saya-wgsl`    | The shared WGSL library, joining WESL shaders at build time, checking shaders in tests                                                               |
-| `saya-post`    | The output pass (exposure, AgX, a grade, a spotlight) and the post-processing passes before it                                                       |
-| `saya-view`    | Cameras (orbit, first person, follow; perspective or orthographic), the frustum, rays, flights and the inspector; no GPU                             |
-| `saya-assets`  | Reading models (one-primitive GLB, or whole glTF files behind `scenes`), smooth normals, PNG and JPEG (`images`); no GPU                             |
-| `saya-run`     | The loop: what an app answers, a runner for a window, a page and a phone's C interface (script half `@saya/run`), and files read by name             |
-| `saya-example` | [The example](saya-example/README.md): a lit box and boulders on a floor, in a window, a page and an iOS app; the template every project starts from |
-| `saya-walk`    | The walk: saya's second example, a yard walked with the keys, the held mouse, a pad or a finger, in three views; shows each part the plan adds       |
-| `saya-tools`   | [`@saya/tools`](saya-tools/README.md): the `saya` command (`new`, `serve`, `build`, `ios`) and the stills' plumbing                                  |
-| `saya-guide`   | [The guide](saya-guide/README.md)                                                                                                                    |
-| `tests`        | The example's page, its stills and a made project in Chromium; the Mac's and the iOS simulator's checks                                              |
-| `docs`         | [Upgrading](docs/upgrading.md) and [upgrading wgpu](docs/upgrading-wgpu.md); [the additions plan](docs/plan/library-additions-plan.html)             |
+| Folder         | What it holds                                                                                                                                         |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `saya-gfx`     | The device and the screen, a frame's targets (MSAA too), shadows, a sky's light, meshes, instances, sprites, far cards, text and lines over the frame |
+| `saya-wgsl`    | The shared WGSL library, joining WESL shaders at build time, checking shaders in tests                                                                |
+| `saya-post`    | The output pass (exposure, AgX, a grade, a spotlight) and the post-processing passes before it                                                        |
+| `saya-view`    | Cameras (orbit, first person, follow; perspective or orthographic), the frustum, rays, flights and the inspector; no GPU                              |
+| `saya-assets`  | Reading models (one-primitive GLB, or whole glTF files behind `scenes`), smooth normals, PNG and JPEG (`images`); no GPU                              |
+| `saya-run`     | The loop: what an app answers, a runner for a window, a page and a phone's C interface (script half `@saya/run`), and files read by name              |
+| `saya-example` | [The example](saya-example/README.md): a lit box and boulders on a floor, in a window, a page and an iOS app; the template every project starts from  |
+| `saya-walk`    | The walk: saya's second example, a yard walked with the keys, the held mouse, a pad or a finger, in three views; shows each part the plan adds        |
+| `saya-tools`   | [`@saya/tools`](saya-tools/README.md): the `saya` command (`new`, `serve`, `build`, `ios`) and the stills' plumbing                                   |
+| `saya-guide`   | [The guide](saya-guide/README.md)                                                                                                                     |
+| `tests`        | The example's page, its stills and a made project in Chromium; the Mac's and the iOS simulator's checks                                               |
+| `docs`         | [Upgrading](docs/upgrading.md) and [upgrading wgpu](docs/upgrading-wgpu.md); [the additions plan](docs/plan/library-additions-plan.html)              |
 
 How the parts fit, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 
