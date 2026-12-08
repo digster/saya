@@ -28,6 +28,12 @@ project moves its own wgpu pin with saya's tags.
 calls changed. What wgpu changed is in [upgrading-wgpu.md](upgrading-wgpu.md), "Notes from the
 upgrade to 31.0.1".
 
+- **To look at, in the iOS simulator**: wgpu 31.0.1 aborts there opening a device. saya-gfx's
+  `Gpu::request` keeps it from doing so (upgrading-wgpu.md says how), so a project that opens its
+  device through it, as the template and Rubirium (`rubi-render/src/lib.rs:765`) do, needs
+  nothing; one that opens its own device with wgpu directly aborts in the simulator until wgpu
+  ships the fix (gfx-rs/wgpu#11209). Real iPhones and iPads aren't touched.
+
 ### wgpu 31.0.1
 
 - **What changed**: saya pins wgpu and naga at `=31.0.1`. A project hands saya wgpu's own types,

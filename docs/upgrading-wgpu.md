@@ -84,6 +84,19 @@ no changelog, so these come from the compiler and from wgpu's source, 30.0.2's b
 - **Unchanged in the lockfile**: wasm-bindgen (0.2.129), web-sys and js-sys, so the CLI and its pin
   stay; wgpu 31 accepts web-sys from 0.3.104. `wgpu-core-deps-windows-linux-android` split into a
   crate for Windows and one for Linux, Android and the BSDs.
+- **The iOS simulator aborted opening any device** (found on the user's Mac, the additions plan's
+  checkpoint 12: every step of `pnpm check:ios` failed). 31's Metal backend probes, opening a
+  device, whether it executes an indirect command buffer, to lower multi-draws to one; it skips
+  virtual GPUs but not the simulator, whose `MTLSimDevice` aborts on
+  `newIndirectCommandBufferWithDescriptor:maxCommandCount:options:` ("not supported in the
+  simulator") instead of returning nil. wgpu fixed it after 31.0.1 (gfx-rs/wgpu#11209: no probe
+  under `target_abi = "sim"`), unreleased. `InstanceFlags::STRICT_WEBGPU_COMPLIANCE`, the one flag
+  that turns the probe off, would also refuse the simulator's adapter, which lacks WebGPU's core
+  limits (15 inter-stage values, not 16). So, built for the simulator, saya-gfx's `Gpu::request`
+  first gives that one method of the simulator's device an implementation that returns nil
+  (`saya-gfx/src/simulator.rs`): the probe then says no, and wgpu keeps the per-draw loop the fix
+  keeps. **On the next upgrade**: once wgpu carries #11209 (31.0.2, or 32), delete
+  `simulator.rs` and its call in `gpu.rs`, and run `pnpm check:ios` without them.
 
 ## Notes from the upgrade to 30.0.2
 
