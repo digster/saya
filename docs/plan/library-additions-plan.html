@@ -1,13 +1,16 @@
 <!doctype html>
 <!--
-  saya: the additions a small 3D game needs from the graphics library, in ten checkpoints built in
-  the cloud and one on the user's Mac at the end; the engine-lite layer over it, and Windows and
+  saya: the additions a small 3D game needs from the graphics library, in eleven checkpoints built
+  in the cloud and one on the user's Mac at the end; the engine-lite layer over it, and Windows and
   Android, listed for future consideration.
   Draft 1 (8 December 2026): written on the user's word ("create a plan for the graphics library
   suggestions; add the engine-lite suggestions to the plan's for future consideration section").
   Draft 2 (the same day, before the user's review, on their word): changes that would affect
   Rubirium are noted in a record, not avoided; Windows and Android are postponed; the user's Mac
-  is asked for once, at the end. Nothing is built.
+  is asked for once, at the end. Then, by the user's comments on the published copy: the walk's
+  models come from a CC0 pack (A11), so files come before the larger world's light (A15), and
+  the cloud environment's setup is approved; wgpu is upgraded to 31 first (A14), as a release of
+  its own (A13); and three ideas were weighed for the plan and left for later. Nothing is built.
   saya's first plan of its own. The plans that built saya are Rubirium's (its
   docs/plan/graphics-library-plan.html and template-plan.html), and this one is in their design.
   It's a proposal until approved.
@@ -16,9 +19,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="What saya, the graphics library, still needs for a small low-poly 3D game: input, cameras, instanced meshes, cascaded shadows, textures, whole glTF files, MSAA, text and rigged models, in ten checkpoints and one check on a Mac at the end.">
+<meta name="description" content="What saya, the graphics library, still needs for a small low-poly 3D game: input, cameras, instanced meshes, cascaded shadows, textures, whole glTF files, MSAA, text and rigged models, in eleven checkpoints and one check on a Mac at the end.">
 <title>saya's Next Parts</title>
-<meta name="claude:search" content="A plan for saya, a graphics library on wgpu: the parts it still needs for a small low-poly 3D game, such as keyboard and gamepad input, cameras, instanced meshes, shadows, textures, glTF models and text. It reads as one long document with a contents rail, a diagram, tables of decisions and risks, and a list of eleven checkpoints. A reader reviews the checkpoints and the open decisions. Also called a roadmap or a design proposal.">
+<meta name="claude:search" content="A plan for saya, a graphics library on wgpu: the parts it still needs for a small low-poly 3D game, such as keyboard and gamepad input, cameras, instanced meshes, shadows, textures, glTF models and text. It reads as one long document with a contents rail, a diagram, tables of decisions and risks, and a list of twelve checkpoints. A reader reviews the checkpoints and the open decisions. Also called a roadmap or a design proposal.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -478,30 +481,38 @@ pre.formula { color: var(--ink); }
 <body>
 <div class="page">
   <header class="masthead">
-    <p class="eyebrow">Plan draft 2 · 8 December 2026 · saya's first plan of its own · a proposal: nothing is built · changed the same day, on your word, before your review</p>
+    <p class="eyebrow">Plan draft 2 · 8 December 2026 · saya's first plan of its own · a proposal: nothing is built · changed the same day, on your word, before your review · A11 and A14 chosen, the environment's setup approved and three ideas weighed 8 December, by your comments</p>
     <h1>saya's Next Parts</h1>
     <p class="lede">You asked for a plan for the graphics library's additions: what saya still needs so that a small low-poly 3D game can be drawn and steered on it, in a page, a desktop window and an iPhone, from one crate. This draft says what's there today, what's added and in what order, and what's written down for Rubirium along the way. The engine-lite layer over it isn't planned here: it's kept <a href="#future">for future consideration</a>, with Windows and Android.</p>
     <div class="callout">
       <p class="eyebrow">The short answer</p>
-      <p><strong>Eleven checkpoints: ten built here, one on your Mac at the end.</strong> I keep going from one to the next without waiting, and say at each what was built, what was checked and what's left for your Mac (<a href="#checkpoints">checkpoints</a>).</p>
-      <p><strong>Input comes first.</strong> A game can't be steered today: a key's release never reaches the app. Checkpoint 1 gives saya-run a key's place, press and release, mouse look, pads and a phone's safe area.</p>
+      <p><strong>Twelve checkpoints: eleven built here, one on your Mac at the end.</strong> I keep going from one to the next without waiting, and say at each what was built, what was checked and what's left for your Mac (<a href="#checkpoints">checkpoints</a>).</p>
+      <p><strong>wgpu 31 comes first</strong> (A14), so everything after it is written once, against it.</p>
+      <p><strong>Then input.</strong> A game can't be steered today: a key's release never reaches the app. Checkpoint 2 gives saya-run a key's place, press and release, mouse look, pads and a phone's safe area.</p>
       <p><strong>A second example proves each part</strong>: <code>saya-walk</code>, a small yard you walk through. <code>saya-example</code> stays the template, and its five stills don't move (<a href="#decisions">A3</a>).</p>
-      <p><strong>After the third checkpoint a game of vertex-coloured models could start on it</strong>, from the branch: keys, cameras, and hundreds of meshes with a place each.</p>
+      <p><strong>After the fourth checkpoint a game of vertex-coloured models could start on it</strong>, from the branch: keys, cameras, and hundreds of meshes with a place each. After the sixth, a game made of a pack's models could.</p>
       <p><strong>Parts are shaped for saya, and Rubirium is noted, not held.</strong> Where a better shape changes a call there is, it changes, and what that means for Rubirium is written down as it's made, for the separate effort that adapts it afterwards (<a href="#rubirium">Rubirium</a>).</p>
-      <p><strong>One release, <code>v0.3.0</code>, at the end</strong>, once your Mac has checked it all.</p>
-      <p><strong>Fifteen decisions</strong>, A1 to A15: two are yours already, thirteen are open (<a href="#decisions">decisions</a>).</p>
+      <p><strong>Two releases at the end</strong>, once your Mac has checked it all: <code>v0.3.0</code>, the wgpu upgrade alone, and <code>v0.4.0</code>, the rest (A13).</p>
+      <p><strong>Fifteen decisions</strong>, A1 to A15: four are yours already, eleven are open (<a href="#decisions">decisions</a>).</p>
     </div>
     <div class="callout">
       <p class="eyebrow">Changed in draft 2, on your word</p>
       <p><strong>Rubirium is noted, not held</strong> ("let's just note all the changes that are done and might affect rubirium"). Draft 1 kept every call and type as Rubirium builds it today and checked Rubirium before each tag. That's gone. So a key's press and release now come through one changed <code>key</code> call, not a second call beside it (A4); <code>View</code> carries the safe area; there's one mesh type. Each such change gets an entry in a record, <code>docs/upgrading.md</code>, saying where Rubirium would feel it (A1).</p>
       <p><strong>Windows and Android are postponed</strong> ("postpone the Android and Windows support for future"). Draft 1's checkpoints 10 and 11 and their two decisions are out, and what they'd have done is under <a href="#future">for future consideration</a>.</p>
-      <p><strong>Your Mac once, at the end</strong> ("keep working and I'll check everything at the end"). None of its checks is essential sooner, so every one is gathered into checkpoint 11 (A2). Two things follow. There's one release, at the end, since a release wants the Mac's checks and a pushed tag is never moved (A13). And faults only a Mac can show are found late and together: until then the iOS app's Swift is written but not built (<a href="#testing">testing</a>).</p>
+      <p><strong>Your Mac once, at the end</strong> ("keep working and I'll check everything at the end"). None of its checks is essential sooner, so every one is gathered into checkpoint 12 (A2). Two things follow. The releases wait for the end, since a release wants the Mac's checks and a pushed tag is never moved (A13). And faults only a Mac can show are found late and together: until then the iOS app's Swift is written but not built (<a href="#testing">testing</a>).</p>
       <p>The decisions are numbered again, since none had been answered.</p>
     </div>
     <div class="callout">
+      <p class="eyebrow">Your word so far</p>
+      <p><strong>8 December: the walk's models come from a CC0 pack</strong> (your comment on <a href="#decisions">A11</a>'s other way: "use this"). Its trees, stones, building and figure come from one maker's packs, Kenney's or Quaternius's. I haven't opened either yet: each file's licence and format is checked as it's taken, and only the files the walk uses are kept here. Such packs usually carry a model's colours in materials or a small palette picture, across several primitives, which saya's reader today can't take. So reading files now comes before the larger world's light (checkpoints 5 and 6, then light at 7), and the pack's models are in the yard from checkpoint 6. That changes my recommendation on the order (A15): say if you'd rather keep the first one.</p>
+      <p><strong>8 December: wgpu is upgraded first</strong> (your comment on A14's other way: "use this"). wgpu and naga move to 31.0.1 as a new checkpoint 1, and every checkpoint after it moves down one. An upgrade is a release of its own by saya's rule, so there are now two releases at the end: <code>v0.3.0</code>, the upgrade alone, and <code>v0.4.0</code>, the rest (A13). wgpu 31 came out on 4 December, and I haven't read its changelog yet. Its Mac checks can wait for the end with the others. They're the ones I'd run sooner if you have ten minutes, since everything after is built on it.</p>
+      <p><strong>8 December: the environment's setup is approved</strong> (your comment on <a href="#needs">what I need from you</a>: "consider it already approved"): the wasm-bindgen CLI and libudev's headers. I install both by hand at checkpoint 0 and send the setup change after checkpoint 1, once the upgrade has settled which wasm-bindgen the lockfile wants. The app shows its own prompt for it then.</p>
+      <p><strong>8 December: three ideas weighed for this plan</strong> (your comments on SSGI and SSR, compressed textures, and particles on the GPU: "Evaluate this for the current plan"). By my reading none goes in, and one small thing is done now for compressed textures. Each has its reasons where it's listed, under <a href="#future">for future consideration</a>.</p>
+    </div>
+    <div class="callout">
       <p class="eyebrow">What I checked for this plan, and what I couldn't</p>
-      <p><strong>Checked.</strong> I read saya's six crates, both packages, the example and the guide as they are on <code>main</code>, and Rubirium at <code>b6d131e</code> for every saya item it names, builds or matches. I looked up the libraries this plan would lean on at crates.io today, 8 December: their versions, the Rust each needs and what each depends on.</p>
-      <p><strong>Not established.</strong> Nothing was built or drawn. Sizes are estimates. MSAA with the post-processing on needs the depth resolved by a pass of saya's own: I believe WebGPU allows it and haven't tried it. This container has lavapipe and SwiftShader, but can't build an iOS app or draw through Metal, and lacks libudev's headers, which the pad library needs on Linux, and the wasm-bindgen CLI.</p>
+      <p><strong>Checked.</strong> I read saya's six crates, both packages, the example and the guide as they are on <code>main</code>, and Rubirium at <code>b6d131e</code> for every saya item it names, builds or matches. I looked up the libraries this plan would lean on at crates.io today, 8 December: their versions, the Rust each needs and what each depends on. wgpu 31.0.1 came out on 5 December and asks for Rust 1.87, which saya's 1.93 meets.</p>
+      <p><strong>Not established.</strong> Nothing was built or drawn. Sizes are estimates. I haven't read wgpu 31's changelog, so the upgrade's size is a guess. MSAA with the post-processing on needs the depth resolved by a pass of saya's own: I believe WebGPU allows it and haven't tried it. This container has lavapipe and SwiftShader, but can't build an iOS app or draw through Metal, and lacks libudev's headers, which the pad library needs on Linux, and the wasm-bindgen CLI.</p>
     </div>
   </header>
 
@@ -534,11 +545,11 @@ pre.formula { color: var(--ink); }
           <div><dt>What</dt><dd>Additions to saya's crates and packages, so a project can draw and steer a small 3D game: keys held, mouse look and pads; cameras that walk; many meshes with a place each; shadows and fog for a world larger than a table; textures and whole glTF files; smooth edges on what moves; text and lines on the screen; rigged models.</dd></div>
           <div><dt>What it isn't</dt><dd>An engine: no scene, no entities, no physics, no sound, no HUD layout. And not Windows or Android yet. All of those are <a href="#future">for future consideration</a>.</dd></div>
           <div><dt>Why now</dt><dd>You want to make a low-poly 3D game on saya, and saya's draw is one crate on the web and on phones. On 7 December I found the drawing ready for one and the steering not.</dd></div>
-          <div><dt>What may change</dt><dd>A call or a type there is, where the better shape asks for it. I expect three: a key's call, <code>View</code>, and the mesh type. Each is written into the record for Rubirium.</dd></div>
-          <div><dt>What doesn't change</dt><dd><code>saya-example</code>'s look, its five stills and what the template makes. wgpu 30.0.2 and Rust 1.93. Rubirium's repository: it stays on <code>v0.2.0</code>, and no file of its is touched.</dd></div>
+          <div><dt>What may change</dt><dd>wgpu itself, to 31, first. Then a call or a type there is, where the better shape asks for it: I expect three, a key's call, <code>View</code> and the mesh type. Each is written into the record for Rubirium.</dd></div>
+          <div><dt>What doesn't change</dt><dd><code>saya-example</code>'s look, its five stills and what the template makes. Rust 1.93, unless something wgpu 31 leans on asks for a newer one. Rubirium's repository: it stays on <code>v0.2.0</code>, and no file of its is touched.</dd></div>
           <div><dt>How it's proven</dt><dd>A second example, <code>saya-walk</code>, with tests and stills of its own, on lavapipe and SwiftShader here. Then once on your Mac, an iPhone and a pad, at the end.</dd></div>
           <div><dt>Done when</dt><dd>The walk (a yard of a few hundred trees and stones, a loaded building, a walking figure, fog, a far shadow, a readout of the frame's time) is walked by keyboard, mouse and pad in a window and a page, and by touch on an iPhone; your Mac's checks pass; and the record says what Rubirium would change.</dd></div>
-          <div><dt>Size</dt><dd>Ten checkpoints built here (three large, five medium, two small), then one on your Mac. One release at the end, <code>v0.3.0</code>.</dd></div>
+          <div><dt>Size</dt><dd>Eleven checkpoints built here (three large, six medium, two small), then one on your Mac. Two releases at the end, <code>v0.3.0</code> and <code>v0.4.0</code>.</dd></div>
         </dl>
       </section>
 
@@ -687,7 +698,7 @@ pre.formula { color: var(--ink); }
               </g>
               <!-- wgpu -->
               <rect class="s-box" x="170" y="368" width="688" height="50" rx="6"/>
-              <text class="s-lab" x="514" y="390" text-anchor="middle">wgpu 30.0.2</text>
+              <text class="s-lab" x="514" y="390" text-anchor="middle">wgpu 31.0.1, from checkpoint 1</text>
               <text class="s-sub" x="514" y="407" text-anchor="middle">WebGPU in a page · Metal on Apple's platforms · Vulkan elsewhere</text>
               <!-- arrows -->
               <line class="s-later" x1="514" y1="70" x2="514" y2="102" marker-end="url(#ah)"/>
@@ -708,7 +719,7 @@ pre.formula { color: var(--ink); }
         </ol>
 
         <h3 class="sub">What an app gains</h3>
-        <p>A sketch of checkpoint 1's calls. The names settle as it's built, as the first plan's did.</p>
+        <p>A sketch of checkpoint 2's calls. The names settle as it's built, as the first plan's did.</p>
 <pre class="formula"><span class="c">// changed: one call for a key, on its press and on its release (A4)</span>
 fn key(&amp;mut self, event: KeyEvent) -&gt; bool
 <span class="c">// a KeyEvent: code (the key by its place), key (what it prints, if anything),</span>
@@ -743,26 +754,27 @@ let bytes = saya_run::files::read("models/yard.glb").await?;</pre>
           <table>
             <thead><tr><th>Where</th><th>Adds</th><th>At</th></tr></thead>
             <tbody>
-              <tr><td class="nowrap"><code>saya-run</code><br><code>@saya/run</code></td><td><span class="pill ask">Changes</span> <code>App::key</code> takes a <code>KeyEvent</code>: the key's <code>Code</code>, what it prints, and whether it went down or up. <code>View</code> gains <code>insets</code>. The C interface's and the page class's key calls follow, and <code>c_interface!</code> takes names for the pad and the insets</td><td class="did">CP1</td></tr>
-              <tr><td class="nowrap"><code>saya-run</code><br><code>@saya/run</code></td><td>Held keys let go when focus is lost. <code>pointer_lock</code>, <code>locked</code>, <code>motion</code>. <code>fullscreen</code>. <code>Pad</code> and <code>App::pads</code>, behind a <code>pads</code> feature in the window's runner</td><td class="did">CP1</td></tr>
-              <tr><td class="nowrap"><code>saya-view</code></td><td><code>Camera</code>, with a perspective or an orthographic projection. A first-person camera and a follow camera. <code>OrbitCamera::camera()</code>. <code>Frustum</code>. A ray against a triangle and a sphere</td><td class="did">CP2</td></tr>
-              <tr><td class="nowrap"><code>saya-gfx</code></td><td><span class="pill ask">Changes</span> One mesh type: <code>shapes::Mesh</code> gains an index, colours and UVs, and <code>rounded_box</code> gives the same vertices through it</td><td class="did">CP3</td></tr>
-              <tr><td class="nowrap"><code>saya-gfx</code><br><code>saya-wgsl</code></td><td>The common shapes. Buffers from a mesh. <code>InstanceBatch</code> and <code>Instance</code>. An order for what's see-through. <code>transforms</code>: an instance's world position and its normal</td><td class="did">CP3</td></tr>
-              <tr><td class="nowrap"><code>saya-gfx</code></td><td><code>shadow::cascades</code>: up to four layers of the maps there are, fitted and snapped</td><td class="did">CP4</td></tr>
-              <tr><td class="nowrap"><code>saya-wgsl</code></td><td><span class="pill ask">Changes</span> <code>shadows</code> gains the cascaded lookup, which shares the soft filter with <code>shadow_lit</code>: that function's text may move, though what it draws doesn't</td><td class="did">CP4</td></tr>
-              <tr><td class="nowrap"><code>saya-wgsl</code></td><td><code>fog</code> and <code>facets</code>, as new modules. A spot light, in <code>lights</code></td><td class="did">CP4</td></tr>
+              <tr><td class="nowrap">Every crate</td><td><span class="pill ask">Changes</span> wgpu and naga move to 31.0.1, with whatever of saya's code, its example's and the template's their changed calls reach</td><td class="did">CP1</td></tr>
+              <tr><td class="nowrap"><code>saya-run</code><br><code>@saya/run</code></td><td><span class="pill ask">Changes</span> <code>App::key</code> takes a <code>KeyEvent</code>: the key's <code>Code</code>, what it prints, and whether it went down or up. <code>View</code> gains <code>insets</code>. The C interface's and the page class's key calls follow, and <code>c_interface!</code> takes names for the pad and the insets</td><td class="did">CP2</td></tr>
+              <tr><td class="nowrap"><code>saya-run</code><br><code>@saya/run</code></td><td>Held keys let go when focus is lost. <code>pointer_lock</code>, <code>locked</code>, <code>motion</code>. <code>fullscreen</code>. <code>Pad</code> and <code>App::pads</code>, behind a <code>pads</code> feature in the window's runner</td><td class="did">CP2</td></tr>
+              <tr><td class="nowrap"><code>saya-view</code></td><td><code>Camera</code>, with a perspective or an orthographic projection. A first-person camera and a follow camera. <code>OrbitCamera::camera()</code>. <code>Frustum</code>. A ray against a triangle and a sphere</td><td class="did">CP3</td></tr>
+              <tr><td class="nowrap"><code>saya-gfx</code></td><td><span class="pill ask">Changes</span> One mesh type: <code>shapes::Mesh</code> gains an index, colours and UVs, and <code>rounded_box</code> gives the same vertices through it</td><td class="did">CP4</td></tr>
+              <tr><td class="nowrap"><code>saya-gfx</code><br><code>saya-wgsl</code></td><td>The common shapes. Buffers from a mesh. <code>InstanceBatch</code> and <code>Instance</code>. An order for what's see-through. <code>transforms</code>: an instance's world position and its normal</td><td class="did">CP4</td></tr>
               <tr><td class="nowrap"><code>saya-assets</code></td><td>Behind <code>images</code>: PNG and JPEG decoded to pixels</td><td class="did">CP5</td></tr>
-              <tr><td class="nowrap"><code>saya-gfx</code></td><td>A texture from pixels, with its mips, as colour or as data. The usual samplers</td><td class="did">CP5</td></tr>
+              <tr><td class="nowrap"><code>saya-gfx</code></td><td>A texture from pixels, with its mips, as colour or as data, or from ready-made levels in a format the caller names. The usual samplers</td><td class="did">CP5</td></tr>
               <tr><td class="nowrap"><code>saya-run</code><br><code>@saya/tools</code></td><td><code>files::read</code> on each host. <code>saya serve</code> and <code>saya build</code> carry a project's <code>assets/</code>, and the iOS app's build copies it</td><td class="did">CP5</td></tr>
               <tr><td class="nowrap"><code>saya-assets</code></td><td>Behind <code>scenes</code>: a glTF file's nodes, meshes, materials and textures, with each node's custom properties kept. <code>read_primitive</code> stays</td><td class="did">CP6</td></tr>
-              <tr><td class="nowrap"><code>saya-gfx</code></td><td>A sample count on <code>PipelineBuilder</code>. Multisampled scene targets by a new constructor, with the depth resolved for the post-processing</td><td class="did">CP7</td></tr>
-              <tr><td class="nowrap"><code>saya-gfx</code></td><td>The screen layer, with pipelines of its own: quads with an atlas, text behind <code>text</code>, lines and boxes in the world</td><td class="did">CP8</td></tr>
-              <tr><td class="nowrap"><code>saya-assets</code><br><code>saya-gfx</code><br><code>saya-wgsl</code></td><td>Skins and clips read, and a clip's pose at a time. The joints' matrices in a buffer. <code>skin</code>, for the scene pass and the shadow pass</td><td class="did">CP9</td></tr>
-              <tr><td class="nowrap"><code>saya-guide</code><br><code>docs</code></td><td>Each guide page as its part changes, and a new one: from a new project to a walked scene. The record, <code>docs/upgrading.md</code>, from checkpoint 1 on</td><td class="did">CP10</td></tr>
+              <tr><td class="nowrap"><code>saya-gfx</code></td><td><code>shadow::cascades</code>: up to four layers of the maps there are, fitted and snapped</td><td class="did">CP7</td></tr>
+              <tr><td class="nowrap"><code>saya-wgsl</code></td><td><span class="pill ask">Changes</span> <code>shadows</code> gains the cascaded lookup, which shares the soft filter with <code>shadow_lit</code>: that function's text may move, though what it draws doesn't</td><td class="did">CP7</td></tr>
+              <tr><td class="nowrap"><code>saya-wgsl</code></td><td><code>fog</code> and <code>facets</code>, as new modules. A spot light, in <code>lights</code></td><td class="did">CP7</td></tr>
+              <tr><td class="nowrap"><code>saya-gfx</code></td><td>A sample count on <code>PipelineBuilder</code>. Multisampled scene targets by a new constructor, with the depth resolved for the post-processing</td><td class="did">CP8</td></tr>
+              <tr><td class="nowrap"><code>saya-gfx</code></td><td>The screen layer, with pipelines of its own: quads with an atlas, text behind <code>text</code>, lines and boxes in the world</td><td class="did">CP9</td></tr>
+              <tr><td class="nowrap"><code>saya-assets</code><br><code>saya-gfx</code><br><code>saya-wgsl</code></td><td>Skins and clips read, and a clip's pose at a time. The joints' matrices in a buffer. <code>skin</code>, for the scene pass and the shadow pass</td><td class="did">CP10</td></tr>
+              <tr><td class="nowrap"><code>saya-guide</code><br><code>docs</code></td><td>Each guide page as its part changes, and a new one: from a new project to a walked scene. The record, <code>docs/upgrading.md</code>, from checkpoint 1 on</td><td class="did">CP11</td></tr>
             </tbody>
           </table>
         </div>
-        <p><code>saya-post</code> gains nothing. <code>saya-example</code> gains nothing either: its code follows checkpoint 1's changed calls, and that's all.</p>
+        <p><code>saya-post</code> gains nothing. <code>saya-example</code> gains nothing either: its code follows wgpu 31 and checkpoint 2's changed calls, and that's all.</p>
       </section>
 
       <!-- ================= RUBIRIUM ================= -->
@@ -783,8 +795,8 @@ let bytes = saya_run::files::read("models/yard.glb").await?;</pre>
         <h3 class="sub">How it's kept true</h3>
         <ul class="plain">
           <li><strong>By search.</strong> Each changed item is looked up in Rubirium's code as the change is made, as the table below was.</li>
-          <li><strong>By the compiler</strong>, once for each checkpoint that changed something there is. A scratch copy of Rubirium is pointed at saya as it stands, the way its README says, and checked (<code>cargo check</code>, as far as it gets). What fails is added to the record. Nothing in the copy is fixed, and nothing is committed.</li>
-          <li><strong>By its fingerprints</strong>, while its renderer still builds: its shader test says which shaders' text moved.</li>
+          <li><strong>By the compiler, once.</strong> At checkpoint 1 a scratch copy of Rubirium, its wgpu pin moved and pointed at saya the way its README says, is checked (<code>cargo check</code>, as far as it gets), and what wgpu's changes break in its own code goes into the record. Nothing in the copy is fixed, and nothing is committed. After that a copy stops at those faults before it reaches saya's own changes, so it isn't run again.</li>
+          <li><strong>By fingerprints of saya's own.</strong> A test in saya-wgsl joins a small shader round each library function there is and keeps its fingerprint, so a function whose text moves shows in saya's tests and gets its entry.</li>
           <li><strong>Not by its frames or its stills.</strong> Those are the adapting effort's own checks.</li>
         </ul>
         <h3 class="sub">What I expect it to hold</h3>
@@ -793,19 +805,20 @@ let bytes = saya_run::files::read("models/yard.glb").await?;</pre>
           <table>
             <thead><tr><th>A change</th><th>At</th><th>Where Rubirium would feel it</th><th>What it would do</th></tr></thead>
             <tbody>
-              <tr><td><code>App::key</code> takes a <code>KeyEvent</code>, and is called on a release too</td><td class="did">CP1</td><td>Its four apps: <code>rubi-app/src/app.rs:83</code>, <code>rubi-native/src/main.rs:391</code>, <code>rubi-ios/src/lib.rs:170</code>, <code>rubi-wasm-lab/src/app.rs:96</code></td><td>Take the event. Act on a press by what the key prints, as now: its <code>action_for_key</code> needn't change. Ignore a release, or every shortcut fires twice</td></tr>
-              <tr><td>The C interface's key call carries the key's code and whether it went down. <code>c_interface!</code> takes two more names</td><td class="did">CP1</td><td><code>rubi-ios/src/lib.rs:232</code>, <code>rubi-ios/include/rubi.h:171</code> and the test that holds the two together. In the app: <code>apps/ios/Rubirium/Rubi.swift:528</code>, <code>CubeView.swift:602</code></td><td>The new arguments and the two names. Swift passes a press's key code beside its character</td></tr>
-              <tr><td>The page class's key call and <code>@saya/run</code> move together</td><td class="did">CP1</td><td>The lab's page calls <code>run</code> (<code>lab/viewer/src/main.ts:380</code>). Its <code>onKey</code> hook still sees a key first</td><td>Nothing to write. To look at: its panels' keys still win, a release reaches the session, and the page never asks for pointer lock</td></tr>
-              <tr><td><code>View</code> gains <code>insets</code></td><td class="did">CP1</td><td>Built in full at <code>rubi-app/tests/gpu.rs:19</code>, <code>rubi-app/tests/game.rs:21</code>, <code>rubi-native/src/main.rs:601</code>, <code>rubi-ios/src/lib.rs:290</code>, <code>rubi-wasm-lab/src/app.rs:210</code></td><td>Name the field in each: no insets is all zeros. New, and its to take: the app's menu kept clear of the notch</td></tr>
-              <tr><td><code>shapes::Mesh</code> becomes the one mesh type</td><td class="did">CP3</td><td><code>rubi-render/src/cube.rs:112</code> and <code>rubi-render/src/insides/mod.rs:126</code>, which read <code>rounded_box</code>'s vertices</td><td>Read them from the new type. The vertices and their order are the same, so nothing should draw differently: its stills are the check</td></tr>
-              <tr><td><code>shadows</code>' soft filter is shared with the cascaded lookup</td><td class="did">CP4</td><td>The one shader of its that imports <code>shadows</code>, and whatever is joined with it: their fingerprints</td><td>Record them again beside identical frames, as its own rule for moved shader code says</td></tr>
-              <tr><td><code>lights</code> gains a spot light</td><td class="did">CP4</td><td>Its two shaders that import <code>lights</code>. Their text shouldn't move: what a shader doesn't use is stripped</td><td>Nothing, if its fingerprints agree</td></tr>
+              <tr><td>wgpu and naga move to 31.0.1</td><td class="did">CP1</td><td>Its own pin, in <code>Cargo.toml</code>, which by its own rule moves with saya's. Its renderer's calls into wgpu, wherever 31 changed one</td><td>Move the pin with the tags, and meet the changes saya met, which the record lists. It can do this alone first, at <code>v0.3.0</code></td></tr>
+              <tr><td><code>App::key</code> takes a <code>KeyEvent</code>, and is called on a release too</td><td class="did">CP2</td><td>Its four apps: <code>rubi-app/src/app.rs:83</code>, <code>rubi-native/src/main.rs:391</code>, <code>rubi-ios/src/lib.rs:170</code>, <code>rubi-wasm-lab/src/app.rs:96</code></td><td>Take the event. Act on a press by what the key prints, as now: its <code>action_for_key</code> needn't change. Ignore a release, or every shortcut fires twice</td></tr>
+              <tr><td>The C interface's key call carries the key's code and whether it went down. <code>c_interface!</code> takes two more names</td><td class="did">CP2</td><td><code>rubi-ios/src/lib.rs:232</code>, <code>rubi-ios/include/rubi.h:171</code> and the test that holds the two together. In the app: <code>apps/ios/Rubirium/Rubi.swift:528</code>, <code>CubeView.swift:602</code></td><td>The new arguments and the two names. Swift passes a press's key code beside its character</td></tr>
+              <tr><td>The page class's key call and <code>@saya/run</code> move together</td><td class="did">CP2</td><td>The lab's page calls <code>run</code> (<code>lab/viewer/src/main.ts:380</code>). Its <code>onKey</code> hook still sees a key first</td><td>Nothing to write. To look at: its panels' keys still win, a release reaches the session, and the page never asks for pointer lock</td></tr>
+              <tr><td><code>View</code> gains <code>insets</code></td><td class="did">CP2</td><td>Built in full at <code>rubi-app/tests/gpu.rs:19</code>, <code>rubi-app/tests/game.rs:21</code>, <code>rubi-native/src/main.rs:601</code>, <code>rubi-ios/src/lib.rs:290</code>, <code>rubi-wasm-lab/src/app.rs:210</code></td><td>Name the field in each: no insets is all zeros. New, and its to take: the app's menu kept clear of the notch</td></tr>
+              <tr><td><code>shapes::Mesh</code> becomes the one mesh type</td><td class="did">CP4</td><td><code>rubi-render/src/cube.rs:112</code> and <code>rubi-render/src/insides/mod.rs:126</code>, which read <code>rounded_box</code>'s vertices</td><td>Read them from the new type. The vertices and their order are the same, so nothing should draw differently: its stills are the check</td></tr>
+              <tr><td><code>shadows</code>' soft filter is shared with the cascaded lookup</td><td class="did">CP7</td><td>The one shader of its that imports <code>shadows</code>, and whatever is joined with it: their fingerprints</td><td>Record them again beside identical frames, as its own rule for moved shader code says</td></tr>
+              <tr><td><code>lights</code> gains a spot light</td><td class="did">CP7</td><td>Its two shaders that import <code>lights</code>. Their text shouldn't move: what a shader doesn't use is stripped</td><td>Nothing, if its fingerprints agree</td></tr>
             </tbody>
           </table>
         </div>
-        <p>What I don't expect to change: <code>Key</code>, <code>Modifiers</code>, <code>Start</code>, <code>Pointer</code>, <code>Sprite</code> and <code>SpriteBatch</code>, <code>SceneTargets::new</code>, <code>ShadowMaps::new</code>, <code>read_primitive</code>, saya-post, and the Rust and wgpu pins. If building shows a better shape for one of them, it changes and gets its entry.</p>
+        <p>What I don't expect to change: <code>Key</code>, <code>Modifiers</code>, <code>Start</code>, <code>Pointer</code>, <code>Sprite</code> and <code>SpriteBatch</code>, <code>SceneTargets::new</code>, <code>ShadowMaps::new</code>, <code>read_primitive</code>, saya-post, and the Rust pin. If building shows a better shape for one of them, it changes and gets its entry.</p>
         <h3 class="sub">Adapting Rubirium</h3>
-        <p>Not in this plan. After <code>v0.3.0</code>: every tag moved at once, the record followed entry by entry, then Rubirium's own checks: its 19 native frames, its 54 stills, its suites, and your Mac's. Whether that wants a plan of its own is yours to say then.</p>
+        <p>Not in this plan. It can go in two steps, as the releases do: <code>v0.3.0</code> first, which is wgpu 31 with saya's calls as they are today, then <code>v0.4.0</code>, the record followed entry by entry. After each, Rubirium's own checks: its 19 native frames, its 54 stills, its suites, and your Mac's. Whether that wants a plan of its own is yours to say then.</p>
       </section>
 
       <!-- ================= TESTING ================= -->
@@ -815,7 +828,8 @@ let bytes = saya_run::files::read("models/yard.glb").await?;</pre>
         </div>
         <h3 class="sub">What's there, kept</h3>
         <ul class="plain">
-          <li><strong><code>saya-example</code>'s look</strong>: its suite, its five stills, its interface test and the template's test (a made project draws the example's opening still) pass after every checkpoint. Its code follows checkpoint 1's changed calls, and the template and the guide's walk-through follow with it: the guide's test fails if a line it quotes moved.</li>
+          <li><strong><code>saya-example</code>'s look</strong>: its suite, its five stills, its interface test and the template's test (a made project draws the example's opening still) pass after every checkpoint. Its code follows wgpu 31 and checkpoint 2's changed calls, and the template and the guide's walk-through follow with it: the guide's test fails if a line it quotes moved.</li>
+          <li><strong>The upgrade moves no look</strong>: the example's five stills and its shaders' text are the same before wgpu 31 and after it.</li>
           <li><strong>saya-run's own tests</strong>: the small app on lavapipe, lost on purpose, in every runner a change touches.</li>
           <li><strong>The boundary tests</strong> hold each new dependency to its feature, and each runner to its own.</li>
         </ul>
@@ -826,9 +840,9 @@ let bytes = saya_run::files::read("models/yard.glb").await?;</pre>
           <li><strong>Real input in a browser</strong>: keys pressed, held and released, a locked mouse moved, a made-up pad, on the walk's live page, read back from where the camera went.</li>
           <li><strong>One table of key codes</strong>, held equal across the window's runner, the page's and the C interface's by a test.</li>
           <li><strong>Files</strong> read by name in a window and a page, the same bytes in each.</li>
-          <li><strong>Models</strong>: a handful of Khronos's sample files whose licences allow, a file exported from Blender, and one from a CC0 pack, each read and counted.</li>
-          <li><strong>A rig made by code</strong>, whose pose at set times is worked out by hand.</li>
-          <li><strong>The page's module size</strong>, read before and after the checkpoints that could move it (5, 6, 8, 9).</li>
+          <li><strong>Models</strong>: the pack's files the walk uses, and a handful of Khronos's sample files whose licences allow, for the corners of the format the pack doesn't reach, each read and counted.</li>
+          <li><strong>A small rig made by code</strong>, for the tests alone, whose pose at set times is worked out by hand.</li>
+          <li><strong>The page's module size</strong>, read before and after the checkpoints that could move it (5, 6, 9, 10).</li>
         </ul>
         <h3 class="sub">What stands in for your Mac until the end</h3>
         <p>None of the Mac's checks is essential before the end: nothing built here waits on one. What it costs is that a fault only a Mac can show is found late, with the others. These narrow what's left to find.</p>
@@ -840,7 +854,7 @@ let bytes = saya_run::files::read("models/yard.glb").await?;</pre>
           <li><strong>The walk's iOS app made by the renames <code>saya new</code> makes</strong>, which <code>pnpm check:ios</code> has passed for a made project before. Its new Swift (a key's press and release, pads, the safe area, the bundle's files) is written here and not built until your Mac.</li>
         </ul>
         <h3 class="sub">What waits for your Mac</h3>
-        <p>Gathered into checkpoint 11, with each command in its own block then.</p>
+        <p>Gathered into checkpoint 12, with each command in its own block then. The first two are run twice: at checkpoint 1's commit, for <code>v0.3.0</code>, and at the end's.</p>
         <ul class="plain">
           <li><strong><code>pnpm check:mac</code></strong>: both examples' <code>--check</code> through Metal, and the GPU tests on the Mac's GPU, the facets, the cascades, MSAA's resolved depth, textures and skinning among them.</li>
           <li><strong><code>pnpm check:ios</code></strong>: the C interfaces, a <code>--check</code> and a frame in the simulator, both apps' UI tests and a made project's.</li>
@@ -889,12 +903,24 @@ let bytes = saya_run::files::read("models/yard.glb").await?;</pre>
               <div class="ms-head"><h3>Baselines</h3></div>
               <dl>
                 <dt>Delivers</dt><dd>saya's <code>pnpm check</code> and its five stills as they stand at <code>v0.2.0</code>, run here, to hold the example's look to. A scratch copy of Rubirium, checked once on <code>v0.2.0</code>, so what fails later is known to be new. <code>docs/upgrading.md</code>, begun.</dd>
-                <dt>Needs</dt><dd>The wasm-bindgen CLI and libudev's headers in this cloud environment. I'd propose both for its setup, for you to approve; without that I install them in each session.</dd>
+                <dt>Needs</dt><dd>The wasm-bindgen CLI and libudev's headers in this cloud environment's setup: approved on 8 December, by your comment. I install both by hand here, and send the setup change after checkpoint 1, once the upgrade has settled which wasm-bindgen the lockfile wants. The app shows its own prompt for it then.</dd>
               </dl>
             </div>
           </li>
           <li>
-            <div class="ms-id">CP1<span>SIZE L</span></div>
+            <div class="ms-id">CP1<span>SIZE M</span></div>
+            <div class="ms-body">
+              <div class="ms-head"><h3>wgpu 31</h3></div>
+              <dl>
+                <dt>Delivers</dt><dd>wgpu and naga at <code>=31.0.1</code> (A14), by the steps of <code>docs/upgrading-wgpu.md</code>: its changelog read first, and the new calls written from its source, not from memory; the pins and the lockfile; the pinned Rust checked against it; each crate fixed in the order they depend on each other, then the example; wasm-bindgen's pin and its CLI, if the lockfile moved them; the fill, if 31 reads a property Safari lacks. The doc's notes for this upgrade. Nothing else changes here: these commits are the upgrade alone, and become <code>v0.3.0</code>.</dd>
+                <dt>Done here when</dt><dd><code>pnpm check</code> passes on lavapipe and SwiftShader. The example's five stills and its shaders' text are as they were before it: an upgrade shouldn't move the look, and a still that moves is looked at before it's recorded again.</dd>
+                <dt>For your Mac</dt><dd><code>pnpm check:mac</code>, <code>pnpm check:ios</code> and the example's page in Safari, at this checkpoint's commit. They can wait for the end. They're the ones I'd run sooner, if you have ten minutes.</dd>
+                <dt>Noted</dt><dd>wgpu itself: Rubirium's own pin, and each change in wgpu's calls that saya met, since Rubirium's renderer calls wgpu too.</dd>
+              </dl>
+            </div>
+          </li>
+          <li>
+            <div class="ms-id">CP2<span>SIZE L</span></div>
             <div class="ms-body">
               <div class="ms-head"><h3>Keys, the mouse and pads</h3></div>
               <dl>
@@ -906,7 +932,7 @@ let bytes = saya_run::files::read("models/yard.glb").await?;</pre>
             </div>
           </li>
           <li>
-            <div class="ms-id">CP2<span>SIZE M</span></div>
+            <div class="ms-id">CP3<span>SIZE M</span></div>
             <div class="ms-body">
               <div class="ms-head"><h3>Cameras, and the walk's iOS app</h3></div>
               <dl>
@@ -918,27 +944,15 @@ let bytes = saya_run::files::read("models/yard.glb").await?;</pre>
             </div>
           </li>
           <li>
-            <div class="ms-id">CP3<span>SIZE M</span></div>
+            <div class="ms-id">CP4<span>SIZE M</span></div>
             <div class="ms-body">
               <div class="ms-head"><h3>Meshes, each with a place</h3></div>
               <dl>
-                <dt>Delivers</dt><dd>In saya-gfx: one mesh type, with an index, colours and UVs, which <code>rounded_box</code> now gives, vertex for vertex as before; a plane, a box, a sphere, a cylinder, a cone and a capsule; buffers made from a mesh; <code>InstanceBatch</code>, any instance type drawn in one call and grown as needed, with a ready <code>Instance</code> of a transform and a tint. In saya-wgsl: <code>transforms</code>. Culling by checkpoint 2's frustum, and an order for what's see-through. The walk: a yard of several hundred trees and stones, each with a place, each casting a shadow, those off screen not drawn.</dd>
+                <dt>Delivers</dt><dd>In saya-gfx: one mesh type, with an index, colours and UVs, which <code>rounded_box</code> now gives, vertex for vertex as before; a plane, a box, a sphere, a cylinder, a cone and a capsule; buffers made from a mesh; <code>InstanceBatch</code>, any instance type drawn in one call and grown as needed, with a ready <code>Instance</code> of a transform and a tint. In saya-wgsl: <code>transforms</code>. Culling by checkpoint 3's frustum, and an order for what's see-through. The walk: its floor fills with several hundred boulders and shapes of the library's own, each with a place, each casting a shadow, those off screen not drawn.</dd>
                 <dt>Done here when</dt><dd>A GPU test finds an instance where its transform puts it, a mirrored and an unevenly scaled one included. A thousand draw in one call. The example's stills are as they were: its box is a rounded box.</dd>
-                <dt>For your Mac</dt><dd>The yard's frame time on the Mac and on your phone.</dd>
+                <dt>For your Mac</dt><dd>The floor's frame time on the Mac and on your phone.</dd>
                 <dt>Noted</dt><dd>The mesh type.</dd>
                 <dt>After it</dt><dd>A game of vertex-coloured models could start on saya, from the branch: models from the reader there is, placed, walked among and lit.</dd>
-              </dl>
-            </div>
-          </li>
-          <li>
-            <div class="ms-id">CP4<span>SIZE M</span></div>
-            <div class="ms-body">
-              <div class="ms-head"><h3>Light for a larger world</h3></div>
-              <dl>
-                <dt>Delivers</dt><dd>In saya-gfx: <code>shadow::cascades</code>, up to four layers of the maps there are, each a ring round the camera, fitted to a sphere and snapped to the map's texels so a shadow doesn't swim as the camera turns (A10). In saya-wgsl: the cascaded lookup in <code>shadows</code>, sharing its soft filter with <code>shadow_lit</code>; a spot light in <code>lights</code>; <code>fog</code>, by distance and by height toward the sky's colour, and <code>facets</code>, as new modules. The walk: the yard grows to about a hundred metres, with fog toward its edge, a lamp, and a key for facets.</dd>
-                <dt>Done here when</dt><dd>Captures at two turns of the camera show a shadow's edge in the same place. No seam shows where one cascade meets the next. Facets face the same way on lavapipe and SwiftShader. The example's stills are as they were.</dd>
-                <dt>For your Mac</dt><dd>The same on Metal. What the cascades cost your phone.</dd>
-                <dt>Noted</dt><dd><code>shadows</code>' text, if sharing the filter moved it.</dd>
               </dl>
             </div>
           </li>
@@ -947,7 +961,7 @@ let bytes = saya_run::files::read("models/yard.glb").await?;</pre>
             <div class="ms-body">
               <div class="ms-head"><h3>Images, and files by name</h3></div>
               <dl>
-                <dt>Delivers</dt><dd>In saya-assets, behind <code>images</code>: PNG and JPEG decoded to pixels, the same on every host (A6). In saya-gfx: a texture from pixels with its mips, as colour or as data, and the usual samplers. In saya-run: <code>files::read</code>, a file's bytes by name: from a folder beside a window's binary, by a fetch on a page, from the bundle on iOS. In <code>@saya/tools</code>: <code>saya serve</code> and <code>saya build</code> carry a project's <code>assets/</code>, and the iOS app's build copies it. The walk: a textured ground and a sign, loaded by name at its start.</dd>
+                <dt>Delivers</dt><dd>In saya-assets, behind <code>images</code>: PNG and JPEG decoded to pixels, the same on every host (A6). In saya-gfx: a texture from pixels with its mips, as colour or as data, and the usual samplers; it takes ready-made levels in a named format too, so compressed data can be handed in one day without a changed call. In saya-run: <code>files::read</code>, a file's bytes by name: from a folder beside a window's binary, by a fetch on a page, from the bundle on iOS. In <code>@saya/tools</code>: <code>saya serve</code> and <code>saya build</code> carry a project's <code>assets/</code>, and the iOS app's build copies it. The walk: a textured ground and a sign, loaded by name at its start.</dd>
                 <dt>Done here when</dt><dd>One file is read in the window and in the page, by a test in each. A missing file's error names it. The page's module size is read before and after.</dd>
                 <dt>For your Mac</dt><dd>The same file read from the app's bundle, in the simulator.</dd>
                 <dt>Noted</dt><dd>Nothing expected.</dd>
@@ -959,14 +973,27 @@ let bytes = saya_run::files::read("models/yard.glb").await?;</pre>
             <div class="ms-body">
               <div class="ms-head"><h3>Whole glTF files</h3></div>
               <dl>
-                <dt>Delivers</dt><dd>In saya-assets, behind <code>scenes</code> (A5): a file's nodes with their places and names; meshes of several primitives; materials (colour, roughness, metal, glow, cut-out or see-through, two-sided) and their textures; each node's custom properties, kept for whoever reads them later. <code>read_primitive</code> stays as it is. The walk: a small building and its props from one file, a node an instance.</dd>
-                <dt>Done here when</dt><dd>The sample files, the Blender export and the pack's file read. A file saya can't read is refused saying why. The walk's stills show the building.</dd>
+                <dt>Delivers</dt><dd>In saya-assets, behind <code>scenes</code> (A5): a file's nodes with their places and names; meshes of several primitives; materials (colour, roughness, metal, glow, cut-out or see-through, two-sided) and their textures; each node's custom properties, kept for whoever reads them later. <code>read_primitive</code> stays as it is. The walk: the pack's trees and stones take the shapes' places by the hundred, with a small building and its props, each read from its own file (A11).</dd>
+                <dt>Done here when</dt><dd>The pack's files and the sample files read. A file saya can't read is refused saying why. The walk's stills show the yard and the building.</dd>
                 <dt>Noted</dt><dd>Nothing expected.</dd>
+                <dt>After it</dt><dd>A game made of a pack's models could start on saya, from the branch.</dd>
               </dl>
             </div>
           </li>
           <li>
-            <div class="ms-id">CP7<span>SIZE S</span></div>
+            <div class="ms-id">CP7<span>SIZE M</span></div>
+            <div class="ms-body">
+              <div class="ms-head"><h3>Light for a larger world</h3></div>
+              <dl>
+                <dt>Delivers</dt><dd>In saya-gfx: <code>shadow::cascades</code>, up to four layers of the maps there are, each a ring round the camera, fitted to a sphere and snapped to the map's texels so a shadow doesn't swim as the camera turns (A10). In saya-wgsl: the cascaded lookup in <code>shadows</code>, sharing its soft filter with <code>shadow_lit</code>; a spot light in <code>lights</code>; <code>fog</code>, by distance and by height toward the sky's colour, and <code>facets</code>, as new modules. The walk: the yard grows to about a hundred metres, with fog toward its edge, a lamp, and a key for facets.</dd>
+                <dt>Done here when</dt><dd>Captures at two turns of the camera show a shadow's edge in the same place. No seam shows where one cascade meets the next. Facets face the same way on lavapipe and SwiftShader. The example's stills are as they were.</dd>
+                <dt>For your Mac</dt><dd>The same on Metal. What the cascades cost your phone.</dd>
+                <dt>Noted</dt><dd><code>shadows</code>' text, if sharing the filter moved it.</dd>
+              </dl>
+            </div>
+          </li>
+          <li>
+            <div class="ms-id">CP8<span>SIZE S</span></div>
             <div class="ms-body">
               <div class="ms-head"><h3>Smooth edges on what moves</h3></div>
               <dl>
@@ -978,7 +1005,7 @@ let bytes = saya_run::files::read("models/yard.glb").await?;</pre>
             </div>
           </li>
           <li>
-            <div class="ms-id">CP8<span>SIZE M</span></div>
+            <div class="ms-id">CP9<span>SIZE M</span></div>
             <div class="ms-body">
               <div class="ms-head"><h3>On the screen: quads, text and lines</h3></div>
               <dl>
@@ -989,19 +1016,19 @@ let bytes = saya_run::files::read("models/yard.glb").await?;</pre>
             </div>
           </li>
           <li>
-            <div class="ms-id">CP9<span>SIZE L</span></div>
+            <div class="ms-id">CP10<span>SIZE L</span></div>
             <div class="ms-body">
               <div class="ms-head"><h3>Rigged models</h3></div>
               <dl>
-                <dt>Delivers</dt><dd>In saya-assets: a file's skins and clips, and a clip's pose at a time. In saya-gfx: the joints' matrices in a buffer, many figures in one. In saya-wgsl: <code>skin</code>, for the scene pass and the shadow pass alike. Blending one clip into another is the future layer's. The walk: a figure walking a loop round the yard (A12).</dd>
-                <dt>Done here when</dt><dd>The rig made by code poses as worked out by hand. Khronos's rigged samples read and draw. A hundred figures draw. The walk has stills at fixed times of the loop.</dd>
+                <dt>Delivers</dt><dd>In saya-assets: a file's skins and clips, and a clip's pose at a time. In saya-gfx: the joints' matrices in a buffer, many figures in one. In saya-wgsl: <code>skin</code>, for the scene pass and the shadow pass alike. Blending one clip into another is the future layer's. The walk: a figure from the pack, walking a loop round the yard (A11, A12).</dd>
+                <dt>Done here when</dt><dd>The tests' small rig poses as worked out by hand. Khronos's rigged samples read and draw. A hundred figures draw. The walk has stills at fixed times of the loop.</dd>
                 <dt>For your Mac</dt><dd>What a hundred figures cost your phone.</dd>
                 <dt>Noted</dt><dd>Nothing expected.</dd>
               </dl>
             </div>
           </li>
           <li>
-            <div class="ms-id">CP10<span>SIZE S</span></div>
+            <div class="ms-id">CP11<span>SIZE S</span></div>
             <div class="ms-body">
               <div class="ms-head"><h3>Tidy, and the guide</h3></div>
               <dl>
@@ -1011,13 +1038,13 @@ let bytes = saya_run::files::read("models/yard.glb").await?;</pre>
             </div>
           </li>
           <li>
-            <div class="ms-id">CP11<span>YOUR MAC</span></div>
+            <div class="ms-id">CP12<span>YOUR MAC</span></div>
             <div class="ms-body">
               <div class="ms-head"><h3>On your Mac, and the release</h3><span class="pill ask">The one time you're needed</span></div>
               <dl>
-                <dt>Delivers</dt><dd>One list of commands, each in its own block, in the order to run them, with where to look: <code>pnpm check:mac</code>, <code>pnpm check:ios</code>, then the walk in its window, in Safari and on your phone, with a pad. Fixes for what they find, each with a test first where a test can hold it. The devices' frame times, and the walk's defaults set by them. Then the release: the version moved to 0.3.0 wherever it's named, <code>pnpm check</code>, the tag.</dd>
-                <dt>Done when</dt><dd>Every check passes on your Mac, you've walked the walk on each host, and <code>v0.3.0</code> is tagged. By your word, the checkpoints are done.</dd>
-                <dt>Needs</dt><dd>Your Mac with Xcode, an iPhone or an iPad, and a pad. A round or two of fixes, by my guess. The tag is yours to push if this session's git won't: it has refused tags before.</dd>
+                <dt>Delivers</dt><dd>One list of commands, each in its own block, in the order to run them, with where to look: <code>pnpm check:mac</code> and <code>pnpm check:ios</code> at checkpoint 1's commit and again at the end's, then the walk in its window, in Safari and on your phone, with a pad. Fixes for what they find, each with a test first where a test can hold it. The devices' frame times, and the walk's defaults set by them. Then the releases: <code>v0.3.0</code> at the upgrade's last commit and <code>v0.4.0</code> at the end's, each with its version moved wherever it's named and <code>pnpm check</code> behind it. A fault your Mac finds in the upgrade itself is fixed on a short branch from checkpoint 1's commit, and <code>v0.3.0</code> is tagged there.</dd>
+                <dt>Done when</dt><dd>Every check passes on your Mac, you've walked the walk on each host, and both releases are tagged. By your word, the checkpoints are done.</dd>
+                <dt>Needs</dt><dd>Your Mac with Xcode, an iPhone or an iPad, and a pad. A round or two of fixes, by my guess. The tags are yours to push if this session's git won't: it has refused tags before.</dd>
                 <dt>After it</dt><dd>Rubirium's adapting, from the record.</dd>
               </dl>
             </div>
@@ -1028,29 +1055,29 @@ let bytes = saya_run::files::read("models/yard.glb").await?;</pre>
       <!-- ================= DECISIONS ================= -->
       <section id="decisions" aria-labelledby="dec-h">
         <div class="sec-head">
-          <p class="eyebrow">Thirteen open · two chosen</p>
+          <p class="eyebrow">Eleven open · four chosen</p>
           <h2 id="dec-h">Decisions</h2>
-          <p class="sec-intro">Each has what I'd do and the other way. A1 and A2 are yours already, from your changes to draft 1. Of the rest, A3 shapes the most. The plan goes by my recommendations until you say otherwise.</p>
+          <p class="sec-intro">Each has what I'd do and the other way. A1 and A2 are yours already, from your changes to draft 1, and A11 and A14 from your comments. Of the rest, A3 shapes the most. The plan goes by my recommendations until you say otherwise.</p>
         </div>
         <div class="table-wrap wide">
           <table>
             <thead><tr><th>#</th><th>Question</th><th>I'd recommend</th><th>The other way</th></tr></thead>
             <tbody>
               <tr><td class="did">A1</td><td><strong>Rubirium: held, or noted</strong></td><td><strong>Chosen on 8 December</strong>, by your word: noted. saya's parts are shaped for saya. Each change that would reach Rubirium is written into <code>docs/upgrading.md</code> as it's made, and Rubirium is adapted in a separate effort afterwards. First recommended: only adding, with Rubirium checked before each tag</td><td>Only adding: nothing there is changes, and Rubirium builds on every release untouched. Set aside</td></tr>
-              <tr><td class="did">A2</td><td><strong>When your Mac is needed</strong></td><td><strong>Chosen on 8 December</strong>, by your word: once, at the end. None of its checks is essential sooner, and all are gathered into checkpoint 11. First recommended: at six of the checkpoints</td><td>At the checkpoints that touch the hosts (1, 2 and 5 at least), so a fault only a Mac shows is found while its cause is fresh. Set aside</td></tr>
+              <tr><td class="did">A2</td><td><strong>When your Mac is needed</strong></td><td><strong>Chosen on 8 December</strong>, by your word: once, at the end. None of its checks is essential sooner, and all are gathered into checkpoint 12. First recommended: at six of the checkpoints</td><td>At the checkpoints that touch the hosts (1, 2, 3 and 5 at least), so a fault only a Mac shows is found while its cause is fresh. Set aside</td></tr>
               <tr><td class="did">A3</td><td><strong>Where the new parts are proven</strong></td><td>A second example, <code>saya-walk</code> (a working name): a yard you walk through, in a window, a page and an iOS app, with tests and stills of its own. <code>saya-example</code> stays small, and stays the template</td><td>Grow <code>saya-example</code>. One example to keep, but every new project starts with all of it, and its five stills are recorded again at most checkpoints</td></tr>
               <tr><td class="did">A4</td><td><strong>A key's press and release</strong></td><td>One call. <code>key</code> takes an event: the key by its place, what it prints, and whether it went down or up. An app that only wants shortcuts reads the print on a press, as now</td><td>A second call beside today's <code>key</code>, as draft 1 had it. Nothing changes for an app there is, and one key then arrives twice, by two calls</td></tr>
               <tr><td class="did">A5</td><td><strong>Reading whole glTF files</strong></td><td>The <code>gltf</code> crate (1.4.1, the one most Rust projects read glTF with), behind <code>scenes</code>, its own image loading left off. It meets the format's corners so saya needn't</td><td>Grow saya's own reader (291 lines today). No new dependency, and every corner of the format is ours to meet and test. The crate's last release was in May 2024; the format hasn't moved since either</td></tr>
               <tr><td class="did">A6</td><td><strong>Who decodes an image</strong></td><td>Rust: the <code>image</code> crate cut down to PNG and JPEG, behind <code>images</code>. The same pixels on every host, so a still means the same everywhere</td><td>Each host with its own decoder (the browser's, UIKit's). A smaller module on the page, three paths to keep, and colours that can differ between them</td></tr>
               <tr><td class="did">A7</td><td><strong>The edges of what moves</strong></td><td>MSAA. On flat-shaded low-poly models the edges are nearly all there is to smooth; it needs no frame before; phones' GPUs do it cheaply. TRAA stays for a project that wants it</td><td>Movement for TRAA: every scene shader writes how far its pixel moved, and each thing keeps last frame's place. The larger job, and it changes what saya-post takes in. Kept <a href="#future">for future consideration</a></td></tr>
-              <tr><td class="did">A8</td><td><strong>Text</strong></td><td><code>fontdue</code> (0.9.5) draws glyphs into an atlas, and saya's own quads draw them. No tie to wgpu. Scripts that need shaping aren't shaped</td><td><code>glyphon</code>: shaping and wrapping done for us, but it names wgpu (30 today, while wgpu is at 31), so saya's upgrades would wait on it. Or a font baked to a picture by a script: no dependency, ASCII only</td></tr>
-              <tr><td class="did">A9</td><td><strong>Pads</strong></td><td><code>gilrs</code> (0.11) in the window's runner, behind <code>pads</code>; the browser's own on a page; on iOS, GameController in the Swift shell, through the C interface's pad call</td><td>Desktop and page only for now, and an iPhone's when a game asks. Less at checkpoint 1, and less Swift written unbuilt</td></tr>
+              <tr><td class="did">A8</td><td><strong>Text</strong></td><td><code>fontdue</code> (0.9.5) draws glyphs into an atlas, and saya's own quads draw them. No tie to wgpu. Scripts that need shaping aren't shaped</td><td><code>glyphon</code>: shaping and wrapping done for us, but it names wgpu, and still 30 while saya moves to 31: it couldn't be used until it moves, and every later upgrade would wait on it. Or a font baked to a picture by a script: no dependency, ASCII only</td></tr>
+              <tr><td class="did">A9</td><td><strong>Pads</strong></td><td><code>gilrs</code> (0.11) in the window's runner, behind <code>pads</code>; the browser's own on a page; on iOS, GameController in the Swift shell, through the C interface's pad call</td><td>Desktop and page only for now, and an iPhone's when a game asks. Less at checkpoint 2, and less Swift written unbuilt</td></tr>
               <tr><td class="did">A10</td><td><strong>Shadows for a larger world</strong></td><td>Cascades, one to four, steady as the camera turns. A phone takes fewer</td><td>One map that follows the camera. A third of the work, and soft or missing shadows far off</td></tr>
-              <tr><td class="did">A11</td><td><strong>The walk's models</strong></td><td>Made by code where they can be, as the boulder is: trees, stones, the rig. The building made in Blender. Khronos's samples and one file from a CC0 pack in tests only</td><td>A CC0 pack throughout (Kenney's, Quaternius's). Prettier sooner, and files whose making we can't repeat</td></tr>
+              <tr><td class="did">A11</td><td><strong>The walk's models</strong></td><td>Made by code where they can be, as the boulder is: trees, stones, the rig. The building made in Blender. First recommended, and set aside on 8 December</td><td><strong>Chosen on 8 December</strong>, by your comment here ("use this"): a CC0 pack throughout. The walk's trees, stones, building and figure come from one maker's packs (Kenney's or Quaternius's), and only the files it uses are kept here, each with its licence beside it. Prettier sooner, and files whose making we can't repeat</td></tr>
               <tr><td class="did">A12</td><td><strong>Rigged models in this plan</strong></td><td>Yes, as the last drawing checkpoint. A game with a character needs it, and reading a skin belongs with checkpoint 6's reader</td><td>Leave it until the game asks. It saves the largest drawing checkpoint, and blending could come with it then</td></tr>
-              <tr><td class="did">A13</td><td><strong>Releases</strong></td><td>One, <code>v0.3.0</code>, at the end, after your Mac's checks: a release wants them, and a pushed tag is never moved. Until then the work is on a branch, and a game can start from it by path (<code>saya new --local</code>). Rubirium then adapts once</td><td>A tag after each checkpoint, unchecked on a Mac. Something to depend on sooner, and a fault found at the end is fixed in a later version</td></tr>
-              <tr><td class="did">A14</td><td><strong>wgpu</strong></td><td>It stays at 30.0.2 throughout. Moving to 31 is a release of its own whenever you choose, by <code>docs/upgrading-wgpu.md</code>, and nothing here makes it harder</td><td>Upgrade first, so the new code is written once, against 31</td></tr>
-              <tr><td class="did">A15</td><td><strong>The order</strong></td><td>As listed: steering, many things, a larger world, files, the finish</td><td>Files sooner (checkpoints 5 and 6 before 3 and 4), if the game's models are ready before its world is large</td></tr>
+              <tr><td class="did">A13</td><td><strong>Releases</strong></td><td>Two, both at the end, after your Mac's checks: <code>v0.3.0</code>, the wgpu upgrade alone, and <code>v0.4.0</code>, the rest. A release wants the Mac's checks, and a pushed tag is never moved. Until then the work is on a branch, and a game can start from it by path (<code>saya new --local</code>). Rubirium can take wgpu first and the changed calls after. <strong>Changed on 8 December</strong>, with A14: an upgrade is a release of its own. First recommended: one release</td><td>One release holding both: a tag fewer and a run of the Mac's checks fewer, and Rubirium meets wgpu's changes and saya's together. Or a tag after each checkpoint, unchecked on a Mac</td></tr>
+              <tr><td class="did">A14</td><td><strong>wgpu</strong></td><td>It stays at 30.0.2 throughout, and moving to 31 is left for whenever you choose. First recommended, and set aside on 8 December</td><td><strong>Chosen on 8 December</strong>, by your comment here ("use this"): upgrade first, so the new code is written once, against 31. wgpu and naga move to 31.0.1 as checkpoint 1, by <code>docs/upgrading-wgpu.md</code>, and that checkpoint alone becomes <code>v0.3.0</code> (A13). It came out on 4 December</td></tr>
+              <tr><td class="did">A15</td><td><strong>The order</strong></td><td>As listed: steering, many things, files, a larger world, the finish. <strong>Changed on 8 December</strong>, with A11: a pack's models need the reader for whole files, so files now come before the larger world's light, and the pack is in the yard from checkpoint 6. First recommended: a larger world before files</td><td>A larger world first, as first listed: light at checkpoint 5, files at 6 and 7. The yard would stand in shapes of the library's own for two checkpoints more, and their stills would be recorded twice</td></tr>
             </tbody>
           </table>
         </div>
@@ -1062,11 +1089,11 @@ let bytes = saya_run::files::read("models/yard.glb").await?;</pre>
           <h2 id="needs-h">What I need from you</h2>
         </div>
         <ul class="plain">
-          <li><strong>Your word on this plan</strong>, and on A3 to A15 where you'd do otherwise. Nothing is built until then. After it I keep going, checkpoint to checkpoint.</li>
-          <li><strong>A3 and A11 with that word</strong>: they decide what the walk is, and under what name.</li>
-          <li><strong>This cloud environment's setup</strong>, at checkpoint 0: the wasm-bindgen CLI and libudev's headers. I'd propose them for you to approve. Without that I install them in each session, which costs a few minutes each time.</li>
-          <li><strong>Your Mac, an iPhone or an iPad, and a pad: once</strong>, at checkpoint 11. I'll give every command in its own block then.</li>
-          <li><strong>The tag</strong>, <code>v0.3.0</code>, pushed by you if this session's git refuses it, as it has before.</li>
+          <li><strong>Your word on this plan</strong>, and on the open decisions (A3 to A10, A12, A13 and A15) where you'd do otherwise. Nothing is built until then. After it I keep going, checkpoint to checkpoint.</li>
+          <li><strong>A3 with that word</strong>: it decides what the walk is, and under what name. And which maker's packs, Kenney's or Quaternius's, if you have one in mind (A11): otherwise I choose at checkpoint 6 by what reads cleanly and sits well together, and say which.</li>
+          <li><strong>This cloud environment's setup</strong>: the wasm-bindgen CLI and libudev's headers. <strong>Approved on 8 December</strong>, by your comment here ("consider it already approved"). I install both by hand at checkpoint 0, and send the setup change after checkpoint 1, once the wgpu upgrade has settled which wasm-bindgen the lockfile wants. The app still shows its own prompt for it then, which isn't mine to skip.</li>
+          <li><strong>Your Mac, an iPhone or an iPad, and a pad: once</strong>, at checkpoint 12. I'll give every command in its own block then.</li>
+          <li><strong>The tags</strong>, <code>v0.3.0</code> and <code>v0.4.0</code>, pushed by you if this session's git refuses them, as it has before.</li>
           <li><strong>A word, afterwards, on adapting Rubirium</strong>: when, and whether it wants a plan of its own.</li>
         </ul>
       </section>
@@ -1080,21 +1107,22 @@ let bytes = saya_run::files::read("models/yard.glb").await?;</pre>
           <table>
             <thead><tr><th>Risk</th><th>What I'd do about it</th></tr></thead>
             <tbody>
-              <tr><td>Faults only a Mac can show are found late, and all at once</td><td>What stands in until then (<a href="#testing">testing</a>): lavapipe, SwiftShader, every shader through Metal's writer, the iOS libraries compiled here, the C interface from C's side. Nothing is tagged before checkpoint 11, so a fault costs a fix, not a version</td></tr>
+              <tr><td>Faults only a Mac can show are found late, and all at once</td><td>What stands in until then (<a href="#testing">testing</a>): lavapipe, SwiftShader, every shader through Metal's writer, the iOS libraries compiled here, the C interface from C's side. Nothing is tagged before checkpoint 12, so a fault costs a fix, not a version</td></tr>
               <tr><td>The iOS app's new Swift is written without being built</td><td>It's kept small and to the pattern of the example's shell, which builds today. If you'd rather not carry that, A9's other way leaves the pad's Swift out</td></tr>
-              <tr><td>The devices' frame times arrive only at the end, so the walk's defaults are chosen blind</td><td>Cautious defaults until then: two cascades, MSAA at four samples. Checkpoint 11 sets them from the numbers</td></tr>
+              <tr><td>The devices' frame times arrive only at the end, so the walk's defaults are chosen blind</td><td>Cautious defaults until then: two cascades, MSAA at four samples. Checkpoint 12 sets them from the numbers</td></tr>
               <tr><td>The record misses something Rubirium needs</td><td>A search for each changed item, and the compiler's own list from a scratch copy once a checkpoint. When the adapting starts, its build names whatever is left</td></tr>
-              <tr><td>One release means Rubirium adapts to everything at once</td><td>The record is kept in checkpoint order, so it can be followed a part at a time. A13's other way if you'd rather have tags to step through</td></tr>
+              <tr><td>The second release still asks Rubirium to adapt to a great deal at once</td><td>The record is kept in checkpoint order, so <code>v0.4.0</code> can be followed a part at a time, and wgpu's own changes are already behind it at <code>v0.3.0</code></td></tr>
               <tr><td>A changed call leaves the template or the guide behind</td><td>The template's test makes a project and builds it; the guide's test fails when a quoted line moved. Both run at every checkpoint</td></tr>
               <tr><td>A second example doubles what's kept by hand: an Xcode project, a header, a page</td><td>It's made by the renames <code>saya new</code> makes, with the same test of its interface. If it's too much to keep, A3's other way</td></tr>
-              <tr><td>New projects start from <code>saya-example</code>, which shows none of the new parts</td><td>The guide's new page at checkpoint 10. A game's template made from the walk is for future consideration</td></tr>
+              <tr><td>New projects start from <code>saya-example</code>, which shows none of the new parts</td><td>The guide's new page at checkpoint 11. A game's template made from the walk is for future consideration</td></tr>
               <tr><td>The three runners drift apart on a key's code</td><td>One table, and a test that every runner reads it</td></tr>
               <tr><td>The pad library wants libudev on Linux, so a project that turns pads on fails to build without it</td><td>Off unless asked for. The guide names the package, and this environment gains it</td></tr>
+              <tr><td>A pack's files are someone else's making: one may not read, a licence may not be what it seems, a pack may change or go</td><td>A licence is read before a file is taken, and kept beside it. Only the files the walk uses are kept here, so no build fetches one. A file that won't read is the reader's next test</td></tr>
               <tr><td>The <code>gltf</code> crate is quiet</td><td>It's behind a feature, with saya's reader still there for single meshes. If it fails us, A5's other way</td></tr>
-              <tr><td>The page's module grows with the image, glTF and font code</td><td>Each is a feature a project asks for. The size is read before and after checkpoints 5, 6 and 8</td></tr>
-              <tr><td>MSAA with the post-processing on is more than a small job</td><td>Checkpoint 7 starts with the depth's resolve alone. If it won't hold: MSAA where the post-processing is off, said plainly</td></tr>
+              <tr><td>The page's module grows with the image, glTF and font code</td><td>Each is a feature a project asks for. The size is read before and after checkpoints 5, 6 and 9</td></tr>
+              <tr><td>MSAA with the post-processing on is more than a small job</td><td>Checkpoint 8 starts with the depth's resolve alone. If it won't hold: MSAA where the post-processing is off, said plainly</td></tr>
               <tr><td>The plan drifts into an engine</td><td>The line: a part is in if a project still writes its own passes with it. A scene, sound, collision and a HUD's layout are for future consideration</td></tr>
-              <tr><td>wgpu 31 is wanted mid-plan</td><td>A piece of work of its own between two checkpoints. No dependency added here names wgpu</td></tr>
+              <tr><td>wgpu 31 is days old, and a fault of its own may turn up: on Metal most of all, which is checked last</td><td>It's the first checkpoint, so everything after it exercises it on Vulkan and WebGPU, here, for the whole plan. Metal's half is the one check I'd run sooner if you can. If the end finds a fault there, the fix is in saya, or waits on wgpu's next patch</td></tr>
               <tr><td>The stills slow as the yard grows, and a second example's builds fill this container's disk</td><td>The walk's stills are few and small, each of one part, and the whole yard is checked natively on lavapipe. LEARNINGS' clear-outs before a long run</td></tr>
               <tr><td>The sizes are wrong</td><td>I say at each checkpoint where the plan stands. The order lets it stop after any of them with something that works here</td></tr>
             </tbody>
@@ -1114,13 +1142,13 @@ let bytes = saya_run::files::read("models/yard.glb").await?;</pre>
           <table>
             <thead><tr><th>Piece</th><th>What it would be</th><th>Under it</th><th>To know</th></tr></thead>
             <tbody>
-              <tr><td><strong>Input actions</strong></td><td>Held and just-pressed state. One action bound to a key, a pad's button and a touch. An on-screen stick and buttons for phones</td><td>saya's own code, on checkpoint 1's calls</td><td>The part a phone game can't do without</td></tr>
+              <tr><td><strong>Input actions</strong></td><td>Held and just-pressed state. One action bound to a key, a pad's button and a touch. An on-screen stick and buttons for phones</td><td>saya's own code, on checkpoint 2's calls</td><td>The part a phone game can't do without</td></tr>
               <tr><td><strong>A fixed step</strong></td><td>The game stepped at a steady rate whatever the display's, drawn in between, paused while the app is away</td><td>saya's own code</td><td>Small</td></tr>
               <tr><td><strong>A scene and a standard renderer</strong></td><td>Things with a transform, a mesh and a material, drawn culled, instanced and shadowed with no pass written. The walk's renderer, made to be used again</td><td><code>hecs</code> 0.11, if entities are wanted</td><td>The first plan's L11. The largest piece, and where an engine begins</td></tr>
               <tr><td><strong>An asset store</strong></td><td>Handles to files loaded in the background. A glTF file as a level, with Blender as its editor: a node's custom properties say where things start and what's solid</td><td>saya's own code, on checkpoints 5 and 6</td><td>Checkpoint 6 keeps those properties for this</td></tr>
-              <tr><td><strong>Animation</strong></td><td>One clip blended into another. Easing between values</td><td>saya's own code, on checkpoint 9's pose</td><td></td></tr>
+              <tr><td><strong>Animation</strong></td><td>One clip blended into another. Easing between values</td><td>saya's own code, on checkpoint 10's pose</td><td></td></tr>
               <tr><td><strong>Sound</strong></td><td>What plays is decided in Rust, and each host plays it</td><td><code>kira</code> 0.12 natively, Web Audio in <code>@saya/run</code></td><td>Rubirium does exactly this today (<code>rubi-app/src/sound/</code>), and its generic half could move here. kira is on saya's glam</td></tr>
-              <tr><td><strong>A HUD</strong></td><td>Quads and text placed by anchors and the safe area. Buttons</td><td>Checkpoint 8's screen layer; <code>taffy</code> 0.16 if layout grows</td><td>egui, for tools, needs Rust 1.95 today, and saya pins 1.93</td></tr>
+              <tr><td><strong>A HUD</strong></td><td>Quads and text placed by anchors and the safe area. Buttons</td><td>Checkpoint 9's screen layer; <code>taffy</code> 0.16 if layout grows</td><td>egui, for tools, needs Rust 1.95 today where saya pins 1.93, and names wgpu 30</td></tr>
               <tr><td><strong>Collision</strong></td><td>A character that walks on meshes and is stopped by them. Rays. Triggers</td><td><code>rapier3d</code> 0.36</td><td>It's on glam 0.33 where saya is on 0.34: converted at the border, its types never in saya's</td></tr>
               <tr><td><strong>Saves</strong></td><td>A small store by key, on each host</td><td><code>serde_json</code>, already here</td><td></td></tr>
               <tr><td><strong>A game's template</strong></td><td><code>saya new --game</code>, made from the walk as <code>saya new</code> is made from the example</td><td><code>@saya/tools</code></td><td>Why A3 matters beyond this plan</td></tr>
@@ -1144,11 +1172,10 @@ let bytes = saya_run::files::read("models/yard.glb").await?;</pre>
           <li><strong>Movement for TRAA</strong> (A7's other way): what moves followed by its own movement, not only the camera's.</li>
           <li><strong>A drawn look</strong>: light in bands, a rim light, and outlines, as shader modules and one pass.</li>
           <li><strong>Shadows from spot and point lights.</strong></li>
-          <li><strong>SSGI and SSR</strong>, which the first plan marked as good ones for later.</li>
-          <li><strong>Compressed textures</strong>, when a game's textures outgrow a phone's memory.</li>
-          <li><strong>Particles by the thousand</strong>, moved on the GPU.</li>
+          <li><strong>SSGI and SSR</strong>, which the first plan marked as good ones for later. <strong>Weighed for this plan on 8 December, at your comment: I'd leave both out.</strong> Reflections need each surface's normal and roughness, and bounced light its normal, as a target the scene pass doesn't write today: occlusion works its normals out from the depth, which suits facets and little else. Bounced light is noisy at the samples a phone can afford and is smoothed over frames, which leans on TRAA, and this plan turns TRAA off on phones for MSAA (A7). Neither helps a game be drawn or steered, and the sky's light with occlusion already grounds a low-poly scene. If you want one: SSR alone, for water and wet ground, as a checkpoint after MSAA, with a normal target that outlines would share. I'd call it large, without having read the lab's passes for this.</li>
+          <li><strong>Compressed textures</strong>, when a game's textures outgrow a phone's memory. <strong>Weighed on 8 December, at your comment: I'd leave it out, and do one small thing for it now.</strong> A low-poly game on a pack draws from palette pictures and a few ground textures: a 1,024-pixel square with its mips is about 5 MB uncompressed and a palette a fraction of that, so memory isn't short. Compression costs more than it saves here: phones take ASTC or ETC2 and most desktops BC, so each texture ships two or three times or is turned at load by a library in C++ (Basis Universal's), which saya would have to build for the page and for iOS; and compressed pixels differ by format, so a still would no longer mean the same everywhere (A6). The small thing: checkpoint 5's texture takes ready-made levels in a named format, not only pixels, so compressed data can be handed in later without a changed call. The device request already takes optional features.</li>
+          <li><strong>Particles by the thousand</strong>, moved on the GPU. <strong>Weighed on 8 December, at your comment: I'd leave moving them on the GPU out, since what a simple game needs is already here.</strong> Sprites placed on the CPU reach several thousand without strain: five thousand are 240 KB written a frame. <code>SpriteBatch</code> takes any size today, and checkpoint 4's <code>InstanceBatch</code> grows as needed. Moving them on the GPU, in a compute pass, earns its keep from tens of thousands up: heavy rain, snow, a swarm. Rain and snow can also be drawn with no state at all, each drop placed in the vertex shader from its number and the time. What a game's effects lack is an emitter (how many, how long each lives, how it moves and fades), which belongs with the layer above. If you'd like the count proven: a few thousand textured leaves in the walk at checkpoint 7, a small addition. Say so and I add it.</li>
           <li><strong>A held pointer on an iPad</strong>, which has a pointer lock of its own.</li>
-          <li><strong>wgpu 31</strong> (A14).</li>
         </ul>
         <h3 class="sub">Not planned</h3>
         <ul class="plain">
@@ -1161,7 +1188,7 @@ let bytes = saya_run::files::read("models/yard.glb").await?;</pre>
   </div>
 
   <footer class="foot">
-    <p>saya · its next parts · draft 2 of 8 December 2026: what the graphics library still needs for a small 3D game to be drawn and steered on it, in ten checkpoints built here and one on your Mac, written after reading saya at <code>v0.2.0</code>, Rubirium at <code>b6d131e</code> and the candidate libraries' pages on crates.io. Draft 1, of the same day, held every change to what Rubirium builds, planned Windows and Android, and asked for your Mac at six checkpoints; on your word, before your review, changes are now noted for Rubirium in a record, Windows and Android are for future consideration with the engine-lite layer, and your Mac is asked for once, at the end. Nothing is built. It's a proposal until approved.</p>
+    <p>saya · its next parts · draft 2 of 8 December 2026: what the graphics library still needs for a small 3D game to be drawn and steered on it, in eleven checkpoints built here and one on your Mac, written after reading saya at <code>v0.2.0</code>, Rubirium at <code>b6d131e</code> and the candidate libraries' pages on crates.io. Draft 1, of the same day, held every change to what Rubirium builds, planned Windows and Android, and asked for your Mac at six checkpoints; on your word, before your review, changes are now noted for Rubirium in a record, Windows and Android are for future consideration with the engine-lite layer, and your Mac is asked for once, at the end. On 8 December, by your comments: the walk's models come from a CC0 pack (A11), so files now come before the larger world's light (A15); wgpu is upgraded to 31 first (A14), as a release of its own before the rest (A13); the environment's setup is approved; and SSGI and SSR, compressed textures and particles on the GPU were weighed for this plan and left for later. Nothing is built. It's a proposal until approved.</p>
   </footer>
 </div>
 

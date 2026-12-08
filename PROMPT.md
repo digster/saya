@@ -45,3 +45,14 @@ Before I review the plan, make a few changes in it -
 ## 399. 2026-12-08
 
 i cant comment on the plan.
+
+## 400. 2026-12-08
+
+(Six comments on the plan's published copy, each sent to Claude.)
+
+- On A11's other way, "A CC0 pack throughout (Kenney's, Quaternius's)…": use this.
+- On "This cloud environment's setup" in what I need from you: consider it already approved.
+- On "SSGI and SSR" in other ideas: Evaluate this for the current plan.
+- On "Compressed textures" in other ideas: Evaluate this for the current plan.
+- On "Particles by the thousand, moved on the GPU" in other ideas: Evaluate this for the current plan.
+- On A14's other way, "Upgrade first, so the new code is written once, against 31": use this.
