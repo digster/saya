@@ -15,6 +15,12 @@
 //! the path the fix takes. Nothing saya draws uses indirect command buffers. It touches only the
 //! simulator, whose builds never ship, and only that one method. When wgpu is upgraded past the
 //! fix, delete this file and its call (`docs/upgrading-wgpu.md` says so).
+//!
+//! The device's class is taken from a device, never looked up by its name: the simulator's Metal
+//! driver, which holds it, is loaded only when the first device is made. An app has made one
+//! before saya runs (UIKit draws with Metal), but a bare program run in the simulator
+//! (`xcrun simctl spawn`, as `pnpm check:ios` runs the tests and `--check`) hasn't, and the first
+//! version of this looked the class up by name, found nothing there, and let the abort through.
 
 use std::ffi::{c_char, c_void};
 use std::sync::Once;
@@ -22,13 +28,21 @@ use std::sync::Once;
 // The Objective-C runtime, which every Apple platform links.
 #[link(name = "objc")]
 unsafe extern "C" {
-    fn objc_getClass(name: *const c_char) -> *mut c_void;
+    fn object_getClass(object: *mut c_void) -> *mut c_void;
+    fn objc_release(object: *mut c_void);
+    fn class_getName(class: *mut c_void) -> *const c_char;
     fn sel_registerName(name: *const c_char) -> *mut c_void;
     fn class_getInstanceMethod(class: *mut c_void, selector: *mut c_void) -> *mut c_void;
     fn method_setImplementation(
         method: *mut c_void,
         implementation: *const c_void,
     ) -> *const c_void;
+}
+
+// Metal, which wgpu links already: the system's default device, as wgpu makes it on iOS.
+#[link(name = "Metal", kind = "framework")]
+unsafe extern "C" {
+    fn MTLCreateSystemDefaultDevice() -> *mut c_void;
 }
 
 /// `-[MTLSimDevice newIndirectCommandBufferWithDescriptor:maxCommandCount:options:]` as it is
@@ -44,31 +58,45 @@ extern "C" fn no_indirect_command_buffer(
 }
 
 /// Makes the simulator's Metal device answer a request for an indirect command buffer with nil
-/// instead of aborting, once, before the first device is opened. Does nothing where the class or
-/// the method isn't there (another simulator, or one that has learned to say no).
+/// instead of aborting, once, before the first device is opened: on the class of the system's
+/// default device, made here (which loads the simulator's driver) and let go. Says so where there
+/// is no device, or no such method on it (a simulator that has learned to say no).
 pub(crate) fn refuse_indirect_command_buffers() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
-        // SAFETY: the runtime's own lookups, each result checked before it's used; the new
-        // implementation has the method's signature (self, _cmd, an object, two machine words)
-        // and returns an object, nil.
-        unsafe {
-            let class = objc_getClass(c"MTLSimDevice".as_ptr());
-            if class.is_null() {
+        // SAFETY: Metal's and the runtime's own calls, each result checked before it's used. The
+        // device is made with a +1 count (a create call), which `objc_release` gives back. The
+        // new implementation has the method's signature (self, _cmd, an object, two machine
+        // words) and returns an object, nil.
+        let patched = unsafe {
+            let device = MTLCreateSystemDefaultDevice();
+            if device.is_null() {
+                tracing::warn!(target: "saya:gpu", "the simulator offered no Metal device");
                 return;
             }
+            let class = object_getClass(device);
             let selector = sel_registerName(
                 c"newIndirectCommandBufferWithDescriptor:maxCommandCount:options:".as_ptr(),
             );
             let method = class_getInstanceMethod(class, selector);
-            if method.is_null() {
-                return;
+            let name = std::ffi::CStr::from_ptr(class_getName(class))
+                .to_string_lossy()
+                .into_owned();
+            if !method.is_null() {
+                method_setImplementation(method, no_indirect_command_buffer as *const c_void);
             }
-            method_setImplementation(method, no_indirect_command_buffer as *const c_void);
+            objc_release(device);
+            (name, !method.is_null())
+        };
+        match patched {
+            (name, true) => tracing::debug!(
+                target: "saya:gpu",
+                "{name} answers indirect command buffers with nil (wgpu#11209)"
+            ),
+            (name, false) => tracing::warn!(
+                target: "saya:gpu",
+                "{name} has no newIndirectCommandBufferWithDescriptor: to keep from aborting"
+            ),
         }
-        tracing::debug!(
-            target: "saya:gpu",
-            "the simulator's Metal device answers indirect command buffers with nil (wgpu#11209)"
-        );
     });
 }

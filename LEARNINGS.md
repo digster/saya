@@ -29,6 +29,13 @@ Rubirium (github.com/digster/rubirium, whose own LEARNINGS.md keeps them with th
   such a probe; then search wgpu's pull requests for a fix (here gfx-rs/wgpu#11209, merged after
   31.0.1). saya's stopgap, until a release carries the fix, makes that one simulator method answer
   nil (`saya-gfx/src/simulator.rs`).
+- **A private Metal class may not exist until the first device is made.** saya's first stopgap
+  looked up `MTLSimDevice` by name: the simulator's apps passed, since UIKit had made a Metal device
+  before saya ran, but the bare programs `pnpm check:ios` runs with `xcrun simctl spawn` still
+  aborted, as the simulator's driver, which holds the class, loads only with the first device, and
+  the lookup found nothing and gave up quietly. Take a class from an object
+  (`MTLCreateSystemDefaultDevice`, then `object_getClass`), never by name, and warn when a guard
+  finds nothing to guard.
 
 - **A key held across a lost device has to be pressed again for the new app.** The driver first
   let every key go on a restart, as the plan's edge case allowed; on headless Chromium, whose
