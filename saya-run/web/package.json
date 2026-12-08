@@ -1,6 +1,6 @@
 {
   "name": "@saya/run",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "saya's page runner, its script half: the canvas's size, the DOM's events, the animation frames and a lost device's restart, for a class saya-run's web_app! made; and the WebGPU fill a page runs before wgpu reads WebGPU.",
   "license": "MIT",
