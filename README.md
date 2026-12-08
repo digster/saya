@@ -35,7 +35,7 @@ How the parts fit, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 From a checkout at a release's tag:
 
 ```bash
-git clone --branch v0.2.0 https://github.com/digster/saya ~/lab/saya
+git clone --branch v0.3.0 https://github.com/digster/saya ~/lab/saya
 ```
 
 ```bash
@@ -47,7 +47,7 @@ node ~/lab/saya/saya-tools/bin/saya.js new ~/lab/orbit
 ```
 
 The project depends on saya by that tag (`saya-gfx = { git = "https://github.com/digster/saya",
-tag = "v0.2.0" }`, `"@saya/tools": "github:digster/saya#v0.2.0&path:/saya-tools"`), so it needs
+tag = "v0.3.0" }`, `"@saya/tools": "github:digster/saya#v0.3.0&path:/saya-tools"`), so it needs
 the checkout only to be made. [Getting started](saya-guide/1-getting-started.md) has the rest.
 
 ## Working on saya
@@ -93,10 +93,11 @@ move the version in `Cargo.toml`, `saya-run/web/package.json` and `saya-tools/pa
 `pnpm check:mac` and `pnpm check:ios`; commit; tag; push the tag. Projects move by changing their
 tags. A wgpu upgrade is a release of its own: [docs/upgrading-wgpu.md](docs/upgrading-wgpu.md).
 
-| Release  | What it holds                                                                                                                                    |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `v0.1.0` | The crates, packages, example, template and guide as Rubirium's graphics library plan built them, moved here at its checkpoint 8, on wgpu 30.0.2 |
-| `v0.2.0` | An app says what the pointer shows (`saya_run::Cursor`, `App::cursor`), and the window's runner shows it as the window's cursor                  |
+| Release  | What it holds                                                                                                                                                  |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v0.1.0` | The crates, packages, example, template and guide as Rubirium's graphics library plan built them, moved here at its checkpoint 8, on wgpu 30.0.2               |
+| `v0.2.0` | An app says what the pointer shows (`saya_run::Cursor`, `App::cursor`), and the window's runner shows it as the window's cursor                                |
+| `v0.3.0` | wgpu and naga at 31.0.1, saya's calls as they were ([docs/upgrading-wgpu.md](docs/upgrading-wgpu.md)); the iOS simulator kept from aborting on wgpu 31's probe |
 
 ## Licence
 
