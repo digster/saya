@@ -47,6 +47,21 @@ Rubirium (github.com/digster/rubirium, whose own LEARNINGS.md keeps them with th
   wrong picture with no error. A change that alters what a name holds says in the record which
   call replaces it (`position_normals()`) and that the hint's isn't it. Bytes cast for the GPU
   carry no type the layout is checked against.
+- **three's uvs run up a picture; WebGPU's and glTF's run down it.** The walk's sign drew upside
+  down: saya's shapes had copied three's uvs (v = 1 at the picture's top), which hold only because
+  three flips every picture as it uploads it. saya uploads rows as decoded, top row first, as
+  WebGPU samples v = 0 there and glTF writes its uvs, so the shapes take three's v turned over
+  (1 − v), places and normals still three's. Look at a picture with words on it before trusting a
+  uv: gravel or a palette hides a flip.
+- **The image crate costs a page far more than its two decoders.** With only `png` and `jpeg` on,
+  it added 446 KB to the walk's release module; png and zune-jpeg called directly (the decoders it
+  uses) added 257 KB (104 KB gzipped), its conversions between every colour type being the
+  difference. Measure a dependency in the release module (`saya build --release`, then
+  `gzip -9c … | wc -c`), with the call stubbed out once to see its share.
+- **A binary in the iOS simulator has no cargo round it.** `xcrun simctl spawn` runs a test binary
+  from the target folder with only the `SIMCTL_CHILD_`-prefixed environment passed through, so
+  `CARGO_MANIFEST_DIR` isn't set and nothing is beside the binary: `pnpm check:ios` gives each
+  crate's binaries `SAYA_ASSETS`, one crate at a time so each gets its own folder.
 - **A test that's meant to catch a mistake is run once with the mistake in.** The instances GPU
   test passed first time; drawing the mirrored copies with the upright pipeline, then dropping the
   cofactor matrix's sign, each failed it at the mirrored copy, so it holds what it says.

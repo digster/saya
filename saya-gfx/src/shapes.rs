@@ -8,6 +8,9 @@
 //! never the shape). The capsule is saya's own, since three's has changed its shape between
 //! releases. Each is computed in double precision as JavaScript does and stored as `f32`; every
 //! vertex is white until a project colours it ([`crate::mesh::Mesh::with_color`]).
+//!
+//! Their uvs are as WebGPU and glTF read a picture, (0, 0) at its top left and v down it: three's
+//! turned over (1 − v), since three flips every picture as it uploads it and saya flips none.
 
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
@@ -86,7 +89,7 @@ fn box_side(
             p[w] = depth / 2.0;
             let uv = [
                 (ix as f64 / grid_x as f64) as f32,
-                (1.0 - iy as f64 / grid_y as f64) as f32,
+                (iy as f64 / grid_y as f64) as f32,
             ];
             corners.push((p, uv));
         }
@@ -216,7 +219,8 @@ pub fn cuboid(width: f64, height: f64, depth: f64) -> Mesh {
 }
 
 /// three's `PlaneGeometry(width, depth, segments_x, segments_z)` lying on the ground: centred on
-/// the origin in the XZ plane, facing +Y, its uv 0 to 1 across (u along +X, v toward −Z).
+/// the origin in the XZ plane, facing +Y, its uv 0 to 1 across (u along +X, v along +Z: the
+/// picture's top at −Z, so stood up with a quarter turn about X it reads the right way up).
 pub fn plane(width: f64, depth: f64, segments_x: usize, segments_z: usize) -> Mesh {
     let (grid_x, grid_z) = (segments_x.max(1), segments_z.max(1));
     let mut vertices = Vec::with_capacity((grid_x + 1) * (grid_z + 1));
@@ -226,7 +230,7 @@ pub fn plane(width: f64, depth: f64, segments_x: usize, segments_z: usize) -> Me
             let x = ix as f64 * (width / grid_x as f64) - width / 2.0;
             let uv = [
                 (ix as f64 / grid_x as f64) as f32,
-                (1.0 - iz as f64 / grid_z as f64) as f32,
+                (iz as f64 / grid_z as f64) as f32,
             ];
             vertices.push(MeshVertex::new(to_f32([x, 0.0, z]), [0.0, 1.0, 0.0], uv));
         }
@@ -260,7 +264,7 @@ pub fn sphere(radius: f64, width_segments: usize, height_segments: usize) -> Mes
             vertices.push(MeshVertex::new(
                 to_f32(position),
                 to_f32(normalized(position)),
-                [(u + u_offset) as f32, (1.0 - v) as f32],
+                [(u + u_offset) as f32, v as f32],
             ));
         }
     }
@@ -303,7 +307,7 @@ pub fn cylinder(radius_top: f64, radius_bottom: f64, height: f64, radial_segment
             vertices.push(MeshVertex::new(
                 to_f32([radius * sin, -v * height + half, radius * cos]),
                 to_f32(normalized([sin, slope, cos])),
-                [u as f32, (1.0 - v) as f32],
+                [u as f32, v as f32],
             ));
         }
     }
@@ -330,7 +334,7 @@ pub fn cylinder(radius_top: f64, radius_bottom: f64, height: f64, radial_segment
             vertices.push(MeshVertex::new(
                 to_f32([radius * sin, half * sign, radius * cos]),
                 normal,
-                [(cos * 0.5 + 0.5) as f32, (sin * 0.5 * sign + 0.5) as f32],
+                [(cos * 0.5 + 0.5) as f32, (0.5 - sin * 0.5 * sign) as f32],
             ));
         }
         for ix in 0..columns as u32 {
@@ -354,7 +358,7 @@ pub fn cone(radius: f64, height: f64, radial_segments: usize) -> Mesh {
 /// A capsule: a cylinder `length` long along Y with a hemisphere of `radius` on each end, centred
 /// on the origin, `cap_segments` rings across each hemisphere (at least 1) and `radial_segments`
 /// round (at least 3), its seam at +Z as the cylinder's. Its normals are a sphere's over the ends
-/// and level along the side; v runs from 1 at the top pole to 0 at the bottom by distance along
+/// and level along the side; v runs from 0 at the top pole to 1 at the bottom by distance along
 /// its outline, so a texture isn't stretched over the ends.
 pub fn capsule(radius: f64, length: f64, cap_segments: usize, radial_segments: usize) -> Mesh {
     let (caps, columns) = (cap_segments.max(1), radial_segments.max(3));
@@ -390,7 +394,7 @@ pub fn capsule(radius: f64, length: f64, cap_segments: usize, radial_segments: u
             vertices.push(MeshVertex::new(
                 to_f32([radius * sin, y, radius * cos]),
                 to_f32(normalized([level * sin, up, level * cos])),
-                [u as f32, (1.0 - distance / total) as f32],
+                [u as f32, (distance / total) as f32],
             ));
         }
     }
@@ -584,7 +588,9 @@ mod tests {
         assert_eq!(box_mesh.vertices()[0].position, [0.5, 0.5, 0.5]);
         let flat = plane(2.0, 2.0, 1, 1);
         assert_eq!(flat.indices(), &[0, 2, 1, 2, 3, 1]);
-        assert_eq!(flat.vertices()[0].uv, [0.0, 1.0]);
+        // The picture's top left at the plane's −X, −Z corner.
+        assert_eq!(flat.vertices()[0].uv, [0.0, 0.0]);
+        assert_eq!(flat.vertices()[0].position, [-1.0, 0.0, -1.0]);
         // three's sphere: (width + 1) × (height + 1) corners, its poles' empty triangles left out.
         let ball = sphere(1.0, 8, 6);
         assert_eq!(ball.vertices().len(), 9 * 7);

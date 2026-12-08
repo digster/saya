@@ -214,8 +214,8 @@ fn the_camera_draws_only_the_things_it_may_see() {
     let (ahead, total) = driver.app().things_seen();
     assert_eq!(
         total,
-        look::SCATTERED_BOULDERS + look::SCATTERED_SHAPES,
-        "every thing scattered is kept"
+        look::SCATTERED_BOULDERS + look::SCATTERED_SHAPES + saya_walk::things::sign_parts().len(),
+        "every thing scattered, and the sign's wood, is kept"
     );
     assert!(
         ahead > 50 && (ahead as usize) < total * 2 / 3,

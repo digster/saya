@@ -1,4 +1,4 @@
-//! Models read from files (graphics library plan, checkpoint 5): saya's, the graphics library
+//! Models and pictures read from files (graphics library plan, checkpoint 5): saya's, the graphics library
 //! other projects build on (docs/plan/graphics-library-plan.html).
 //!
 //! Generic: nothing here knows about Rubirium, and no GPU is touched; the boundary test
@@ -11,6 +11,11 @@
 //!   when a project needs more of glTF.
 //! - [`normals`]: smooth normals worked out at load, for a model whose normals are its faces'
 //!   (three.js's `toCreasedNormals`, as the lab smoothed them).
+//! - `images`, behind the feature of its name (the additions plan, checkpoint 5): PNG and JPEG
+//!   decoded to RGBA pixels in Rust, so a window, a page and a phone get the same pixels from the
+//!   same bytes; saya-gfx's `texture` puts them on the GPU.
 
 pub mod glb;
+#[cfg(feature = "images")]
+pub mod images;
 pub mod normals;

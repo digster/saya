@@ -12,12 +12,13 @@
 import { WasmBuildError } from "./build.js";
 import { runIos } from "./ios.js";
 import { makeProject } from "./new.js";
-import { buildProject, readProject } from "./project.js";
+import { buildProject, copyAssets, readProject } from "./project.js";
 import { DEFAULT_PORT, serveProject } from "./serve.js";
 
 export const USAGE = `saya: a saya project's tools
 
-  saya build [dir] [--release]             build the page's module into web/pkg/
+  saya build [dir] [--release]             build the page's module into web/pkg/, and copy the
+                                           project's assets/ beside the page (web/assets/)
   saya serve [dir] [--release] [--port N] [--no-watch]
                                            build, serve the page at http://localhost:${DEFAULT_PORT}/,
                                            and rebuild and reload it on a save
@@ -127,6 +128,7 @@ export async function main(args) {
       console.log(
         `saya: built ${project.name} (${built.profile}) in ${built.durationMs} ms → ${project.pkgDir}`,
       );
+      if (copyAssets(project)) console.log(`saya: copied assets/ → ${project.webAssetsDir}`);
       return 0;
     }
     await serveProject(project, {

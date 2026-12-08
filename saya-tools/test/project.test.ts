@@ -1,10 +1,11 @@
 // @saya/tools/project: a project as cargo describes it, a member of a workspace or its own.
 
-import { readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parsePinnedVersion } from "../build.js";
-import { bindgenVersionOf, projectFrom, readProject } from "../project.js";
+import { bindgenVersionOf, copyAssets, projectFrom, readProject } from "../project.js";
 
 /** A test that runs cargo: its first call on a cold machine can take longer than Vitest's 5 s. */
 const CARGO_TIMEOUT = 60_000;
@@ -47,6 +48,8 @@ describe("a project", () => {
       targetDir: "/w/target",
       webDir: "/w/orbit/web",
       pkgDir: "/w/orbit/web/pkg",
+      assetsDir: "/w/orbit/assets",
+      webAssetsDir: "/w/orbit/web/assets",
     });
   });
 
@@ -76,4 +79,25 @@ describe("a project", () => {
     },
     CARGO_TIMEOUT,
   );
+
+  it("carries its assets beside its page, replacing what was there, dotfiles left behind", () => {
+    const root = mkdtempSync(join(tmpdir(), "saya-assets-"));
+    try {
+      const project = projectFrom(metadata([{ name: "orbit", dir: root }]), root);
+      expect(copyAssets(project)).toBe(false);
+      mkdirSync(join(root, "assets", "textures"), { recursive: true });
+      writeFileSync(join(root, "assets", "textures", "ground.jpg"), "jpeg");
+      writeFileSync(join(root, "assets", ".DS_Store"), "finder");
+      mkdirSync(join(root, "web", "assets"), { recursive: true });
+      writeFileSync(join(root, "web", "assets", "stale.png"), "old");
+      expect(copyAssets(project)).toBe(true);
+      expect(readFileSync(join(root, "web", "assets", "textures", "ground.jpg"), "utf8")).toBe(
+        "jpeg",
+      );
+      expect(existsSync(join(root, "web", "assets", "stale.png"))).toBe(false);
+      expect(existsSync(join(root, "web", "assets", ".DS_Store"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 });

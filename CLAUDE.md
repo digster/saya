@@ -131,6 +131,11 @@ same way, its header `saya_walk.h`, whose pad numbers its interface test also ho
 
 ## Assets
 
+A project's own files are in its `assets/` and read by name (`saya_run::files::read`): beside a
+window's binary or the crate's folder under cargo, fetched beside a page (`saya serve` mounts it,
+`saya build` copies it to `web/assets/`), copied into the iOS app's bundle
+(`ios/Config/copy-assets.sh`). The walk's pictures are drawn by `saya-walk/assets/pictures.py`.
+
 Whenever an asset is needed (an image, a texture, a 3D object): look for a free resource first, on
 any site whose licence allows it (CC0 libraries such as Poly Haven and ambientCG), or generate it by
 code, as the example's boulder is (`saya-example/assets/boulder.py`, a uv script). If you can't

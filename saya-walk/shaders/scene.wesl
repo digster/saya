@@ -91,6 +91,42 @@ fn things_vs(vertex: MeshIn, instance: Instance) -> VertexOut {
     return out;
 }
 
+/// A picture on a surface (the additions plan, checkpoint 5): the ground's gravel and the sign,
+/// read by name at the start (`src/pictures.rs`). Its colour is sRGB, which the texture's format
+/// turns to linear light as it's sampled.
+@group(1) @binding(0) var picture: texture_2d<f32>;
+@group(1) @binding(1) var picture_sampler: sampler;
+
+struct TexturedOut {
+    @builtin(position) clip: vec4f,
+    @location(0) world: vec3f,
+    @location(1) normal: vec3f,
+    /// rgb: the tint the picture's colour is multiplied by; a: the surface's roughness.
+    @location(2) color: vec4f,
+    @location(3) uv: vec2f,
+}
+
+/// A copy of a mesh with a picture on it, placed by its transform as the things are.
+@vertex
+fn textured_vs(vertex: MeshIn, instance: Instance) -> TexturedOut {
+    let model = instance_model(instance);
+    let world = (model * vec4f(vertex.position, 1.0)).xyz;
+    var out: TexturedOut;
+    out.clip = frame.view_proj * vec4f(world, 1.0);
+    out.world = world;
+    out.normal = transform_normal(model, vertex.normal);
+    out.color = vertex.color * instance.tint;
+    out.uv = vertex.uv;
+    return out;
+}
+
+@fragment
+fn textured_fs(input: TexturedOut) -> @location(0) vec4f {
+    let albedo = textureSample(picture, picture_sampler, input.uv).rgb * input.color.rgb;
+    let lit = lit_surface(input.world, normalize(input.normal), albedo, input.color.a, input.clip.xy);
+    return vec4f(lit, 0.0);
+}
+
 @fragment
 fn fs(input: VertexOut) -> @location(0) vec4f {
     let lit = lit_surface(input.world, normalize(input.normal), input.color.rgb, input.color.a, input.clip.xy);

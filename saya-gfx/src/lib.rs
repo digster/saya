@@ -27,6 +27,8 @@
 //!   frame.
 //! - [`far_cards`]: a model baked into an atlas of views from over its upper hemisphere, and the
 //!   maths that picks the view a far card shows.
+//! - [`texture`]: a picture's pixels on the GPU with their mip chain, as colour or data, or levels
+//!   made elsewhere in a named format; and the usual samplers (the additions plan, checkpoint 5).
 //! - [`capture`]: a frame drawn into a texture and read back as RGBA pixels, on the web and
 //!   natively alike. Tests and the visual stills are made from these, never from screenshots of
 //!   a canvas (a headless browser's software WebGPU never shows one).
@@ -52,6 +54,7 @@ pub mod shapes;
 pub mod sky_light;
 pub mod sprites;
 pub mod target;
+pub mod texture;
 pub mod timer;
 
 pub mod shaders {

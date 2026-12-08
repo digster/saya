@@ -90,6 +90,23 @@ with `.front_face(wgpu::FrontFace::Cw)`. A shadow pass that culls nothing needs 
 What's see-through draws furthest first (`back_to_front`). The walk's floor is 440 copies of six
 meshes, culled each frame (`saya-walk/src/things.rs`).
 
+## Pictures (`saya_assets::images`, `saya_gfx::texture`)
+
+saya-assets' `images` feature decodes a PNG or a JPEG to RGBA pixels in Rust, the same pixels on
+every host, so a still means the same everywhere (no browser's or UIKit's decoder, each with its
+own colours). `Texture::from_pixels` puts them on the GPU with their mip chain, made on the CPU:
+as `TextureUse::Color` (sRGB, its levels averaged in linear light and weighted by alpha, read back
+as linear light) or `TextureUse::Data` (a normal map, a mask: numbers averaged as numbers).
+`Texture::from_levels` takes levels made elsewhere in any format the device has, laid out in that
+format's blocks, so compressed data can be handed in without a changed call. `sampler` makes one
+from a `Sampling`: `LINEAR_REPEAT` for ground, `LINEAR_CLAMP` for a sign, `NEAREST_*` for pixel
+art, `.anisotropic(8)` for a floor seen edge on.
+
+A mesh's uv is as WebGPU and glTF read a picture: (0, 0) at its top left, v down it. saya's
+shapes give theirs that way (three's turned over, since three flips pictures as it uploads them);
+`with_uv_scale` repeats a picture across a mesh. The walk's ground and sign
+(`saya-walk/src/pictures.rs`) are read by name at its start, drawn on planes lit as the rest.
+
 ## Sprites (`saya_gfx::sprites`, `saya_gfx::blend`)
 
 A `SpriteBatch` is an instance buffer of `Sprite`s (place and size, light, colour: three `vec4`s),

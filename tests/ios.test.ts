@@ -1,4 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { appTestCommand } from "@saya/tools/ios";
 import { describe, expect, it } from "vitest";
@@ -61,4 +62,18 @@ describe("check:ios", () => {
       });
     }
   });
+
+  it.each([
+    ["example", EXAMPLE_PROJECT],
+    ["walk", WALK_PROJECT],
+  ])(
+    "the %s's app copies the project's assets/ into its bundle, by a script it runs",
+    (_, project) => {
+      const pbxproj = readFileSync(repo(`${project}/project.pbxproj`), "utf8");
+      expect(pbxproj).toContain('shellScript = "\\"$SRCROOT/Config/copy-assets.sh\\"\\n";');
+      expect(pbxproj).toContain("/* Copy the assets */,");
+      const script = repo(`${dirname(project)}/Config/copy-assets.sh`);
+      expect(statSync(script).mode & 0o111, "executable").not.toBe(0);
+    },
+  );
 });

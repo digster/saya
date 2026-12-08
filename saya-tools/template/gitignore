@@ -2,6 +2,8 @@
 /target/
 # The page's module, which `saya build` and `saya serve` write
 /web/pkg/
+# `saya build`'s copy of assets/ beside the page
+/web/assets/
 /node_modules/
 # The stills' failures (expected, actual and diff pictures)
 /test-results/

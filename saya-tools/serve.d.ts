@@ -8,6 +8,7 @@ export const DEFAULT_PORT: number;
 export const EVENTS_PATH: string;
 export const RELOAD_PATH: string;
 export const RUNNER_MOUNT: string;
+export const ASSETS_MOUNT: string;
 export const RELOAD_SCRIPT: string;
 
 export function contentType(path: string): string;

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  ASSETS_MOUNT,
   contentType,
   createPageServer,
   EVENTS_PATH,
@@ -71,12 +72,14 @@ describe("the page server", () => {
     made.push(root);
     mkdirSync(join(root, "web", "pkg"), { recursive: true });
     mkdirSync(join(root, "run"));
+    mkdirSync(join(root, "assets"));
     writeFileSync(join(root, "web", "index.html"), "<html><head></head><body>page</body></html>");
+    writeFileSync(join(root, "assets", "ground.jpg"), Buffer.from([0xff, 0xd8, 0xff]));
     writeFileSync(join(root, "web", "pkg", "orbit_bg.wasm"), Buffer.from([0, 97, 115, 109]));
     writeFileSync(join(root, "run", "runner.js"), "export {};");
     const page = createPageServer({
       dir: join(root, "web"),
-      mounts: { "/saya-run/": join(root, "run") },
+      mounts: { "/saya-run/": join(root, "run"), [ASSETS_MOUNT]: join(root, "assets") },
       reload,
     });
     servers.push(page);
@@ -92,6 +95,11 @@ describe("the page server", () => {
     const module = await fetch(`${base}/pkg/orbit_bg.wasm`);
     expect(module.headers.get("content-type")).toBe("application/wasm");
     expect((await fetch(`${base}/saya-run/runner.js`)).status).toBe(200);
+    // The project's files, beside the page where it fetches them by name.
+    const ground = await fetch(`${base}/assets/ground.jpg`);
+    expect(ground.headers.get("content-type")).toBe("image/jpeg");
+    expect([...new Uint8Array(await ground.arrayBuffer())]).toEqual([0xff, 0xd8, 0xff]);
+    expect((await fetch(`${base}/assets/../web/index.html`)).status).not.toBe(200);
     expect((await fetch(`${base}/missing.js`)).status).toBe(404);
     expect((await fetch(`${base}${RELOAD_PATH}`)).status).toBe(404);
   });

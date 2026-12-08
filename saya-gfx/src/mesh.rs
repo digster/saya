@@ -14,8 +14,9 @@ use wgpu::util::DeviceExt;
 use crate::shapes::PositionNormal;
 
 /// One vertex of a mesh: where it is and which way it faces (the mesh's own space), where it
-/// falls on a texture, and its colour (linear RGBA; what the alpha means is the shader's). 48
-/// bytes, at `@location(0)` to `@location(3)` of vertex buffer 0.
+/// falls on a picture (its uv: (0, 0) at the picture's top left, v down it, as WebGPU and glTF
+/// read one), and its colour (linear RGBA; what the alpha means is the shader's). 48 bytes, at
+/// `@location(0)` to `@location(3)` of vertex buffer 0.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub struct MeshVertex {
@@ -199,6 +200,15 @@ impl Mesh {
     pub fn with_color(mut self, color: [f32; 4]) -> Self {
         for vertex in &mut self.vertices {
             vertex.color = color;
+        }
+        self
+    }
+
+    /// Every vertex's uv multiplied by `scale`: a picture repeated that many times across the
+    /// mesh, as a ground tiles its gravel (with a repeating sampler).
+    pub fn with_uv_scale(mut self, scale: [f32; 2]) -> Self {
+        for vertex in &mut self.vertices {
+            vertex.uv = [vertex.uv[0] * scale[0], vertex.uv[1] * scale[1]];
         }
         self
     }
@@ -450,6 +460,13 @@ mod tests {
             assert!((Vec3::from(v.position) - sphere.centre).length() <= sphere.radius + 1e-6);
         }
         assert_eq!(Mesh::default().bounds().sphere().radius, 0.0);
+        let tiled = square().with_uv_scale([4.0, 2.0]);
+        assert!(tiled.vertices().iter().all(|v| v.uv == [0.0, 0.0]));
+        let with_uv = Mesh::from_triangles(
+            [MeshVertex::new([0.0; 3], [0.0, 1.0, 0.0], [0.5, 1.0])].repeat(3),
+        )
+        .with_uv_scale([4.0, 2.0]);
+        assert_eq!(with_uv.vertices()[0].uv, [2.0, 2.0]);
         assert!(
             mesh.with_color([0.5; 4])
                 .vertices()

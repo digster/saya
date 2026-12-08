@@ -1,15 +1,27 @@
 [package]
 name = "saya-assets"
-description = "Models read from files: a small binary glTF reader (one mesh, one primitive) and smooth normals worked out at load. Generic: no GPU, and nothing about Rubirium."
+description = "Models and pictures read from files: a small binary glTF reader (one mesh, one primitive), smooth normals worked out at load, and PNG and JPEG decoded to pixels behind `images`. Generic: no GPU, and nothing about Rubirium."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+# Pictures decoded in Rust (the additions plan, checkpoint 5, decision A6): PNG and JPEG to RGBA
+# pixels, the same on every host, so a still means the same everywhere. Off unless asked for: a
+# project without pictures carries no decoder in its page's module.
+[features]
+images = ["dep:png", "dep:zune-jpeg"]
+
 [dependencies]
 # The GLB's JSON chunk.
 serde_json.workspace = true
+# The two decoders the image crate itself uses, called directly: the image crate's conversions
+# between every colour type added 450 KB to the walk's page module (checkpoint 5).
+png = { version = "0.18.1", optional = true }
+zune-jpeg = { version = "0.5.15", default-features = false, features = ["std"], optional = true }
 
 [dev-dependencies]
 toml.workspace = true
+# The tests' encoders, to make pictures to decode.
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }

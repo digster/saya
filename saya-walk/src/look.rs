@@ -119,6 +119,28 @@ pub const SHAPE_COLORS: [[f32; 4]; 6] = [
     [0.36, 0.22, 0.48, 0.50],
 ];
 
+/// The ground (the additions plan, checkpoint 5): `assets/ground.jpg`, read by name at the start,
+/// repeated every this many metres across the floor, its colour multiplied by this tint (linear
+/// rgb) and its roughness (a).
+pub const GROUND_PICTURE: &str = "ground.jpg";
+pub const GROUND_TILE: f32 = 2.5;
+pub const GROUND_TINT: [f32; 4] = [0.78, 0.80, 0.84, 0.92];
+/// The anisotropic samples the ground's sampler may take, so the gravel stays sharp far off along
+/// the floor.
+pub const GROUND_ANISOTROPY: u16 = 8;
+
+/// The sign: `assets/sign.png`, read by name at the start, on a board where it stands (x, z), its
+/// picture's size (metres), how high its bottom edge is, and which way it faces: toward the
+/// opening place, so it's read from there.
+pub const SIGN_PICTURE: &str = "sign.png";
+pub const SIGN_AT: [f32; 2] = [2.8, 2.0];
+pub const SIGN_SIZE: [f32; 2] = [1.6, 0.8];
+pub const SIGN_HEIGHT: f32 = 1.0;
+/// The posts' and the board's colour (linear rgb) and roughness: dark wood.
+pub const SIGN_WOOD: [f32; 4] = [0.22, 0.13, 0.07, 0.8];
+/// Where nothing else is placed round it.
+pub const CLEAR_ROUND_SIGN: f32 = 1.6;
+
 /// The walker's stand-in, seen from the following camera and from above until checkpoint 10's
 /// figure: a capsule this wide (radius) and tall, its colour (linear rgb) and roughness.
 pub const STAND_IN_RADIUS: f32 = 0.28;

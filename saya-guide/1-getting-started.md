@@ -91,7 +91,7 @@ the crate's tests.
 | ----------- | ----------------------------------------------------------------------------------------------- |
 | `src/`      | The crate. `lib.rs` is the renderer (its device, passes and frame), `app.rs` the app every platform runs, `look.rs` every number that's a matter of taste, `scene.rs` the shapes |
 | `shaders/`  | Its WESL shaders, joined at build time (`build.rs`)                                             |
-| `assets/`   | The boulder's model, and the script that makes it                                               |
+| `assets/`   | The project's own files, read by name on every platform: the boulder's model and its script     |
 | `tests/`    | Its tests: the shaders, frames on a GPU, the C interface, the crate's boundary                 |
 | `web/`      | The page: `index.html` and `main.js`                                                            |
 | `ios/`      | The iOS app: its Xcode project, Swift, the C header, settings in `Config/`                      |

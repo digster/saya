@@ -4,7 +4,9 @@
 // A project's page has no build step: `web/index.html`, its own scripts, and the module the build
 // writes to `web/pkg/`. The page runner's script and the WebGPU fill (`@saya/run`) are served
 // beside it at `/saya-run/`, from the package itself, so a page imports `./saya-run/runner.js`
-// and nothing is copied. Files only, from localhost, never above a served folder.
+// and nothing is copied. The project's `assets/` is served at `/assets/`, where its page fetches
+// its files by name (the additions plan, checkpoint 5). Files only, from localhost, never above a
+// served folder.
 //
 // Watching, a save to the crate rebuilds the module and every open page reloads; a save to the
 // page's own files reloads it. Pages hear it over server-sent events (`/__saya/events`) through a
@@ -12,7 +14,7 @@
 // a failed build's errors over the page until the next good one. Not watching, pages are served
 // exactly as they are on disk.
 
-import { readFileSync, statSync, watch } from "node:fs";
+import { existsSync, readFileSync, statSync, watch } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { dirname, extname, join, normalize, relative, resolve, sep } from "node:path";
@@ -26,6 +28,8 @@ export const EVENTS_PATH = "/__saya/events";
 export const RELOAD_PATH = "/__saya/reload.js";
 /** Where `@saya/run`'s folder is served beside a page. */
 export const RUNNER_MOUNT = "/saya-run/";
+/** Where the project's `assets/` is served beside a page, as `saya build` copies it there. */
+export const ASSETS_MOUNT = "/assets/";
 
 /** The content type a file is served with; a module must be `application/wasm` to stream. */
 export function contentType(path) {
@@ -37,6 +41,8 @@ export function contentType(path) {
     ".json": "application/json",
     ".css": "text/css; charset=utf-8",
     ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
     ".glb": "model/gltf-binary",
   };
   return types[extname(path)] ?? "application/octet-stream";
@@ -210,7 +216,7 @@ export async function serveProject(
 
   const page = createPageServer({
     dir: project.webDir,
-    mounts: { [RUNNER_MOUNT]: runnerFolder() },
+    mounts: { [RUNNER_MOUNT]: runnerFolder(), [ASSETS_MOUNT]: project.assetsDir },
     reload: watching,
   });
   const listening = await page.listen(port, host);
@@ -248,6 +254,10 @@ export async function serveProject(
       if (rel && rel.split(sep)[0] !== "pkg") reloadPage.trigger();
     });
     stops.push(pageWatcher, { close: () => reloadPage.cancel() });
+    // So do its files: a picture saved again is fetched again.
+    if (existsSync(project.assetsDir)) {
+      stops.push(watch(project.assetsDir, { recursive: true }, () => reloadPage.trigger()));
+    }
   }
   return {
     port: listening,

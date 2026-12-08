@@ -24,6 +24,7 @@ pub mod input;
 pub mod look;
 pub mod model;
 mod motes;
+mod pictures;
 pub mod scene;
 mod sky;
 pub mod things;
@@ -165,7 +166,7 @@ pub struct FrameBlock {
 /// walk's pipelines passes: its own shaders, saya-gfx's and saya-post's, counted as wgpu counts
 /// them. The walk asks the device for this many rather than WebGPU's default of 16, as every saya
 /// project does (the iOS simulator's Metal offers 15); `tests/shaders.rs` holds it to its shaders.
-pub const INTER_STAGE_VARIABLES: u32 = 3;
+pub const INTER_STAGE_VARIABLES: u32 = 4;
 
 /// What the walk asks of the GPU: WebGPU's default limits, which every adapter offers, with the
 /// inter-stage variables cut to what its shaders use ([`INTER_STAGE_VARIABLES`]).
@@ -189,6 +190,8 @@ pub enum WalkError {
     Screen(String),
     /// A frame couldn't be read back.
     Capture(CaptureError),
+    /// A picture couldn't be read or decoded: its name, and why.
+    Picture(String),
 }
 
 impl std::fmt::Display for WalkError {
@@ -197,6 +200,7 @@ impl std::fmt::Display for WalkError {
             Self::Gpu(error) => error.fmt(f),
             Self::Screen(why) => write!(f, "the screen: {why}"),
             Self::Capture(error) => error.fmt(f),
+            Self::Picture(why) => write!(f, "a picture: {why}"),
         }
     }
 }
@@ -272,6 +276,8 @@ pub struct Walk {
     motes: motes::Motes,
     /// The things about the floor, copies of saya-gfx's meshes, and the walker's stand-in.
     things: things::Things,
+    /// The ground and the sign, pictures read by name at the start.
+    pictures: pictures::Pictures,
     /// Seconds of frames since the start, which the motes drift by.
     elapsed: f64,
     /// The post-processing's passes, and whether they run.
@@ -369,6 +375,7 @@ impl Walk {
         let cards = cards::Cards::new(&device, &queue, &frame_layout);
         let motes = motes::Motes::new(&device, &queue, &frame_layout);
         let things = things::Things::new(&device, &queue, &frame_layout, &shadow_layout);
+        let pictures = pictures::Pictures::load(&device, &queue, &frame_layout).await?;
         let mesh = scene::vertices();
         let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("scene"),
@@ -422,6 +429,7 @@ impl Walk {
             cards,
             motes,
             things,
+            pictures,
             elapsed: 0.0,
             post,
             output,
@@ -781,8 +789,10 @@ impl Walk {
             pass.set_pipeline(&self.scene_pipeline);
             pass.set_vertex_buffer(0, self.vertices.slice(..));
             pass.draw(0..self.vertex_count, 0..1);
-            // The things about the floor the camera may see, each kind in one call.
+            // The things about the floor the camera may see, each kind in one call, then the
+            // ground under them all and the sign.
             self.things.draw(&mut pass);
+            self.pictures.draw(&mut pass);
             // The far boulders' cards, then the motes over everything, glowing.
             self.cards.draw(&mut pass);
             self.motes.draw(&mut pass);

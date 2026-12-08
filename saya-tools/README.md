@@ -33,10 +33,14 @@ saya new ../orbit
 saya ios
 ```
 
-- `saya build [dir] [--release]` builds the project's library for the page into `web/pkg/`.
+- `saya build [dir] [--release]` builds the project's library for the page into `web/pkg/`, and
+  copies the project's `assets/` beside the page (`web/assets/`, dotfiles left behind), so `web/`
+  is the whole page to put on a server.
 - `saya serve [dir] [--release] [--port N] [--no-watch]` builds it, serves `web/` at
-  http://localhost:5180/ with `@saya/run` beside it at `/saya-run/`, and rebuilds and reloads every
-  open page on a save (a failed build shows cargo's errors over the page until the next good one).
+  http://localhost:5180/ with `@saya/run` beside it at `/saya-run/` and the project's `assets/` at
+  `/assets/` (where saya-run's `files::read` fetches a file by name), and rebuilds and reloads every
+  open page on a save (a failed build shows cargo's errors over the page until the next good one;
+  a save to an asset reloads it too).
   `--no-watch` serves the page exactly as it is on disk, as the stills want.
 - `saya new <dir> [--name N] [--local]` makes a project from saya's example (below).
 - `saya ios [dir] [--test]` builds the project's iOS app and opens it in a simulator, or runs its

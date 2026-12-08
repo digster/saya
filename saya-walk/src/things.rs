@@ -116,7 +116,7 @@ fn distance_to_segment(point: Vec2, a: Vec2, b: Vec2) -> f32 {
 }
 
 /// Whether a thing may stand at `at` on the floor: inside it, and clear of the box, the opening
-/// place, the way between and the far boulders.
+/// place, the way between, the sign and the far boulders.
 pub fn may_stand(at: Vec2) -> bool {
     let edge = scene::FLOOR_HALF - 0.6;
     let opening = Vec2::from(look::OPENING_AT);
@@ -124,6 +124,7 @@ pub fn may_stand(at: Vec2) -> bool {
         && at.y.abs() < edge
         && at.length() > look::CLEAR_ROUND_BOX
         && at.distance(opening) > look::CLEAR_ROUND_OPENING
+        && at.distance(Vec2::from(look::SIGN_AT)) > look::CLEAR_ROUND_SIGN
         && distance_to_segment(at, opening, Vec2::ZERO) > look::CLEAR_ALONG_THE_WAY
         && look::FAR_BOULDERS.iter().all(|&[x, z, size, _]| {
             at.distance(Vec2::new(x, z)) > size * look::CLEAR_ROUND_FAR_BOULDERS + 0.5
@@ -190,6 +191,52 @@ pub fn scatter() -> Vec<(Kind, Instance)> {
     things
 }
 
+/// Where the sign stands on the floor, turned to face the opening place: its own space's origin
+/// at its foot, its picture facing +Z.
+pub fn sign_place() -> Mat4 {
+    let at = Vec2::from(look::SIGN_AT);
+    let toward = Vec2::from(look::OPENING_AT) - at;
+    Mat4::from_translation(Vec3::new(at.x, 0.0, at.y))
+        * Mat4::from_rotation_y(toward.x.atan2(toward.y))
+}
+
+/// The sign's wood, as boxes among the things: the board behind its picture and two posts.
+pub fn sign_parts() -> Vec<(Kind, Instance)> {
+    let [width, height] = look::SIGN_SIZE;
+    let place = sign_place();
+    let part = |scale: Vec3, at: Vec3| {
+        Instance::new(
+            place * Mat4::from_translation(at) * Mat4::from_scale(scale),
+            look::SIGN_WOOD,
+        )
+    };
+    let post_height = look::SIGN_HEIGHT + height + 0.05;
+    let post_x = width / 2.0 - 0.15;
+    vec![
+        (
+            Kind::Box,
+            part(
+                Vec3::new(width + 0.1, height + 0.1, 0.05),
+                Vec3::new(0.0, look::SIGN_HEIGHT - 0.05, -0.03),
+            ),
+        ),
+        (
+            Kind::Box,
+            part(
+                Vec3::new(0.09, post_height, 0.09),
+                Vec3::new(-post_x, 0.0, -0.09),
+            ),
+        ),
+        (
+            Kind::Box,
+            part(
+                Vec3::new(0.09, post_height, 0.09),
+                Vec3::new(post_x, 0.0, -0.09),
+            ),
+        ),
+    ]
+}
+
 /// One kind's copies: its mesh, all of them, the batch the shadow pass draws (all, written once)
 /// and the one the scene pass draws (those the camera may see, written each frame, the upright
 /// first).
@@ -224,7 +271,8 @@ impl Things {
         frame_layout: &wgpu::BindGroupLayout,
         shadow_layout: &wgpu::BindGroupLayout,
     ) -> Self {
-        let scattered = scatter();
+        let mut scattered = scatter();
+        scattered.extend(sign_parts());
         let copies = Kind::ALL
             .iter()
             .map(|&kind| {
@@ -392,9 +440,23 @@ mod tests {
                 assert!(a.distance(*b) >= look::SCATTER_SPACING, "{a} and {b}");
             }
         }
-        // The opening view of the box, and the floor the walk's check reads, are clear.
+        // The opening view of the box, the floor the walk's check reads, and the sign, are clear.
         assert!(!may_stand(Vec2::new(-1.0, 3.0)));
         assert!(!may_stand(Vec2::from(look::OPENING_AT)));
+        assert!(!may_stand(Vec2::from(look::SIGN_AT)));
+    }
+
+    #[test]
+    fn the_sign_faces_the_opening_place() {
+        let facing = sign_place().transform_vector3(Vec3::Z);
+        let toward = Vec3::new(
+            look::OPENING_AT[0] - look::SIGN_AT[0],
+            0.0,
+            look::OPENING_AT[1] - look::SIGN_AT[1],
+        )
+        .normalize();
+        assert!(facing.dot(toward) > 0.9999, "{facing} against {toward}");
+        assert_eq!(sign_parts().len(), 3);
     }
 
     #[test]

@@ -182,3 +182,23 @@ test("a lost GPU device starts the walk again where the walker stood", async ({ 
   expect(walked(before, after)).toBeLessThan(1e-3);
   expect(Math.abs(after[3]! - before[3]!)).toBeLessThan(1e-4);
 });
+
+test("reads its pictures by name, fetched from assets/ beside the page", async ({ page }) => {
+  const fetched: string[] = [];
+  page.on("response", (response) => {
+    const path = new URL(response.url()).pathname;
+    if (path.startsWith("/assets/")) fetched.push(`${path} ${response.status()}`);
+  });
+  const { saya, errors } = await open(page, "/?offscreen");
+  expect(saya.ready).toBe(true);
+  expect(errors).toEqual([]);
+  expect(fetched.toSorted()).toEqual(["/assets/ground.jpg 200", "/assets/sign.png 200"]);
+});
+
+test("a picture missing from assets/ stops the walk, saying which", async ({ page }) => {
+  await page.route("**/assets/sign.png", (route) => route.fulfill({ status: 404, body: "" }));
+  const { saya } = await open(page, "/?offscreen");
+  expect(saya.ready).toBe(false);
+  expect(saya.error).toContain("sign.png");
+  expect(saya.error).toContain("HTTP 404");
+});

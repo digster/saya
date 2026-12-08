@@ -22,10 +22,13 @@
 //! - [`keys`]: a [`KeyEvent`]: which key by its place ([`Code`]), what it prints ([`Key`]),
 //!   whether it went down or up, and its [`Modifiers`], as every platform's keys are read.
 //! - [`pads`]: a [`Pad`] in the standard layout, as every platform's gamepads are read.
+//! - [`files`]: a project's own files by name from its `assets/` folder, wherever each platform
+//!   keeps it (the additions plan, checkpoint 5).
 
 pub mod app;
 pub mod drawing;
 pub mod driver;
+pub mod files;
 pub mod keys;
 pub mod pads;
 pub mod resolution;

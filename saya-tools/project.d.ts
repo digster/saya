@@ -17,6 +17,9 @@ export interface Project {
   /** The page (`web/`) and where its module is written (`web/pkg/`). */
   readonly webDir: string;
   readonly pkgDir: string;
+  /** The project's own files (`assets/`), and their copy beside the page (`web/assets/`). */
+  readonly assetsDir: string;
+  readonly webAssetsDir: string;
 }
 
 /** What `cargo metadata --no-deps` answers, as far as a project needs it. */
@@ -33,6 +36,8 @@ export interface CargoMetadata {
 export function projectFrom(metadata: CargoMetadata, dir: string): Project;
 export function readProject(dir: string): Project;
 export function bindgenVersionOf(project: Project): string | undefined;
+/** Copies `assets/` to `web/assets/` (dotfiles left behind); whether there was one to copy. */
+export function copyAssets(project: Project): boolean;
 export function buildProject(
   project: Project,
   options?: { readonly profile?: Profile; readonly stdio?: Stdio },

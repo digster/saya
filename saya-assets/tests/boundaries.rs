@@ -1,13 +1,23 @@
 //! Keeps saya-assets generic (graphics library plan, checkpoint 5).
 //!
 //! Reading a model is any project's need, natively and in a page, so the crate must never learn
-//! about Rubirium (no `rubi-` crate) and never touch a GPU: serde_json for the GLB's JSON is all
-//! it needs.
+//! about Rubirium (no `rubi-` crate) and never touch a GPU: serde_json for the GLB's JSON, and
+//! a PNG and a JPEG decoder for pictures where a project asks for them, are all it needs.
 
 use std::collections::BTreeSet;
 
 /// Allowed normal dependencies, with the reason each is safe.
-const ALLOWED: &[(&str, &str)] = &[("serde_json", "the GLB's JSON chunk")];
+const ALLOWED: &[(&str, &str)] = &[
+    ("serde_json", "the GLB's JSON chunk"),
+    (
+        "png",
+        "PNG decoded to pixels, behind `images` (the additions plan, A6)",
+    ),
+    (
+        "zune-jpeg",
+        "JPEG decoded to pixels, behind `images` (the additions plan, A6)",
+    ),
+];
 
 #[test]
 fn generic_dependencies_stay_on_the_allowlist() {

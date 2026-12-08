@@ -2,6 +2,29 @@
 
 The same app on three platforms, and what each does differently.
 
+## Files by name (`saya_run::files`)
+
+A project keeps its own files (pictures, models, levels) in `assets/` and reads one by the name it
+has there, the same call on every platform:
+
+```rust
+let bytes = saya_run::files::read("textures/ground.jpg").await?;
+let pixels = saya_assets::images::decode(&bytes)?;
+```
+
+- **A window** reads `assets/` beside its binary; run by cargo (`cargo run`, `cargo test`), the
+  crate's own `assets/`, which cargo names in `CARGO_MANIFEST_DIR`. `SAYA_ASSETS` names another
+  folder, ahead of both (`pnpm check:ios` gives a test run in the simulator its crate's this way).
+- **A page** fetches `assets/<name>` beside itself: `saya serve` serves the project's folder there,
+  and `saya build` copies it to `web/assets/` (which git ignores), so `web/` is the whole page.
+- **The iOS app**'s last build phase (`ios/Config/copy-assets.sh`) copies `assets/` into its
+  bundle, beside its binary.
+
+A name is a path inside the folder, its parts joined by `/`; one that would leave it (`..`, a
+leading `/`) is refused. A file that isn't there is an error naming it and where it was looked
+for (on a page, the fetch's status). Read files in the app's start, which is async on every
+platform, so the first frame has them. Dotfiles aren't copied.
+
 ## The desktop window
 
 `pnpm window` (`cargo run --` in the project). Metal on a Mac, Vulkan elsewhere: on Linux with no

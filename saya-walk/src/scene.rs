@@ -1,6 +1,7 @@
 //! The walk's scene, the example's on a wider floor: a rounded box (saya-gfx's, three's
-//! `RoundedBoxGeometry`) and a boulder read from a file (`model.rs`) standing on a square floor,
-//! each vertex carrying its surface's colour and roughness.
+//! `RoundedBoxGeometry`) and a boulder read from a file (`model.rs`), each vertex carrying its
+//! surface's colour and roughness. The floor they stand on is the textured ground
+//! (`src/pictures.rs`, the additions plan's checkpoint 5), [`FLOOR_HALF`] each way.
 //!
 //! The scene never moves, so it's one vertex buffer in world space and one draw.
 
@@ -18,8 +19,6 @@ pub const FLOOR_HALF: f32 = 15.0;
 
 /// The box's colour (linear) and roughness: a warm orange plastic.
 const BOX_COLOR: [f32; 4] = [0.80, 0.30, 0.08, 0.45];
-/// The floor's: a pale, matte grey.
-const FLOOR_COLOR: [f32; 4] = [0.55, 0.57, 0.60, 0.90];
 
 /// One vertex: where it is and which way it faces (world space), and its surface's colour
 /// (linear rgb) and roughness (a). Its WGSL twin is `VertexIn` in shaders/scene.wesl.
@@ -57,11 +56,10 @@ impl Vertex {
 }
 
 /// The scene's triangles, wound counter-clockwise from outside: the box standing on the floor
-/// (its base at y = 0), the boulder beside it, then the floor.
+/// (its base at y = 0), then the boulder beside it.
 pub fn vertices() -> Vec<Vertex> {
     let mut out = box_vertices();
     out.extend(boulder_vertices());
-    out.extend(floor_vertices());
     out
 }
 
@@ -97,25 +95,6 @@ pub fn boulder_vertices() -> Vec<Vertex> {
         .collect()
 }
 
-/// The floor: two triangles.
-pub fn floor_vertices() -> Vec<Vertex> {
-    let h = FLOOR_HALF;
-    let corner = |x: f32, z: f32| Vertex {
-        position: [x, 0.0, z],
-        normal: [0.0, 1.0, 0.0],
-        color: FLOOR_COLOR,
-    };
-    // Counter-clockwise seen from above (+Y).
-    vec![
-        corner(-h, -h),
-        corner(-h, h),
-        corner(h, h),
-        corner(-h, -h),
-        corner(h, h),
-        corner(h, -h),
-    ]
-}
-
 /// The radius of a sphere at the origin round everything that casts or catches a shadow: the
 /// floor's corners, with room to spare.
 pub fn radius() -> f32 {
@@ -128,7 +107,7 @@ mod tests {
 
     #[test]
     fn the_box_stands_on_the_floor_inside_it() {
-        let (box_part, floor) = (box_vertices(), floor_vertices());
+        let box_part = box_vertices();
         let lowest = box_part
             .iter()
             .map(|v| v.position[1])
@@ -140,15 +119,6 @@ mod tests {
         for v in &box_part {
             assert!(v.position[0].abs() <= BOX_SIZE / 2.0 + 1e-5);
             assert!(v.position[2].abs() <= BOX_SIZE / 2.0 + 1e-5);
-        }
-        assert!(floor.iter().all(|v| v.position[1] == 0.0));
-    }
-
-    #[test]
-    fn the_floor_faces_up_and_winds_counter_clockwise_from_above() {
-        for tri in floor_vertices().chunks_exact(3) {
-            let [a, b, c] = [tri[0], tri[1], tri[2]].map(|v| glam::Vec3::from(v.position));
-            assert!((b - a).cross(c - a).y > 0.0);
         }
     }
 

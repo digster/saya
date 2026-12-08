@@ -18,6 +18,7 @@
 
 /* Begin PBXFileReference section */
 		35205BE293488B988912F934 /* build-rust.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "build-rust.sh"; sourceTree = "<group>"; };
+		5A7A0C0FA55E7500000C0001 /* copy-assets.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "copy-assets.sh"; sourceTree = "<group>"; };
 		36CBD9785D752561ED578A34 /* SayaWalk.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SayaWalk.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		6B88F1B7D71D8CCB5C1D04AE /* SayaWalk.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = SayaWalk.xcconfig; sourceTree = "<group>"; };
 		659B838233E3D2B8C714F238 /* SayaWalkUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SayaWalkUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -69,6 +70,7 @@
 			children = (
 				6B88F1B7D71D8CCB5C1D04AE /* SayaWalk.xcconfig */,
 				35205BE293488B988912F934 /* build-rust.sh */,
+				5A7A0C0FA55E7500000C0001 /* copy-assets.sh */,
 			);
 			path = Config;
 			sourceTree = "<group>";
@@ -93,6 +95,7 @@
 				469B44ECB44042217E8CF226 /* Sources */,
 				001CAF980078F03E7F5B6657 /* Frameworks */,
 				B994E2BF6E57496348959C99 /* Resources */,
+				5A7A0C0FA55E7500000C0002 /* Copy the assets */,
 			);
 			buildRules = (
 			);
@@ -202,6 +205,26 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "\"$SRCROOT/Config/build-rust.sh\"\n";
+			showEnvVarsInLog = 0;
+		};
+		5A7A0C0FA55E7500000C0002 /* Copy the assets */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Copy the assets";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/Config/copy-assets.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
 /* End PBXShellScriptBuildPhase section */

@@ -109,10 +109,15 @@ function check(): void {
     run({ command: "xcrun", args: ["simctl", "bootstatus", simulator.udid, "-b"] });
   }
   // A GPU test that finds no adapter passes elsewhere; in the simulator that would hide a failure.
-  const spawn = (binary: string, ...args: string[]): Command => ({
+  // A binary spawned in the simulator has no cargo round it to say where its crate's files are
+  // (saya-run's `files::read`), so it's told: the crate's `assets/`, on the Mac's disk.
+  const spawn = (crate: string, binary: string, ...args: string[]): Command => ({
     command: "xcrun",
     args: ["simctl", "spawn", simulator.udid, binary, ...args],
-    env: { SIMCTL_CHILD_SAYA_REQUIRE_GPU: "1" },
+    env: {
+      SIMCTL_CHILD_SAYA_REQUIRE_GPU: "1",
+      SIMCTL_CHILD_SAYA_ASSETS: join(process.cwd(), crate, "assets"),
+    },
   });
   const results: { name: string; ok: boolean }[] = [];
   const step = (name: string, body: () => boolean) => {
@@ -130,17 +135,28 @@ function check(): void {
   const captures = mkdtempSync(join(tmpdir(), "saya-check-ios-"));
   try {
     step("The example's and the walk's C interfaces' tests, in the simulator", () => {
-      const crates = SIMULATOR_TESTS.flatMap(({ crate, test }) => ["-p", crate, "--test", test]);
-      const binaries = testExecutables(
-        read({
-          command: "cargo",
-          args: ["test", ...crates, ...target, "--no-run", "--message-format=json"],
-        }),
-      );
-      if (binaries.length !== SIMULATOR_TESTS.length) {
-        throw new Error(`built ${binaries.length} test binaries, not ${SIMULATOR_TESTS.length}`);
-      }
-      return binaries.map((binary) => run(spawn(binary))).every(Boolean);
+      // One crate at a time, so each binary is run with its own crate's files.
+      return SIMULATOR_TESTS.map(({ crate, test }) => {
+        const binaries = testExecutables(
+          read({
+            command: "cargo",
+            args: [
+              "test",
+              "-p",
+              crate,
+              "--test",
+              test,
+              ...target,
+              "--no-run",
+              "--message-format=json",
+            ],
+          }),
+        );
+        if (binaries.length !== 1) {
+          throw new Error(`built ${binaries.length} test binaries for ${crate}'s ${test}, not 1`);
+        }
+        return run(spawn(crate, binaries[0]!));
+      }).every(Boolean);
     });
     // The example's command line without a window, built for the simulator.
     const example = join(targetDir, SIMULATOR_TARGET, "debug", "saya-example");
@@ -149,14 +165,14 @@ function check(): void {
       args: ["build", "-p", "saya-example", "--bin", "saya-example", ...target],
     });
     step("The example, every pipeline in the simulator (saya-example --check)", () =>
-      built ? run(spawn(example, "--check")) : false,
+      built ? run(spawn("saya-example", example, "--check")) : false,
     );
     step(`The example, a ${EXAMPLE_CAPTURE.size} frame, the simulator's against the Mac's`, () => {
       const sim = join(captures, "example-simulator.png");
       const mac = join(captures, "example-mac.png");
       return (
         built &&
-        run(spawn(example, "--capture", sim, "--size", EXAMPLE_CAPTURE.size)) &&
+        run(spawn("saya-example", example, "--capture", sim, "--size", EXAMPLE_CAPTURE.size)) &&
         run(cargoExample("--capture", mac, "--size", EXAMPLE_CAPTURE.size)) &&
         run(cargoExample("--compare", sim, mac, "--tolerance", EXAMPLE_CAPTURE.tolerance))
       );
@@ -176,7 +192,7 @@ function check(): void {
         command: "cargo",
         args: ["build", "-p", "saya-walk", "--bin", "saya-walk", ...target],
       })
-        ? run(spawn(walk, "--check"))
+        ? run(spawn("saya-walk", walk, "--check"))
         : false,
     );
     step("The walk's app, its UI tests (saya-walk/ios/, xcodebuild test)", () =>

@@ -6,8 +6,8 @@
 // lockfile and target folder are rather than assuming them.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { cpSync, existsSync, readFileSync, rmSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
 import { buildWasm, lockedVersion } from "./build.js";
 
 /**
@@ -34,6 +34,10 @@ export function projectFrom(metadata, dir) {
     targetDir: metadata.target_directory,
     webDir: join(root, "web"),
     pkgDir: join(root, "web", "pkg"),
+    // The project's own files, read by name (saya-run's `files::read`; the additions plan,
+    // checkpoint 5): served beside the page by `saya serve`, copied there by `saya build`.
+    assetsDir: join(root, "assets"),
+    webAssetsDir: join(root, "web", "assets"),
   };
 }
 
@@ -56,6 +60,21 @@ export function readProject(dir) {
 export function bindgenVersionOf(project) {
   if (!existsSync(project.lockfile)) return undefined;
   return lockedVersion(readFileSync(project.lockfile, "utf8"), "wasm-bindgen");
+}
+
+/**
+ * Copies the project's `assets/` beside its page, to `web/assets/`, where the page fetches its
+ * files by name: what was there is replaced, and a dotfile is left behind. Whether it copied (a
+ * project without the folder has nothing to carry).
+ */
+export function copyAssets(project) {
+  if (!existsSync(project.assetsDir)) return false;
+  rmSync(project.webAssetsDir, { recursive: true, force: true });
+  cpSync(project.assetsDir, project.webAssetsDir, {
+    recursive: true,
+    filter: (source) => !basename(source).startsWith("."),
+  });
+  return true;
 }
 
 /** Builds the project's library into its page's module, `web/pkg/<artifact>.js`. */

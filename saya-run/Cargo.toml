@@ -39,7 +39,7 @@ png = { version = "0.18.1", optional = true }
 wasm-bindgen = { workspace = true, optional = true }
 wasm-bindgen-futures = { workspace = true, optional = true }
 js-sys = { workspace = true, optional = true }
-web-sys = { workspace = true, features = ["HtmlCanvasElement"], optional = true }
+web-sys = { workspace = true, features = ["HtmlCanvasElement", "Window", "Response"], optional = true }
 
 # Natively a start, a restart and a capture's read-back are waited for on the calling thread.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
