@@ -35,6 +35,10 @@ const STILLS: readonly { readonly name: string; readonly query: string }[] = [
   { name: "facets", query: "facets=on" },
   // Where the walk opens with B's boxes (checkpoint 9): every copy the camera keeps, boxed.
   { name: "boxes", query: "boxes=on" },
+  // The figure walking its loop (checkpoint 10), at two fixed times of it: at the start, and
+  // 1.4 seconds on, mid-stride and further round.
+  { name: "figure-start", query: "at=-6,5.5&turn=-5&pitch=-7" },
+  { name: "figure-later", query: "at=-6,5.5&turn=-5&pitch=-7&time=1.4" },
 ];
 
 test.use({ viewport: SIZE, deviceScaleFactor: 1 });

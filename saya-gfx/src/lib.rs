@@ -15,6 +15,8 @@
 //!   cone and a capsule), as three.js builds them.
 //! - [`instances`]: many copies of a mesh, each with a transform and a tint, drawn in one call;
 //!   the upright before the mirrored, what's see-through back to front, and culling.
+//! - [`skin`]: rigged meshes' copies, each vertex's joints and weights, and every figure's joints'
+//!   matrices in one buffer (the additions plan, checkpoint 10).
 //! - [`target`]: the textures a frame draws into besides the screen: a depth buffer, and a
 //!   scene's light and depth with the copies of both that see-through surfaces read, at one
 //!   sample a pixel or four (MSAA, the additions plan, checkpoint 8).
@@ -57,6 +59,7 @@ pub mod screen;
 pub mod settle;
 pub mod shadow;
 pub mod shapes;
+pub mod skin;
 pub mod sky_light;
 pub mod sprites;
 pub mod target;

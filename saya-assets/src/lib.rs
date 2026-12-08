@@ -16,11 +16,14 @@
 //!   same bytes; saya-gfx's `texture` puts them on the GPU.
 //! - `scenes`, behind the feature of its name (the additions plan, checkpoint 6): whole glTF
 //!   files, their nodes, meshes of several primitives, materials and textures, read with the gltf
-//!   crate and whatever they name beside themselves read through the project's own `read`.
+//!   crate and whatever they name beside themselves read through the project's own `read`; and
+//!   `rigs` with it (checkpoint 10), their skins and clips, and a clip's pose at a time.
 
 pub mod glb;
 #[cfg(feature = "images")]
 pub mod images;
 pub mod normals;
+#[cfg(feature = "scenes")]
+pub mod rigs;
 #[cfg(feature = "scenes")]
 pub mod scenes;

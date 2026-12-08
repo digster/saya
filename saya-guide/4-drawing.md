@@ -239,6 +239,27 @@ transform, `sphere` for three great circles); `Lines` writes them with the camer
 not TRAA's jittered one) and draws them in the same pass, a pixel wide, over everything. The walk
 draws every kept copy's box with them (B).
 
+## Rigged models (`saya_assets::rigs`, `saya_gfx::skin`)
+
+A glTF file read whole brings its skins and clips. A clip's pose at a time gives every node's
+place; a skin's joints' matrices in that pose move each vertex bound to them:
+
+```rust
+let clip = scene.clip("walk").unwrap();
+let world = clip.pose(&scene, time % clip.duration).world(&scene);
+matrices.extend(scene.skins[0].joint_matrices(&world)); // this figure's, after the others'
+copies.push(SkinnedInstance::new(place, [1.0; 4], first_joint, joint_count));
+```
+
+Write every figure's matrices end to end into one `JointBuffer` (a storage buffer, bound with
+`JointBuffer::layout_entry`) and their copies into an `InstanceBatch<SkinnedInstance>`; bind the
+mesh's `SkinBuffer` (its vertices' joints and weights, vertex buffer 2) and draw the batch: a
+hundred figures are one call. In the shader, saya-wgsl's `skin` reads the copy and the vertex, and
+`skin_matrix` blends the four joints' matrices the shader reads from its own binding; a shadow
+pass does the same with positions alone. A skinned mesh's own node's transform is ignored, as
+glTF has it: the copy's transform places the whole figure. Blending one clip into another is for
+the layer above saya.
+
 ## Sprites (`saya_gfx::sprites`, `saya_gfx::blend`)
 
 A `SpriteBatch` is an instance buffer of `Sprite`s (place and size, light, colour: three `vec4`s),

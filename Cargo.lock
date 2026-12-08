@@ -2079,6 +2079,7 @@ dependencies = [
  "fontdue",
  "glam",
  "pollster",
+ "saya-assets",
  "saya-wgsl",
  "toml",
  "tracing",

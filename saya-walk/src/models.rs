@@ -44,7 +44,7 @@ thread_local! {
 }
 
 /// The file named `name`, read whole: from what's kept if it's been read before.
-async fn read_scene(name: &str) -> Result<Rc<Scene>, WalkError> {
+pub(crate) async fn read_scene(name: &str) -> Result<Rc<Scene>, WalkError> {
     if let Some(scene) = READ.with(|read| read.borrow().1.get(name).cloned()) {
         return Ok(scene);
     }
@@ -113,7 +113,7 @@ pub struct Models {
 }
 
 /// The sampling a file's texture asks for: its filter, and its u wrap for both axes.
-fn sampling_of(texture: &scenes::Texture) -> Sampling {
+pub(crate) fn sampling_of(texture: &scenes::Texture) -> Sampling {
     Sampling {
         filter: if texture.mag == scenes::Filter::Nearest {
             Filter::Nearest
@@ -130,7 +130,7 @@ fn sampling_of(texture: &scenes::Texture) -> Sampling {
 }
 
 /// How a file's material is seen.
-fn seen_of(material: &scenes::Material) -> Seen {
+pub(crate) fn seen_of(material: &scenes::Material) -> Seen {
     match (material.alpha, material.double_sided) {
         (Alpha::Blend, _) => Seen::Blended,
         (_, true) => Seen::BothSides,
@@ -139,7 +139,7 @@ fn seen_of(material: &scenes::Material) -> Seen {
 }
 
 /// A file's material as the walk's block: its colour, glow, roughness, cut-off and blending.
-fn block_of(material: &scenes::Material) -> MaterialBlock {
+pub(crate) fn block_of(material: &scenes::Material) -> MaterialBlock {
     let cutoff = match material.alpha {
         Alpha::Mask(cutoff) => cutoff.max(1e-3),
         _ => 0.0,
@@ -158,7 +158,7 @@ fn block_of(material: &scenes::Material) -> MaterialBlock {
 }
 
 /// `primitive` as a mesh, its uvs moved by `uv` (its base colour texture's transform).
-fn mesh_of(primitive: &scenes::Primitive, uv: scenes::UvTransform) -> Mesh {
+pub(crate) fn mesh_of(primitive: &scenes::Primitive, uv: scenes::UvTransform) -> Mesh {
     let vertices = (0..primitive.positions.len())
         .map(|i| MeshVertex {
             position: primitive.positions[i],

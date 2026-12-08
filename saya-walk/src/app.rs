@@ -169,16 +169,18 @@ impl App for Walk {
             view: self.view(),
             facets: self.facets(),
             boxes: self.boxes(),
+            time: Some(self.elapsed()),
             ..*options
         }
     }
 }
 
 /// Reads `--no-post`, `--at x,z`, `--turn degrees`, `--pitch degrees`, `--view name`,
-/// `--facets`, `--boxes` and `--antialias name` (the window's), or `post=off`, `at=x,z`,
-/// `turn=degrees`, `pitch=degrees`, `view=name`, `facets=on`, `boxes=on` and `antialias=name`
-/// (the page's query, already split), into the options. A turn is to the left of facing −Z; a pitch up; a view `first`,
-/// `follow` or `above`; antialiasing `msaa`, `traa` or `off`.
+/// `--facets`, `--boxes`, `--antialias name`, `--figures n` and `--time seconds` (the window's),
+/// or `post=off`, `at=x,z`, `turn=degrees`, `pitch=degrees`, `view=name`, `facets=on`,
+/// `boxes=on`, `antialias=name`, `figures=n` and `time=seconds` (the page's query, already
+/// split), into the options. A turn is to the left of facing −Z; a pitch up; a view `first`,
+/// `follow` or `above`; antialiasing `msaa`, `traa` or `off`; figures on the loop up to 1000.
 fn options_from<'a>(
     words: impl Iterator<Item = (&'a str, Option<&'a str>)>,
 ) -> Result<Options, String> {
@@ -201,11 +203,28 @@ fn options_from<'a>(
                 options.view = WalkView::named(text)
                     .ok_or_else(|| format!("a view is first, follow or above, not {text}"))?;
             }
+            ("figures", Some(text)) => {
+                options.figures = text
+                    .trim()
+                    .parse()
+                    .ok()
+                    .filter(|&n: &usize| n <= 1000)
+                    .ok_or_else(|| format!("figures are a count up to 1000, not {text}"))?;
+            }
+            ("time", Some(text)) => {
+                options.time = Some(
+                    text.trim()
+                        .parse::<f64>()
+                        .ok()
+                        .filter(|t| t.is_finite() && *t >= 0.0)
+                        .ok_or_else(|| format!("a time is seconds, not {text}"))?,
+                );
+            }
             ("antialias", Some(text)) => {
                 options.antialias = Antialias::named(text)
                     .ok_or_else(|| format!("antialiasing is msaa, traa or off, not {text}"))?;
             }
-            ("at" | "turn" | "pitch" | "view" | "antialias", None) => {
+            ("at" | "turn" | "pitch" | "view" | "antialias" | "figures" | "time", None) => {
                 return Err(format!("--{name} needs a value"));
             }
             ("offscreen", _) => {}
@@ -246,7 +265,8 @@ mod window {
     impl WindowApp for Walk {
         const NAME: &'static str = "saya-walk";
         const USAGE: &'static str = "[--no-post] [--at x,z] [--turn degrees] [--pitch degrees] \
-             [--view first|follow|above] [--facets] [--boxes] [--antialias msaa|traa|off]";
+             [--view first|follow|above] [--facets] [--boxes] [--antialias msaa|traa|off] \
+             [--figures n] [--time seconds]";
         const TITLE: &'static str = env!("CARGO_PKG_NAME");
         const HINT: &'static str = "Click to look round with the mouse, W A S D to walk, Shift to \
                                     run, a gamepad's sticks, V for another view, G for facets, B \
@@ -262,7 +282,13 @@ mod window {
             while let Some(arg) = args.next() {
                 let takes = matches!(
                     arg.as_str(),
-                    "--at" | "--turn" | "--pitch" | "--view" | "--antialias"
+                    "--at"
+                        | "--turn"
+                        | "--pitch"
+                        | "--view"
+                        | "--antialias"
+                        | "--figures"
+                        | "--time"
                 );
                 let value = takes.then(|| args.next()).flatten();
                 words.push((arg.as_str(), value.map(String::as_str)));
@@ -369,6 +395,10 @@ mod tests {
         assert!(words(&[("--facets", None)]).unwrap().facets);
         assert_eq!(page.antialias, Antialias::Msaa, "MSAA unless asked");
         assert!(!page.boxes);
+        assert_eq!(page.figures, look::FIGURES);
+        assert_eq!(page.time, None);
+        let many = words(&[("figures", Some("100")), ("time", Some("1.25"))]).unwrap();
+        assert_eq!((many.figures, many.time), (100, Some(1.25)));
         assert!(words(&[("boxes", Some("on"))]).unwrap().boxes);
         assert!(words(&[("--boxes", None)]).unwrap().boxes);
         assert_eq!(
@@ -404,6 +434,8 @@ mod tests {
                 .unwrap_err()
                 .contains("fxaa")
         );
+        assert!(words(&[("figures", Some("lots"))]).is_err());
+        assert!(words(&[("time", Some("-1"))]).is_err());
         assert!(
             words(&[("--antialias", None)])
                 .unwrap_err()

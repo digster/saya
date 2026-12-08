@@ -29,6 +29,8 @@ required-features = ["text"]
 
 [dev-dependencies]
 saya-wgsl.workspace = true
+# The skinning test reads Khronos's rigged samples whole (tests/skin.rs).
+saya-assets = { workspace = true, features = ["scenes"] }
 toml.workspace = true
 # Blocks on the adapter and device in the GPU test (tests/timer.rs), as rubi-native does.
 pollster = "0.4.0"

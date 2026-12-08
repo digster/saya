@@ -13,3 +13,13 @@ there says:
 | `SimpleMeshes/glTF/SimpleMeshes.gltf`, `SimpleMeshes.bin` | © 2017, Public. CC0 1.0. Marco Hutter           |
 | `Triangle/glTF-Embedded/Triangle.gltf`                | © 2017, Public. CC0 1.0. Marco Hutter               |
 | `TriangleWithoutIndices/glTF-Embedded/TriangleWithoutIndices.gltf` | © 2017, Public. CC0 1.0. Marco Hutter  |
+| `SimpleSkin/glTF-Embedded/SimpleSkin.gltf`             | © 2017, Public. CC0 1.0. Marco Hutter               |
+
+And for the tests of its rigs (the additions plan, checkpoint 10), two under the Creative Commons
+Attribution 4.0 International licence (https://creativecommons.org/licenses/by/4.0/legalcode),
+as each one's README there says, credited here as it asks:
+
+| File                                    | Legal, from its README                                   |
+| --------------------------------------- | -------------------------------------------------------- |
+| `RiggedSimple/glTF-Binary/RiggedSimple.glb` | © 2017, Cesium. CC BY 4.0. "RiggedSimple" by Cesium, from the Khronos Group's glTF Sample Assets |
+| `RiggedFigure/glTF-Binary/RiggedFigure.glb` | © 2017, Cesium. CC BY 4.0. "RiggedFigure" by Cesium, from the Khronos Group's glTF Sample Assets |

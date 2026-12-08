@@ -10,8 +10,9 @@
 //!   cards' hemi-octahedral map, MaterialX's Perlin noise, AgX tone mapping, instances placed by a
 //!   transform (`transforms`, the additions plan's checkpoint 4), and for a larger world
 //!   (checkpoint 7) a directional light's cascades (`shadows::cascaded_lit`), a spot light, fog by
-//!   distance and height (`fog`) and flat facets (`facets`). A renderer's shaders import
-//!   them from `package::wgsl::<module>`, and one library module imports another as `super::`.
+//!   distance and height (`fog`) and flat facets (`facets`), and rigged meshes' skinning (`skin`,
+//!   checkpoint 10). A renderer's shaders import them from `package::wgsl::<module>`, and one
+//!   library module imports another as `super::`.
 //! - [`join`]: joins a renderer's WESL shaders with the library, and any library a project adds
 //!   ([`join::Library`]), into finished WGSL, once per set of switches. A crate's build script is
 //!   one call, [`join::build`], so the GPU (and the browser) only ever sees plain WGSL.
@@ -39,6 +40,7 @@ pub const LIBRARY: &[(&str, &str)] = &[
     ("lights", include_str!("../shaders/lights.wesl")),
     ("noise", include_str!("../shaders/noise.wesl")),
     ("shadows", include_str!("../shaders/shadows.wesl")),
+    ("skin", include_str!("../shaders/skin.wesl")),
     ("sky_light", include_str!("../shaders/sky_light.wesl")),
     ("tonemap", include_str!("../shaders/tonemap.wesl")),
     ("transforms", include_str!("../shaders/transforms.wesl")),

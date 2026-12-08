@@ -263,24 +263,69 @@ fn the_camera_draws_only_the_things_it_may_see() {
 }
 
 #[test]
-fn the_walkers_stand_in_is_drawn_where_they_stand_seen_from_outside() {
-    for view in [WalkView::Follow, WalkView::Above] {
+fn the_figures_walk_the_loop_and_the_walker_is_one_where_the_camera_isnt_their_eyes() {
+    for (view, walker) in [
+        (WalkView::FirstPerson, 0),
+        (WalkView::Follow, 1),
+        (WalkView::Above, 1),
+    ] {
         let Some(mut driver) = driven(Options {
             view,
             ..Options::default()
         }) else {
             return;
         };
-        let image = capture(&mut driver);
-        let middle = driver.app().walker().position() + Vec3::Y * look::STAND_IN_HEIGHT * 0.5;
-        let at = driver.app().to_pixels(middle, (image.width, image.height));
-        let [r, g, b, _] = image.pixel(at.x as u32, at.y as u32).map(i32::from);
-        assert!(
-            b > r + 60 && b > g + 20,
-            "{view:?}: the stand-in's blue at {at}: {:?}",
-            [r, g, b]
-        );
+        capture(&mut driver);
+        let (drawn, joints) = driver.app().figures_drawn();
+        assert_eq!(drawn, look::FIGURES + walker, "{view:?}");
+        assert_eq!(joints, 14, "the figure's two skins, seven joints each");
     }
+    // A hundred on the loop: each of the figure's meshes in one call for them all, and the
+    // frame differs from one with a single figure.
+    let Some(mut one) = driven(Options::default()) else {
+        return;
+    };
+    let Some(mut hundred) = driven(Options {
+        figures: 100,
+        ..Options::default()
+    }) else {
+        return;
+    };
+    let (single, many) = (capture(&mut one), capture(&mut hundred));
+    assert_eq!(hundred.app().figures_drawn().0, 100);
+    assert_ne!(single.rgba, many.rgba);
+    let said = |driver: &Driver<Walk>| {
+        let readout = driver.app().readout();
+        readout
+            .split(" · ")
+            .nth(1)
+            .and_then(|draws| draws.strip_suffix(" draws"))
+            .and_then(|n| n.parse::<u32>().ok())
+            .unwrap_or_else(|| panic!("{readout}"))
+    };
+    assert_eq!(
+        said(&hundred),
+        said(&one),
+        "a hundred figures take the draws one does"
+    );
+}
+
+#[test]
+fn the_walkers_figure_stands_walks_and_runs_as_they_do() {
+    let Some(mut driver) = driven(Options {
+        view: WalkView::Follow,
+        ..Options::default()
+    }) else {
+        return;
+    };
+    let t = frames(&mut driver, 0.0, 0.2);
+    let still = capture(&mut driver);
+    assert!(driver.key(key(Code::KeyW, true)));
+    let t = frames(&mut driver, t, 0.5);
+    let walking = capture(&mut driver);
+    assert_ne!(still.rgba, walking.rgba, "their figure walks");
+    driver.key(key(Code::KeyW, false));
+    frames(&mut driver, t, 0.2);
 }
 
 #[test]

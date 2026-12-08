@@ -17,6 +17,7 @@ import package::wgsl::fog::{fog_amount, fogged};
 import package::wgsl::facets::facet_normal;
 import package::wgsl::sky_light::{sh_irradiance, sky_diffuse, sky_specular};
 import package::wgsl::transforms::{Instance, instance_model, transform_normal};
+import package::wgsl::skin::{SkinVertex, SkinnedInstance, skin_matrix, skinned_model};
 
 struct Frame {
     /// World to clip space: the camera's projection (jittered, for TRAA) times its view.
@@ -136,6 +137,33 @@ struct TexturedOut {
 @vertex
 fn textured_vs(vertex: MeshIn, instance: Instance) -> TexturedOut {
     let model = instance_model(instance);
+    let world = (model * vec4f(vertex.position, 1.0)).xyz;
+    var out: TexturedOut;
+    out.clip = frame.view_proj * vec4f(world, 1.0);
+    out.world = world;
+    out.normal = transform_normal(model, vertex.normal);
+    out.color = vertex.color * instance.tint;
+    out.uv = vertex.uv;
+    return out;
+}
+
+/// The figures' joints' matrices (saya-gfx's `JointBuffer`, `src/figures.rs`), every figure's end
+/// to end: group 2 beside a material's group 1.
+@group(2) @binding(0) var<storage, read> joints: array<mat4x4f>;
+
+/// A copy of a figure's mesh (the additions plan, checkpoint 10): each vertex moved by its joints
+/// (saya-wgsl's `skin`), then placed by the copy's transform, and textured as a material is.
+@vertex
+fn skinned_vs(vertex: MeshIn, instance: SkinnedInstance, skin: SkinVertex) -> TexturedOut {
+    let first = instance.joints.x;
+    let bind = skin_matrix(
+        joints[first + skin.joints.x],
+        joints[first + skin.joints.y],
+        joints[first + skin.joints.z],
+        joints[first + skin.joints.w],
+        skin.weights,
+    );
+    let model = skinned_model(instance) * bind;
     let world = (model * vec4f(vertex.position, 1.0)).xyz;
     var out: TexturedOut;
     out.clip = frame.view_proj * vec4f(world, 1.0);

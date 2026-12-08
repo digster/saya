@@ -23,6 +23,7 @@
 
 mod app;
 mod cards;
+pub mod figures;
 pub mod input;
 pub mod leaves;
 pub mod look;
@@ -92,6 +93,11 @@ pub struct Options {
     pub antialias: Antialias,
     /// Whether the box of every copy the camera keeps is drawn (B turns it on and off).
     pub boxes: bool,
+    /// How many figures walk the yard's loop.
+    pub figures: usize,
+    /// Seconds into the walk's time it starts at (the figures' loop, the leaves, the motes): none,
+    /// 0.
+    pub time: Option<f64>,
 }
 
 /// How the walk smooths the edges of what it draws (the additions plan, checkpoint 8).
@@ -176,6 +182,8 @@ impl Default for Options {
             facets: false,
             antialias: Antialias::Msaa,
             boxes: false,
+            figures: look::FIGURES,
+            time: None,
         }
     }
 }
@@ -359,6 +367,13 @@ pub struct Walk {
     /// Kenney's models, read whole by name at the start, and the pipelines every material is
     /// drawn with.
     models: models::Models,
+    /// The figures: Kenney's rigged character, walking the loop and standing for the walker
+    /// where the camera isn't their eyes; how many walk the loop; the walker's speed in the last
+    /// step, and how far their own figure is into its clip.
+    figures: figures::Figures,
+    figure_count: usize,
+    walker_speed: f32,
+    walker_clip: f64,
     material_pipelines: materials::Pipelines,
     /// The falling leaves, placed every frame, and the draws and triangles they took last.
     leaves: leaves::Leaves,
@@ -503,6 +518,15 @@ impl Walk {
         .await?;
         let copies = yard_copies(&models);
         models.place(&copies);
+        let figures = figures::Figures::load(
+            &device,
+            &queue,
+            &frame_layout,
+            &material_layout,
+            &shadow_layout,
+            samples,
+        )
+        .await?;
         let mesh = scene::vertices();
         let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("scene"),
@@ -567,11 +591,15 @@ impl Walk {
             pictures,
             models,
             material_pipelines,
+            figures,
+            figure_count: options.figures,
+            walker_speed: 0.0,
+            walker_clip: 0.0,
             leaves,
             leaves_drawn: Cell::new((0, 0)),
             cascades: Vec::new(),
             facets: options.facets,
-            elapsed: 0.0,
+            elapsed: options.time.filter(|t| t.is_finite()).unwrap_or(0.0),
             post,
             output,
             antialias: options.antialias,
@@ -633,6 +661,28 @@ impl Walk {
     /// Whether surfaces are drawn as facets.
     pub fn facets(&self) -> bool {
         self.facets
+    }
+
+    /// What the walker's own figure is doing, by how fast they went.
+    fn walker_gait(&self) -> figures::Gait {
+        if self.walker_speed >= look::FIGURE_RUNS_FROM {
+            figures::Gait::Sprint
+        } else if self.walker_speed >= look::FIGURE_WALKS_FROM {
+            figures::Gait::Walk
+        } else {
+            figures::Gait::Idle
+        }
+    }
+
+    /// The figures the last frame or capture drew, the walker's own among them where it's seen,
+    /// and the joints' matrices each has.
+    pub fn figures_drawn(&self) -> (usize, usize) {
+        (self.figures.count(), self.figures.joints_per_figure())
+    }
+
+    /// Seconds into the walk's time: the figures' loop, the leaves and the motes go by it.
+    pub fn elapsed(&self) -> f64 {
+        self.elapsed
     }
 
     /// Whether the box of every copy the camera keeps is drawn.
@@ -724,7 +774,6 @@ impl Walk {
         }
         self.step(dt_sec);
         self.elapsed += f64::from(dt_sec.max(0.0));
-        self.motes.update(&self.queue, self.elapsed);
         let Some(screen) = &self.screen else {
             return Ok(());
         };
@@ -812,9 +861,23 @@ impl Walk {
             .map(|cascade| Frustum::from_view_proj(cascade.view_proj))
             .collect();
         let at = self.walker.position();
-        let stand_in = (self.view != View::FirstPerson).then_some(at);
         self.things
-            .update(&self.device, &self.queue, &frustum, &boxes, stand_in);
+            .update(&self.device, &self.queue, &frustum, &boxes);
+        // The figures walking the loop, and the walker's own where the camera isn't their eyes.
+        let mut figures: Vec<figures::Figure> = (0..self.figure_count)
+            .map(|i| figures::on_the_loop(i, self.figure_count, self.elapsed))
+            .collect();
+        if self.view != View::FirstPerson {
+            figures.push(figures::Figure {
+                at,
+                // Facing +Z turned to the walker's own way, −Z at a turn of 0.
+                facing: self.walker.yaw() + std::f32::consts::PI,
+                gait: self.walker_gait(),
+                time: self.walker_clip as f32,
+            });
+        }
+        self.figures.update(&self.device, &self.queue, &figures);
+        self.motes.update(&self.queue, self.elapsed);
         self.models
             .update(&self.device, &self.queue, &frustum, camera.eye, &boxes);
         self.leaves.update(
@@ -892,9 +955,16 @@ impl Walk {
         } else {
             look::WALK_SPEED
         };
+        let before = self.walker.position();
         self.walker.walk(step.way, speed * dt);
         self.walker
             .set_position(within_bounds(self.walker.position()));
+        // How fast they went, and their figure's clip played at a pace to match: the walk's at
+        // the figures' own speed, faster as they go faster.
+        if dt > 0.0 {
+            self.walker_speed = self.walker.position().distance(before) / dt;
+        }
+        self.walker_clip += f64::from(dt * (self.walker_speed / look::FIGURE_SPEED).max(1.0));
         // The following camera stays behind the walker, easing after them.
         self.follow.turn(self.walker.yaw() - self.follow.yaw(), 0.0);
         self.follow.update(self.walker.position(), dt);
@@ -1034,6 +1104,7 @@ impl Walk {
             draws += 1;
             draws += self.things.draw_shadows(&mut pass, layer);
             draws += self.models.draw_shadows(&mut pass, layer);
+            draws += self.figures.draw_shadows(&mut pass);
         }
 
         // The sky behind, then the scene, lit by the sun and the sky, into the HDR light.
@@ -1065,6 +1136,8 @@ impl Walk {
             // models part by part, then the ground under them all and the sign.
             draws += self.things.draw(&mut pass);
             draws += self.models.draw_opaque(&mut pass, &self.material_pipelines);
+            // The figures, skinned, each mesh of theirs in one call.
+            draws += self.figures.draw(&mut pass);
             draws += self.pictures.draw(&mut pass, &self.material_pipelines);
             // The far boulders' cards, then the motes over everything, glowing.
             draws += self.cards.draw(&mut pass);

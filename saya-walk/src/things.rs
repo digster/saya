@@ -1,8 +1,8 @@
 //! Things about the floor (the additions plan, checkpoint 4; the pack's models since checkpoint
 //! 6): several hundred copies of the boulder, each with a place of its own, drawn through
 //! saya-gfx's instance batches, and where Kenney's models are planted ([`scatter`]), which
-//! `src/models.rs` draws. saya-gfx's own box makes the sign's wood, and its capsule stands in for
-//! the walker where the camera isn't their eyes.
+//! `src/models.rs` draws. saya-gfx's own box makes the sign's wood. (Its capsule stood in for the
+//! walker until checkpoint 10's figure, `src/figures.rs`.)
 //!
 //! Where everything stands is worked out once, from a seed, the same on every platform: clear of
 //! the box, the opening place, the way between them, the sign, the town and the far boulders, and
@@ -17,7 +17,7 @@ use saya_gfx::instances::{Instance, InstanceBatch, cull, upright_first};
 use saya_gfx::lines::LineList;
 use saya_gfx::mesh::{Bounds, Mesh, MeshBuffers, MeshVertex};
 use saya_gfx::pipeline::{PipelineBuilder, shader};
-use saya_gfx::shapes::{capsule, cuboid};
+use saya_gfx::shapes::cuboid;
 use saya_gfx::target::DEPTH_FORMAT;
 use saya_post::HDR_FORMAT;
 use saya_view::Frustum;
@@ -99,7 +99,7 @@ fn behind_the_opening_place() -> Vec2 {
 
 /// Whether a thing may stand at `at` on the floor, keeping `room` round it: inside the floor, and
 /// clear of the box, the opening place, the way between, the way back to where the following
-/// camera stands, the sign, the town, the lamp and the far boulders.
+/// camera stands, the sign, the town, the lamp, the figures' loop and the far boulders.
 pub fn may_stand(at: Vec2, room: f32) -> bool {
     let edge = scene::FLOOR_HALF - 0.6 - room;
     let opening = Vec2::from(look::OPENING_AT);
@@ -110,6 +110,8 @@ pub fn may_stand(at: Vec2, room: f32) -> bool {
         && at.distance(Vec2::from(look::SIGN_AT)) > look::CLEAR_ROUND_SIGN + room
         && at.distance(Vec2::from(look::TOWN_AT)) > look::CLEAR_ROUND_TOWN + room
         && at.distance(Vec2::from(look::LAMP_AT)) > look::CLEAR_ROUND_LAMP + room
+        && (at.distance(Vec2::from(look::FIGURE_LOOP_CENTRE)) - look::FIGURE_LOOP_RADIUS).abs()
+            > look::CLEAR_ALONG_THE_LOOP + room
         && distance_to_segment(at, opening, Vec2::ZERO) > look::CLEAR_ALONG_THE_WAY + room
         && distance_to_segment(at, opening, behind_the_opening_place())
             > look::CLEAR_ALONG_THE_WAY + room
@@ -268,15 +270,13 @@ struct Copies {
     upright: u32,
 }
 
-/// The things about the floor, and the walker's stand-in.
+/// The things about the floor.
 pub struct Things {
     copies: Vec<Copies>,
-    stand_in_mesh: MeshBuffers,
-    stand_in: InstanceBatch<Instance>,
     upright_pipeline: wgpu::RenderPipeline,
     mirrored_pipeline: wgpu::RenderPipeline,
     shadow_pipeline: wgpu::RenderPipeline,
-    /// The copies the scene pass draws now, the stand-in left out.
+    /// The copies the scene pass draws now.
     seen: u32,
     /// The copies the cascades' maps draw now, all together.
     cast: u32,
@@ -320,15 +320,6 @@ impl Things {
                 }
             })
             .collect();
-        let stand_in_mesh = capsule(
-            f64::from(look::STAND_IN_RADIUS),
-            f64::from(look::STAND_IN_HEIGHT - 2.0 * look::STAND_IN_RADIUS),
-            6,
-            16,
-        )
-        .transformed(Mat4::from_translation(
-            Vec3::Y * look::STAND_IN_HEIGHT / 2.0,
-        ));
         let scene_module = shader(device, "things", shaders::SCENE);
         let builder = PipelineBuilder::new("things", &scene_module)
             .groups(&[frame_layout])
@@ -340,8 +331,6 @@ impl Things {
         let shadow_module = shader(device, "things shadow", shaders::SHADOW);
         Self {
             copies,
-            stand_in_mesh: MeshBuffers::new(device, "stand-in", &stand_in_mesh),
-            stand_in: InstanceBatch::new(device, "stand-in", 1),
             upright_pipeline: builder.build(device),
             mirrored_pipeline: builder.front_face(wgpu::FrontFace::Cw).build(device),
             // Nothing culled, as the scene's own shadow pipeline: a face turned from the light
@@ -357,15 +346,13 @@ impl Things {
     }
 
     /// Keeps the copies `frustum` may see for the scene pass and those each of the sun's
-    /// cascades may hold (by its box, `cascades`), and stands the walker's stand-in at `stand_in`
-    /// (none: not drawn).
+    /// cascades may hold (by its box, `cascades`).
     pub fn update(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         frustum: &Frustum,
         cascades: &[Frustum],
-        stand_in: Option<Vec3>,
     ) {
         self.seen = 0;
         self.cast = 0;
@@ -394,11 +381,6 @@ impl Things {
                 self.cast += cast.len() as u32;
             }
         }
-        let figure: Vec<Instance> = stand_in
-            .map(|at| Instance::new(Mat4::from_translation(at), look::STAND_IN_COLOR))
-            .into_iter()
-            .collect();
-        self.stand_in.write(device, queue, &figure);
         tracing::trace!(
             "{} of {} things in view: {:?}",
             self.seen,
@@ -410,7 +392,7 @@ impl Things {
         );
     }
 
-    /// Draws the copies the camera may see, and the stand-in, into the scene pass (whose group 0
+    /// Draws the copies the camera may see into the scene pass (whose group 0
     /// is the frame's).
     pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>) -> u32 {
         let mut draws = 0;
@@ -421,7 +403,6 @@ impl Things {
                 .draw_range(pass, &copies.mesh, 0..copies.upright)
                 .0;
         }
-        draws += self.stand_in.draw(pass, &self.stand_in_mesh).0;
         pass.set_pipeline(&self.mirrored_pipeline);
         for copies in &self.copies {
             draws += copies
@@ -432,7 +413,7 @@ impl Things {
         draws
     }
 
-    /// Draws the copies cascade `cascade`'s map may hold, and the stand-in, into it; returns the
+    /// Draws the copies cascade `cascade`'s map may hold into it; returns the
     /// draws.
     pub fn draw_shadows(&self, pass: &mut wgpu::RenderPass<'_>, cascade: usize) -> u32 {
         pass.set_pipeline(&self.shadow_pipeline);
@@ -442,7 +423,7 @@ impl Things {
                 draws += shadow.draw(pass, &copies.mesh).0;
             }
         }
-        draws + self.stand_in.draw(pass, &self.stand_in_mesh).0
+        draws
     }
 
     /// Adds the box of every copy the camera may see now (its mesh's box, placed as it is) to

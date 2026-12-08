@@ -21,17 +21,21 @@
 //!   reference, for the renderer to apply.
 //! - Textures: an image (PNG or JPEG, decoded by [`crate::images`]) and its sampler's filters and
 //!   wraps.
-//! - Nodes: their names, local transforms, parents and children, meshes, and custom properties
-//!   (`extras`, as their JSON text, for whoever reads them later), and each one's place in the
-//!   world under the file's default scene.
+//! - Nodes: their names, local transforms (as a matrix and as their parts), parents and children,
+//!   meshes, skins, and custom properties (`extras`, as their JSON text, for whoever reads them
+//!   later), and each one's place in the world under the file's default scene.
+//! - Skins (their joints and inverse bind matrices; a primitive's first set of joints and weights)
+//!   and clips (translation, rotation and scale channels, linear, stepped or cubic), since the
+//!   additions plan's checkpoint 10: [`crate::rigs`] poses them. Morph targets aren't read.
 //! - A required extension saya doesn't read (Draco or meshopt compression, Basis textures) refuses
-//!   the whole file; one only used is ignored. Skins and animations are read at checkpoint 10.
+//!   the whole file; one only used is ignored.
 
 use std::collections::HashMap;
 use std::future::Future;
 use std::sync::Arc;
 
 use crate::images::{self, Pixels};
+use crate::rigs::{self, Clip, Skin, Trs};
 
 /// A matrix in glTF's order: four columns of four.
 pub type Matrix = [[f32; 4]; 4];
@@ -77,6 +81,9 @@ pub struct Scene {
     /// Each image's file name, where it's a file beside this one (a pack's palette): what a
     /// renderer shares one texture by. None for one inside the file or a data URI.
     pub image_names: Vec<Option<String>>,
+    /// Its skins and its clips (the additions plan, checkpoint 10; [`crate::rigs`]).
+    pub skins: Vec<Skin>,
+    pub clips: Vec<Clip>,
 }
 
 impl Scene {
@@ -97,6 +104,11 @@ impl Scene {
     /// The node named `name`, if one is.
     pub fn node(&self, name: &str) -> Option<&Node> {
         self.nodes.iter().find(|n| n.name.as_deref() == Some(name))
+    }
+
+    /// The clip named `name`, if one is.
+    pub fn clip(&self, name: &str) -> Option<&Clip> {
+        self.clips.iter().find(|c| c.name.as_deref() == Some(name))
     }
 
     /// The box round every placed mesh, in the world: (smallest corner, largest), or none for a
@@ -134,12 +146,16 @@ pub struct Node {
     pub name: Option<String>,
     pub parent: Option<usize>,
     pub children: Vec<usize>,
-    /// Its transform relative to its parent.
+    /// Its transform relative to its parent, and the same as its parts, which a clip moves.
     pub local: Matrix,
+    pub rest: Trs,
     /// Its place in the world under the default scene (its parents' transforms and its own); its
     /// own alone if the default scene doesn't hold it.
     pub world: Matrix,
     pub mesh: Option<usize>,
+    /// The skin its mesh is bound by, by index into [`Scene::skins`]: where it's set, the mesh is
+    /// placed by its joints, and this node's own transform is ignored.
+    pub skin: Option<usize>,
     /// Its custom properties, as their JSON text: kept for a project to read (a trigger, a spawn
     /// point, a door's key).
     pub extras: Option<String>,
@@ -161,6 +177,10 @@ pub struct Primitive {
     pub uvs: Vec<[f32; 2]>,
     /// The first colour set, linear RGBA (white where it has none).
     pub colors: Vec<[f32; 4]>,
+    /// Where it's skinned: each vertex's four joints (into its skin's joint list) and their
+    /// weights, summing to 1. Empty where it isn't.
+    pub joints: Vec<[u16; 4]>,
+    pub weights: Vec<[f32; 4]>,
     /// Three a triangle, wound counter-clockwise from its front.
     pub indices: Vec<u32>,
     /// Its material, by index into [`Scene::materials`]; none for glTF's default.
@@ -544,6 +564,10 @@ where
         .collect();
 
     let materials = gltf.materials().map(material).collect();
+    let skins = rigs::read_skins(&gltf, |b| buffers.get(b.index()).map(Vec::as_slice))
+        .map_err(SceneError::Broken)?;
+    let clips = rigs::read_clips(&gltf, |b| buffers.get(b.index()).map(Vec::as_slice))
+        .map_err(SceneError::Broken)?;
 
     let get = |buffer: gltf::Buffer| buffers.get(buffer.index()).map(Vec::as_slice);
     let mut meshes = Vec::new();
@@ -567,14 +591,23 @@ where
 
     let mut nodes: Vec<Node> = gltf
         .nodes()
-        .map(|node| Node {
-            name: node.name().map(str::to_owned),
-            parent: None,
-            children: node.children().map(|c| c.index()).collect(),
-            local: node.transform().matrix(),
-            world: node.transform().matrix(),
-            mesh: node.mesh().map(|m| m.index()),
-            extras: node.extras().as_ref().map(|raw| raw.get().to_owned()),
+        .map(|node| {
+            let (translation, rotation, scale) = node.transform().decomposed();
+            Node {
+                name: node.name().map(str::to_owned),
+                parent: None,
+                children: node.children().map(|c| c.index()).collect(),
+                local: node.transform().matrix(),
+                rest: Trs {
+                    translation,
+                    rotation,
+                    scale,
+                },
+                world: node.transform().matrix(),
+                mesh: node.mesh().map(|m| m.index()),
+                skin: node.skin().map(|s| s.index()),
+                extras: node.extras().as_ref().map(|raw| raw.get().to_owned()),
+            }
         })
         .collect();
     for index in 0..nodes.len() {
@@ -608,6 +641,8 @@ where
         textures,
         images: decoded,
         image_names,
+        skins,
+        clips,
     })
 }
 
@@ -728,9 +763,31 @@ where
         .read_indices()
         .map(|i| i.into_u32().collect())
         .unwrap_or_else(|| (0..count as u32).collect());
+    // A skinned primitive's first set of joints and weights; the weights made to sum to 1.
+    let joints: Vec<[u16; 4]> = reader
+        .read_joints(0)
+        .map(|j| j.into_u16().collect())
+        .unwrap_or_default();
+    let weights: Vec<[f32; 4]> = reader
+        .read_weights(0)
+        .map(|w| {
+            w.into_f32()
+                .map(|w| {
+                    let sum: f32 = w.iter().sum();
+                    if sum > 0.0 {
+                        w.map(|v| v / sum)
+                    } else {
+                        [1.0, 0.0, 0.0, 0.0]
+                    }
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     if normals.as_ref().is_some_and(|n| n.len() != count)
         || uvs.len() != count
         || colors.len() != count
+        || joints.len() != weights.len()
+        || (!joints.is_empty() && joints.len() != count)
     {
         return Err("attributes of different lengths".into());
     }
@@ -745,10 +802,14 @@ where
             normals,
             uvs,
             colors,
+            joints,
+            weights,
             indices,
             material,
         },
-        None => flat(&positions, &uvs, &colors, &indices, material),
+        None => flat(
+            &positions, &uvs, &colors, &joints, &weights, &indices, material,
+        ),
     })
 }
 
@@ -779,14 +840,19 @@ fn flat(
     positions: &[[f32; 3]],
     uvs: &[[f32; 2]],
     colors: &[[f32; 4]],
+    joints: &[[u16; 4]],
+    weights: &[[f32; 4]],
     indices: &[u32],
     material: Option<usize>,
 ) -> Primitive {
+    let skinned = !joints.is_empty();
     let mut out = Primitive {
         positions: Vec::with_capacity(indices.len()),
         normals: Vec::with_capacity(indices.len()),
         uvs: Vec::with_capacity(indices.len()),
         colors: Vec::with_capacity(indices.len()),
+        joints: Vec::new(),
+        weights: Vec::new(),
         indices: (0..indices.len() as u32).collect(),
         material,
     };
@@ -810,6 +876,10 @@ fn flat(
             out.normals.push(normal);
             out.uvs.push(uvs[i as usize]);
             out.colors.push(colors[i as usize]);
+            if skinned {
+                out.joints.push(joints[i as usize]);
+                out.weights.push(weights[i as usize]);
+            }
         }
     }
     out

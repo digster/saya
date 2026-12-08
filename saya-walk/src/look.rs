@@ -305,11 +305,23 @@ pub const BOX_COLOR: [f32; 4] = [1.0, 0.7, 0.1, 0.85];
 /// it reads steadily.
 pub const FRAME_TIME_SMOOTHING: f32 = 0.1;
 
-/// The walker's stand-in, seen from the following camera and from above until checkpoint 10's
-/// figure: a capsule this wide (radius) and tall, its colour (linear rgb) and roughness.
-pub const STAND_IN_RADIUS: f32 = 0.28;
-pub const STAND_IN_HEIGHT: f32 = 1.7;
-pub const STAND_IN_COLOR: [f32; 4] = [0.10, 0.30, 0.80, 0.5];
+/// The figures (checkpoint 10, `src/figures.rs`): Kenney's rigged character, read by name, and its
+/// clips for standing, walking and running; how tall a figure stands (metres); the loop the
+/// figures walk round the yard (its middle, x and z, and its radius), how fast (metres a second)
+/// and how many walk it unless asked (`figures=`); how far either side of it nothing is planted;
+/// and the walker's speeds at which their own figure walks and runs.
+pub const FIGURE_FILE: &str = "kenney/characters/character-female-a.glb";
+pub const FIGURE_IDLE: &str = "idle";
+pub const FIGURE_WALK: &str = "walk";
+pub const FIGURE_SPRINT: &str = "sprint";
+pub const FIGURE_HEIGHT: f32 = 1.7;
+pub const FIGURE_LOOP_CENTRE: [f32; 2] = [-5.5, -1.0];
+pub const FIGURE_LOOP_RADIUS: f32 = 2.6;
+pub const FIGURE_SPEED: f32 = 1.3;
+pub const FIGURES: usize = 1;
+pub const CLEAR_ALONG_THE_LOOP: f32 = 0.9;
+pub const FIGURE_WALKS_FROM: f32 = 0.2;
+pub const FIGURE_RUNS_FROM: f32 = 4.0;
 
 /// Motes: soft glowing sprites drifting over the floor round the box (saya-gfx's sprite
 /// batches). How many, how high they float (their lowest and how far they bob), how far out they
