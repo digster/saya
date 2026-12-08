@@ -1,7 +1,7 @@
 # saya: a graphics library on wgpu, for projects that write their own passes and shaders on shared
 # plumbing, drawn in a desktop window, a page and an iOS app from one crate. Taken out of
 # Rubirium's renderer (github.com/digster/rubirium, its graphics library plan); a project depends
-# on it by tag (`saya-gfx = { git = "https://github.com/digster/saya", tag = "v0.3.0" }`).
+# on it by tag (`saya-gfx = { git = "https://github.com/digster/saya", tag = "v0.4.0" }`).
 #
 #   saya-wgsl      shared WGSL libraries; WESL joining for build scripts, naga's checks for tests
 #   saya-gfx       the frame's plumbing on wgpu: the device and screen, targets, shadow maps, sky
@@ -43,9 +43,9 @@ default-members = [
 ]
 
 [workspace.package]
-# A release is a tag of this version (`v0.3.0`), which projects depend on: move the version and
+# A release is a tag of this version (`v0.4.0`), which projects depend on: move the version and
 # @saya/run's and @saya/tools's together (saya-tools/test/version.test.ts checks they agree).
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.93"
 license = "MIT"

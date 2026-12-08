@@ -1,6 +1,6 @@
 {
   "name": "@saya/tools",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "saya's project tools: the page's WebAssembly build with its wasm-bindgen check, a server that rebuilds and reloads on a save, the stills on a software GPU, saya new, the iOS app in a simulator, and the saya command.",
   "license": "MIT",
@@ -47,7 +47,7 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@saya/run": "github:digster/saya#v0.3.0&path:/saya-run/web",
+    "@saya/run": "github:digster/saya#v0.4.0&path:/saya-run/web",
     "pngjs": "7.0.0"
   },
   "devDependencies": {

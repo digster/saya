@@ -62,7 +62,7 @@ upgrade to 31.0.1".
 ## From 0.3 to 0.4
 
 0.4.0 is the rest of the additions plan (`docs/plan/library-additions-plan.html`, checkpoints 2
-to 11). Its entries are in the order they were made.
+to 11), and the fix checkpoint 12 found on an iPad. Its entries are in the order they were made.
 
 ### A key's place, its press and its release (checkpoint 2)
 

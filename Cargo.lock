@@ -2070,7 +2070,7 @@ dependencies = [
 
 [[package]]
 name = "saya-assets"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "gltf",
  "image",
@@ -2082,7 +2082,7 @@ dependencies = [
 
 [[package]]
 name = "saya-example"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "bytemuck",
  "glam",
@@ -2101,7 +2101,7 @@ dependencies = [
 
 [[package]]
 name = "saya-gfx"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "bytemuck",
  "fontdue",
@@ -2116,7 +2116,7 @@ dependencies = [
 
 [[package]]
 name = "saya-post"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "bytemuck",
  "saya-wgsl",
@@ -2126,7 +2126,7 @@ dependencies = [
 
 [[package]]
 name = "saya-run"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "gilrs",
  "js-sys",
@@ -2147,7 +2147,7 @@ dependencies = [
 
 [[package]]
 name = "saya-view"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "glam",
  "serde_json",
@@ -2156,7 +2156,7 @@ dependencies = [
 
 [[package]]
 name = "saya-walk"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "bytemuck",
  "glam",
@@ -2175,7 +2175,7 @@ dependencies = [
 
 [[package]]
 name = "saya-wgsl"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "naga",
  "toml",
