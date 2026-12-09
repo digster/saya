@@ -137,7 +137,7 @@ Yes, tag and push
 
 Yes, they're done
 
-## 416. 2026-12-08
+## 418. 2026-12-08
 
 (Given by the checkpoint 12 session, as a session of its own on a branch of v0.4.0.)
 
@@ -149,3 +149,29 @@ Make these tests hold a key until enough frames have run, not for a fixed time. 
 - On AZERTY, the key at Z's place walks nowhere over as many frames as the key at W's place walks. Make sure frames actually ran during the Z hold, so the "nowhere" isn't trivially true.
 
 Done when both pass on the Mac (`pnpm test:walk page.spec.ts -g "held key walks|French keyboard"`) and the whole `pnpm test:walk page.spec.ts` still passes there except nothing new. The stills (`stills.spec.ts`) are recorded on Linux only, so don't run or re-record them on the Mac. Follow the repository's `CLAUDE.md` (the browser suite runs in the background, and no source files are edited while it runs), add the lesson to `LEARNINGS.md` (it has an entry on these two tests to update), and append the prompt to `PROMPT.md` and a summary to `memory/2026-12-08.md`. Commit on this branch; don't push.
+
+## 419. 2026-12-08
+
+merge it into main
+
+## 420. 2026-12-08
+
+Push main
+
+## 421. 2026-12-08
+
+(In the checkpoint 12 session, before 418.)
+
+start the key-hold tests task
+
+## 422. 2026-12-08
+
+Yes, merge it
+
+## 423. 2026-12-08
+
+Since the work on this branch was done first, maintain the order and then push both.
+
+## 424. 2026-12-08
+
+Yes, squash them
