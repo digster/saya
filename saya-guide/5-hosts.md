@@ -64,7 +64,11 @@ elsewhere: `web/` with `web/pkg/` and `@saya/run`'s folder beside it.
 - **The wasm-bindgen CLI** must be exactly the `wasm-bindgen` crate's version in `Cargo.lock`: the
   glue and the module are a matched pair. `saya build` checks and names the install command.
 - **A lost device** is common in a browser (a tab backgrounded long, a headless browser's software
-  GPU every second): the runner starts the app again, as on every platform.
+  GPU every second): the runner starts the app again, as on every platform. Its handle counts the
+  restarts (`restarts()`) and says whether one runs (`restarting()`), and its `trace` option hears
+  every call it makes on the app (delivered, kept while the app starts again, replayed after) and
+  each restart's course: what a page test that fails on a live page reads to see what reached the
+  app, in what order.
 - **Errors** thrown inside Rust's async code reach no promise: the runner reports them itself.
 - **The log**: `tracing`'s events at INFO and above go to the console by level (a warning as
   `console.warn`), each line the program's name, the event's target and its message

@@ -349,3 +349,16 @@ size); queue.submit([encoder.finish()]); bytes.await`; after, `let read = read_b
 - **Rubirium**: its stills compare through `toMatchSnapshot` and keep working; it would take the
   exact mode the same way, to show a shader's move draws nothing (CLAUDE.md asks the frames be shown
   identical).
+
+### The page runner's restarts, and its trace (soccer-sim's wish)
+
+- **What changed**: `@saya/run`'s `run` handle counts restarts itself (`restarts()`), so the count
+  is right while one runs, where it asked the app, which reads 0 then (no driver to ask); and says
+  whether one runs (`restarting()`). A `trace` option hears every call the runner makes on the app
+  (`{ call, args, result, state, restarts }`, the state "delivered", "kept", "dropped" or
+  "replayed") and each restart's course ("begun", "done", "failed" with its error). Inside, every
+  call goes through `deliver(name, args)`.
+- **What a project does**: nothing. A page test that wrapped the app's class to see what reached it
+  (soccer-sim's `game/web/trace.js`) can pass `trace` to `run` instead.
+- **Rubirium**: its lab reads `running.restarts()` (`lab/viewer/src/main.ts:1473`): the same count,
+  now right during a restart too.

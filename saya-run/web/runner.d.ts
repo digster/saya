@@ -79,12 +79,34 @@ export interface RunOptions<A extends RunnerApp> {
   readonly onFrame?: (app: A, first: boolean, nowSec: number) => void;
   readonly onKey?: (event: KeyboardEvent) => boolean;
   readonly onError?: (error: unknown) => void;
+  /** Each call the runner makes on the app, and each restart's course, for a page's trace. */
+  readonly trace?: (event: TraceEvent) => void;
 }
 
-/** The app running: the same object throughout, and how many times it was started again. */
+/**
+ * One line of the runner's trace: a call on the app (`call` its method's name, `frame` and `pads`
+ * among them) and what became of it, or a restart's course (`call` "restart"). `restarts` is the
+ * runner's own count at the time.
+ */
+export interface TraceEvent {
+  readonly call: string;
+  readonly state: "delivered" | "kept" | "dropped" | "replayed" | "begun" | "done" | "failed";
+  readonly restarts: number;
+  /** A call's arguments, as the app was (or will be) given them. */
+  readonly args?: readonly unknown[];
+  /** What a delivered or replayed call returned. */
+  readonly result?: unknown;
+  /** A failed restart's error, and which try it was. */
+  readonly error?: unknown;
+  readonly attempt?: number;
+}
+
+/** The app running: the same object throughout, how many times it was started again (the
+ * runner's own count), and whether it's being started again now. */
 export interface Running<A extends RunnerApp> {
   app(): A;
   restarts(): number;
+  restarting(): boolean;
 }
 
 export function run<A extends RunnerApp>(

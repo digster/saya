@@ -284,6 +284,112 @@ describe("saya's page runner", () => {
   });
 });
 
+/** An app that a test loses and lets start again by hand: `lose()`, then `restarted()` finishes
+ * the restart the runner began. Its own `restarts()` always says 0, as a handle with no driver
+ * would while one runs. */
+function losingApp() {
+  const recording = recordingApp();
+  let lost = false;
+  let finish: (() => void) | undefined;
+  const app = {
+    ...recording.app,
+    lost: () => lost,
+    restart: () =>
+      new Promise<void>((resolve) => {
+        finish = () => {
+          lost = false;
+          resolve();
+        };
+      }),
+    restarts: () => 0,
+  };
+  return {
+    ...recording,
+    app,
+    lose: () => (lost = true),
+    restarted: async () => {
+      finish?.();
+      // Let the runner's restart carry on past its await.
+      await Promise.resolve();
+      await Promise.resolve();
+    },
+  };
+}
+
+describe("a page runner's restarts", () => {
+  // soccer-sim's page test could only say which game it was between restarts by asking the app,
+  // which reads 0 while one runs (there's no driver to ask).
+  it("counts its restarts itself, and says while one runs", async () => {
+    const { app, lose, restarted } = losingApp();
+    const running = await run(() => Promise.resolve(app), canvas, {});
+    expect([running.restarts(), running.restarting()]).toEqual([0, false]);
+    nextFrame(16);
+    lose();
+    nextFrame(32);
+    expect([running.restarts(), running.restarting()]).toEqual([0, true]);
+    await restarted();
+    expect([running.restarts(), running.restarting()]).toEqual([1, false]);
+    nextFrame(48);
+    lose();
+    nextFrame(64);
+    expect([running.restarts(), running.restarting()]).toEqual([1, true]);
+    await restarted();
+    expect(running.restarts()).toBe(2);
+  });
+
+  it("traces every call it delivers, keeps while starting again, and replays, and each restart", async () => {
+    const { app, lose, restarted } = losingApp();
+    const trace: string[] = [];
+    await run(() => Promise.resolve(app), canvas, {
+      trace: ({ call, state, args, restarts }) =>
+        trace.push(`${call} ${state} ${JSON.stringify(args ?? [])} #${restarts}`),
+    });
+    trace.length = 0; // the insets passed at the start
+    nextFrame(16);
+    fire("window", "keydown", keyboard("KeyW", "w"));
+    lose();
+    nextFrame(32);
+    fire("window", "keyup", keyboard("KeyW", "w"));
+    await restarted();
+    nextFrame(48);
+    expect(trace).toEqual([
+      "frame delivered [0.016] #0",
+      'key delivered ["KeyW","w",true,0] #0',
+      "restart begun [] #0",
+      'key kept ["KeyW","w",false,0] #0',
+      "restart done [] #1",
+      'key replayed ["KeyW","w",false,0] #1',
+      "frame delivered [0.048] #1",
+    ]);
+  });
+
+  it("traces a restart that fails, and why", async () => {
+    const recording = recordingApp();
+    const app = {
+      ...recording.app,
+      lost: () => true,
+      restart: () => Promise.reject(new Error("no adapter")),
+    };
+    const trace: string[] = [];
+    // Only the waits between tries: the test gives the animation frames itself.
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      await run(() => Promise.resolve(app), canvas, {
+        trace: ({ call, state, error }) => {
+          if (call === "restart") trace.push(`${state}${error ? ` ${String(error)}` : ""}`);
+        },
+        onError: () => {},
+      });
+      nextFrame(16);
+      await vi.runAllTimersAsync();
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(trace[0]).toBe("begun");
+    expect(trace.filter((line) => line === "failed Error: no adapter").length).toBe(5);
+  });
+});
+
 describe("the runner's readings", () => {
   it("flattens the standard pads and skips the rest", () => {
     const flat = padsFlat([pad(0, "standard"), null, pad(3, "xr-standard"), pad(4, "standard")]);

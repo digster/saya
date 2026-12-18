@@ -39,8 +39,10 @@ Record after a change meant to alter the look with `pnpm stills:update`, and loo
 picture before keeping it. A change meant to draw nothing (a shader moved, a refactor) is shown so
 by `SAYA_STILLS_EXACT=1 pnpm stills`: every pixel must then be the same to the byte, where the
 usual comparison lets a few stray ones pass (and skips those it judges anti-aliased), and a still
-that differs says how many pixels and where, with what was drawn beside the test's results. A still sees only what one offscreen capture draws: a path only a frame
-on screen takes (the surface, the presentation) needs a test on a live page.
+that differs says how many pixels and where, with what was drawn beside the test's results.
+
+A still sees only what one offscreen capture draws: a path only a frame on screen takes (the
+surface, the presentation) needs a test on a live page.
 
 ## On a real GPU
 

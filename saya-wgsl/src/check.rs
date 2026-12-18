@@ -7,7 +7,8 @@
 //! (Chrome's is Tint), so the browser suite still checks the browser's side.
 //!
 //! [`struct_layout`] reads a struct's field offsets as WGSL lays them out, so a test can hold a
-//! Rust `#[repr(C)]` block to its WGSL twin (W5). [`fingerprint`] hashes finished text, so a test
+//! Rust `#[repr(C)]` block to its WGSL twin (W5); [`find_constant`] a fixed number's value, so a
+//! test can hold a Rust constant to its WGSL twin ([`assert_same_constants!`]). [`fingerprint`] hashes finished text, so a test
 //! can tell when a shader changed (the plan's fingerprints). [`inter_stage_variables`] counts what
 //! a shader passes between its stages, so a renderer can ask a device for no more than it uses.
 
@@ -275,6 +276,157 @@ macro_rules! assert_same_layout {
     ($checked:expr, $wgsl:expr, $rust:ty) => {
         $crate::check::assert_layout($checked, $wgsl, &[], ::std::mem::size_of::<$rust>())
     };
+}
+
+/// A fixed number a shader declares with its type (`const GRAVITY: f32 = 9.81;`), as naga works
+/// it out. One declared without a type (`const SPREAD = 3;`) is abstract, and naga works it into
+/// where it's used and keeps none, so a twinned constant names its type.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Constant {
+    F32(f32),
+    U32(u32),
+    I32(i32),
+    Bool(bool),
+}
+
+impl From<f32> for Constant {
+    fn from(value: f32) -> Self {
+        Self::F32(value)
+    }
+}
+
+impl From<u32> for Constant {
+    fn from(value: u32) -> Self {
+        Self::U32(value)
+    }
+}
+
+impl From<i32> for Constant {
+    fn from(value: i32) -> Self {
+        Self::I32(value)
+    }
+}
+
+impl From<bool> for Constant {
+    fn from(value: bool) -> Self {
+        Self::Bool(value)
+    }
+}
+
+/// A count or a size kept as `usize` in Rust, twinned with a WGSL `u32`; one that doesn't fit is
+/// a `u32::MAX`, which no shader's value matches.
+impl From<usize> for Constant {
+    fn from(value: usize) -> Self {
+        Self::U32(u32::try_from(value).unwrap_or(u32::MAX))
+    }
+}
+
+impl Constant {
+    /// Whether Rust's value (`self`) is WGSL's `wgsl`: the same kind and the same value (a float
+    /// to the bit).
+    pub fn matches(self, wgsl: Constant) -> bool {
+        use Constant::*;
+        match (self, wgsl) {
+            (F32(a), F32(b)) => a.to_bits() == b.to_bits(),
+            (U32(a), U32(b)) => a == b,
+            (I32(a), I32(b)) => a == b,
+            (Bool(a), Bool(b)) => a == b,
+            _ => false,
+        }
+    }
+}
+
+/// The value of global expression `handle`: a literal, or another constant's.
+fn constant_value(
+    module: &naga::Module,
+    handle: naga::Handle<naga::Expression>,
+) -> Result<Constant, String> {
+    use naga::Literal as L;
+    match &module.global_expressions[handle] {
+        naga::Expression::Literal(literal) => match *literal {
+            L::F32(v) => Ok(Constant::F32(v)),
+            L::U32(v) => Ok(Constant::U32(v)),
+            L::I32(v) => Ok(Constant::I32(v)),
+            L::Bool(v) => Ok(Constant::Bool(v)),
+            other => Err(format!("a {other:?}, which the checks don't read")),
+        },
+        naga::Expression::Constant(other) => constant_value(module, module.constants[*other].init),
+        other => Err(format!("not a single number ({other:?})")),
+    }
+}
+
+/// The fixed number a shader declares under its own name `name`: as written, or as WESL's joining
+/// writes an imported module's (`package_numbers__1grid_CELLS` for `CELLS`), as [`find_struct`]
+/// finds a struct. Returns the name found and its value; an error if there's none, the name is
+/// ambiguous, or it isn't a single number.
+pub fn find_constant(checked: &Checked, name: &str) -> Result<(String, Constant), String> {
+    let joined = format!("_{name}");
+    let mut found: Vec<(&str, naga::Handle<naga::Expression>)> = checked
+        .module
+        .constants
+        .iter()
+        .filter_map(|(_, constant)| Some((constant.name.as_deref()?, constant.init)))
+        .filter(|(declared, _)| {
+            *declared == name || (declared.starts_with("package_") && declared.ends_with(&joined))
+        })
+        .collect();
+    found.sort_unstable_by_key(|(declared, _)| *declared);
+    found.dedup_by_key(|(declared, _)| *declared);
+    match found.as_slice() {
+        [(only, init)] => {
+            let value = constant_value(&checked.module, *init)
+                .map_err(|why| format!("the shader's {only} is {why}"))?;
+            Ok(((*only).to_owned(), value))
+        }
+        [] => Err(format!(
+            "no constant {name} in the shader (one declared without a type, `const {name} = …;`, \
+             naga works into its uses and keeps none: give it one)"
+        )),
+        many => Err(format!(
+            "{name} could be any of {:?}",
+            many.iter()
+                .map(|(declared, _)| *declared)
+                .collect::<Vec<_>>()
+        )),
+    }
+}
+
+/// Panics unless the shader declares a constant `name` ([`find_constant`]) whose value is Rust's
+/// `rust` ([`Constant::matches`]). [`assert_same_constants!`] names the constants for it.
+pub fn assert_constant(checked: &Checked, name: &str, rust: Constant) {
+    let (found, wgsl) = find_constant(checked, name).unwrap_or_else(|e| panic!("{e}"));
+    assert!(
+        rust.matches(wgsl),
+        "WGSL's {found} is {wgsl:?} and Rust's {name} {rust:?}: a shader's fixed number and its \
+         Rust twin have drifted apart"
+    );
+}
+
+/// Asserts each Rust constant named has a WGSL twin of its own name, with its value (sandcastle-
+/// sim's wish 9: its GPU step repeats the crate's fixed numbers, and a test held them by reading
+/// the text). A path names its twin by its last part.
+///
+/// ```ignore
+/// let suite = ShaderSuite::check(shaders::ALL);
+/// assert_same_constants!(suite.get("step"), CELLS, GRAVITY, crate::step::SPREAD);
+/// ```
+#[macro_export]
+macro_rules! assert_same_constants {
+    ($checked:expr, $($rust:path),+ $(,)?) => {
+        $(
+            $crate::check::assert_constant(
+                $checked,
+                $crate::check::last_name(stringify!($rust)),
+                $crate::check::Constant::from($rust),
+            );
+        )+
+    };
+}
+
+/// The last part of a path as `stringify!` writes it (`crate :: step :: CELLS` is `CELLS`).
+#[doc(hidden)]
+pub fn last_name(path: &str) -> &str {
+    path.rsplit("::").next().unwrap_or(path).trim()
 }
 
 /// The iOS simulator's Metal passes 15 values between shader stages, where WebGPU's default is 16,

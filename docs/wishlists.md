@@ -55,8 +55,8 @@ Taken. General by my reading, each with a project that wanted it.
 | The window's runner tells the app it's being checked, so `--check` can open somewhere neutral.                                                                                 | soccer-sim       | Done   |
 | An exact mode for the stills: no tolerance, so a change meant to draw nothing is shown to by one command.                                                                      | soccer-sim       | Done   |
 | `saya new`'s warning, when the checkout is past its tag, names the paths that differ (or says none do).                                                                        | soccer-sim       | Done   |
-| The page runner keeps its own count of restarts (the handle read 0 while one ran), and a project can watch every call it delivers or keeps while a restart runs.               | soccer-sim       | To do  |
-| `assert_same_constants!` in saya-wgsl: a shader's fixed numbers held to their Rust twins.                                                                                      | sandcastle-sim 9 | To do  |
+| The page runner keeps its own count of restarts (the handle read 0 while one ran), and a project can watch every call it delivers or keeps while a restart runs.               | soccer-sim       | Done   |
+| `assert_same_constants!` in saya-wgsl: a shader's fixed numbers held to their Rust twins.                                                                                      | sandcastle-sim 9 | Done   |
 
 ## The live page on SwiftShader
 

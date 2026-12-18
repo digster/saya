@@ -118,5 +118,10 @@ fn the_frame_block_has_the_same_layout_in_rust_and_wgsl() {
   twin, every field's offset in order and the whole size; with no fields listed, the size alone.
   A block written from Rust must match its twin byte for byte, and WGSL's alignment rules (a
   `vec3f` takes 16 bytes) make that easy to get wrong.
+- `assert_same_constants!(SUITE.get("step"), CELLS, GRAVITY, crate::step::SPREAD)` holds each Rust
+  constant to the shader's of the same name (an imported one found by its joined name), kind and
+  value alike, so a number a shader repeats can't drift from the crate's. Give a twinned WGSL
+  constant its type (`const SPREAD: i32 = 3;`): naga works one without a type into its uses and
+  keeps none.
 - `assert_fingerprints(path, "BLESS", "cargo test …")` holds every shader's final text to a file of
   hashes, so a change to any shader, meant or not, is seen; set the variable to record them again.
