@@ -50,7 +50,7 @@ and from saya's shader library at `package::wgsl`:
 | `wgsl::fog`             | `fog_amount` and `fogged`: fog by distance and by height, toward a colour                  |
 | `wgsl::facets`          | `facet_normal`: a face's own normal, for surfaces drawn flat                               |
 | `wgsl::transforms`      | A copy's `Instance` as saya-gfx lays it out, and its normal turned with it                 |
-| `wgsl::skin`            | A rigged copy's `SkinnedInstance` and `SkinVertex`, and `skin_matrix`, its joints blended  |
+| `wgsl::skin`            | A rigged copy's `SkinnedInstance`, `SkinVertex`, `skin_matrix` and `skinned_own`            |
 | `wgsl::sky_light`       | A sky's light: diffuse from nine numbers (spherical harmonics), reflections from a mip chain |
 | `wgsl::cube`            | A cube map's faces and directions                                                          |
 | `wgsl::far_cards`       | The far cards' hemi-octahedral frames and their block (`CardModel`)                        |

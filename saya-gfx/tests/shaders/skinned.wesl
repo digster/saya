@@ -1,8 +1,9 @@
 // The skinning GPU test's pass (tests/skin.rs; the additions plan, checkpoint 10): a rigged mesh's
 // copies moved by their joints with saya-wgsl's `skin`, through a camera, each in its tint, lit a
-// little by its normal so a fold shows.
+// little by its normal so a fold shows. A copy's own first number, where set, darkens it by that
+// many halves, so the test sees it reach the shader.
 
-import package::wgsl::skin::{SkinVertex, SkinnedInstance, skin_matrix, skinned_model};
+import package::wgsl::skin::{SkinVertex, SkinnedInstance, skin_matrix, skinned_model, skinned_own};
 import package::wgsl::transforms::transform_normal;
 
 struct View {
@@ -37,7 +38,7 @@ fn vs(vertex: MeshIn, instance: SkinnedInstance, skin: SkinVertex) -> Out {
     var out: Out;
     out.clip = view.view_proj * model * vec4f(vertex.position, 1.0);
     out.normal = transform_normal(model, vertex.normal);
-    out.tint = instance.tint;
+    out.tint = vec4f(instance.tint.rgb / f32(1u << skinned_own(instance).x), instance.tint.a);
     return out;
 }
 

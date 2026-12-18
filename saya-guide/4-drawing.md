@@ -260,8 +260,13 @@ mesh's `SkinBuffer` (its vertices' joints and weights, vertex buffer 2) and draw
 hundred figures are one call. In the shader, saya-wgsl's `skin` reads the copy and the vertex, and
 `skin_matrix` blends the four joints' matrices the shader reads from its own binding; a shadow
 pass does the same with positions alone. A skinned mesh's own node's transform is ignored, as
-glTF has it: the copy's transform places the whole figure. Blending one clip into another is for
-the layer above saya.
+glTF has it: the copy's transform places the whole figure.
+
+Two poses of one scene blend, every node (`pose.blend(&other, s)`) or some (`blend_some(&other, s,
+&nodes)`, with `rigs::below(&scene, node)` naming a limb from its first joint): a kick's leg over a
+run's stride, arms carrying something over walking legs. When and how much is the project's. A
+copy also carries two numbers of the project's own (`SkinnedInstance::with_own([row, 0])`, read in
+the shader as `skinned_own(instance)`): a row of colours for each figure's kit, a material's slot.
 
 ## Sprites (`saya_gfx::sprites`, `saya_gfx::blend`)
 

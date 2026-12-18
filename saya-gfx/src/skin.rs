@@ -26,16 +26,17 @@ use wgpu::util::DeviceExt;
 /// A joint's matrix, as saya-assets' `rigs` gives it: four columns of four.
 pub type JointMatrix = [[f32; 4]; 4];
 
-/// One skinned copy: its transform (from the file's space to the world's), a tint, and where its
-/// joints' matrices start in the [`JointBuffer`] and how many it has. 96 bytes, at
-/// `@location(4)` to `@location(9)` of vertex buffer 1, as saya-wgsl's `skin::SkinnedInstance`
-/// reads it.
+/// One skinned copy: its transform (from the file's space to the world's), a tint, where its
+/// joints' matrices start in the [`JointBuffer`] and how many it has, and two numbers of the
+/// project's own. 96 bytes, at `@location(4)` to `@location(9)` of vertex buffer 1, as saya-wgsl's
+/// `skin::SkinnedInstance` reads it.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 pub struct SkinnedInstance {
     pub model: [[f32; 4]; 4],
     pub tint: [f32; 4],
-    /// The first of its joints' matrices, how many, and two left for later.
+    /// The first of its joints' matrices, how many, and two numbers of the project's own
+    /// ([`Self::with_own`]; saya-wgsl's `skinned_own` reads them).
     pub joints: [u32; 4],
 }
 
@@ -56,6 +57,23 @@ impl SkinnedInstance {
             tint,
             joints: [first, count, 0, 0],
         }
+    }
+
+    /// This copy carrying two numbers of the project's own to its shader (0 and 0 unless set):
+    /// a row of colours for this figure's kit, skin and hair, a material's slot, a variant
+    /// (soccer-sim gives each player his own colours in one mesh and one draw so). The shader
+    /// reads them as `skinned_own(instance)`.
+    pub fn with_own(self, own: [u32; 2]) -> Self {
+        let [first, count, _, _] = self.joints;
+        Self {
+            joints: [first, count, own[0], own[1]],
+            ..self
+        }
+    }
+
+    /// Its two numbers of the project's own.
+    pub fn own(&self) -> [u32; 2] {
+        [self.joints[2], self.joints[3]]
     }
 
     /// Its transform.
@@ -244,6 +262,22 @@ impl JointBuffer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_copy_s_own_numbers_ride_after_its_joints() {
+        let copy = SkinnedInstance::new(Mat4::IDENTITY, [1.0; 4], 40, 19).with_own([3, 7]);
+        assert_eq!(copy.joints, [40, 19, 3, 7]);
+        assert_eq!(copy.own(), [3, 7]);
+        // At location 9's third and fourth numbers: bytes 88 to 96 of the copy's 96.
+        let bytes = bytemuck::bytes_of(&copy);
+        assert_eq!(bytes.len(), 96);
+        assert_eq!(&bytes[88..92], &3u32.to_le_bytes());
+        assert_eq!(&bytes[92..96], &7u32.to_le_bytes());
+        assert_eq!(
+            SkinnedInstance::new(Mat4::IDENTITY, [1.0; 4], 0, 1).own(),
+            [0, 0]
+        );
+    }
 
     #[test]
     fn a_skinned_copy_is_96_bytes_at_4_to_9_and_a_skin_vertex_24_at_10_and_11() {

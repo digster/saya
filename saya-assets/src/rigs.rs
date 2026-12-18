@@ -7,8 +7,10 @@
 //! As glTF has it: a skinned vertex is `Σ weight × world(joint) × inverse_bind(joint) × position`,
 //! in the scene's space, whatever node holds the mesh (that node's own transform is ignored). A
 //! rotation is interpolated along the sphere (slerp); a cubic spline by its tangents; a channel's
-//! time held at its first and last key outside its range. Blending one clip into another is the
-//! layer above saya's to do; morph targets' weights aren't read.
+//! time held at its first and last key outside its range. Two poses of one scene blend
+//! ([`Pose::blend`]), whole or over some nodes only ([`Pose::blend_some`], with [`below`] naming a
+//! limb: a kick's leg over a run's stride, arms carrying something over walking legs; soccer-sim's
+//! wish). When and how much to blend is the layer above saya's; morph targets' weights aren't read.
 
 use crate::scenes::{IDENTITY, Matrix, Scene, multiply};
 
@@ -32,6 +34,18 @@ impl Default for Trs {
 }
 
 impl Trs {
+    /// `s` of the way from this to `other` (clamped to 0 to 1): the translation and the scale along
+    /// a straight line, the rotation along the sphere's shorter arc.
+    pub fn blend(&self, other: &Trs, s: f32) -> Trs {
+        let s = s.clamp(0.0, 1.0);
+        let line = |a: [f32; 3], b: [f32; 3]| std::array::from_fn(|i| a[i] + (b[i] - a[i]) * s);
+        Trs {
+            translation: line(self.translation, other.translation),
+            rotation: slerp(self.rotation, other.rotation, s),
+            scale: line(self.scale, other.scale),
+        }
+    }
+
     /// Its matrix: translation × rotation × scale, column-major.
     pub fn matrix(&self) -> Matrix {
         let [x, y, z, w] = self.rotation;
@@ -221,6 +235,33 @@ impl Pose {
         }
     }
 
+    /// `s` of the way from this pose to `other`, a pose of the same scene: every node's parts
+    /// blended ([`Trs::blend`]).
+    pub fn blend(&self, other: &Pose, s: f32) -> Pose {
+        Pose {
+            local: self
+                .local
+                .iter()
+                .zip(&other.local)
+                .map(|(a, b)| a.blend(b, s))
+                .collect(),
+        }
+    }
+
+    /// `s` of the way from this pose to `other` for `nodes` alone (indices into the scene's
+    /// nodes; [`below`] gives a limb's), every other node as this pose has it: a layer over a
+    /// whole clip. A node out of range is left out.
+    pub fn blend_some(&self, other: &Pose, s: f32, nodes: &[usize]) -> Pose {
+        let mut blended = self.clone();
+        for &node in nodes {
+            if let (Some(mine), Some(theirs)) = (blended.local.get_mut(node), other.local.get(node))
+            {
+                *mine = mine.blend(theirs, s);
+            }
+        }
+        blended
+    }
+
     /// Each node's place in the world in this pose, down from `scene`'s roots (a node the default
     /// scene doesn't hold: its own alone).
     pub fn world(&self, scene: &Scene) -> Vec<Matrix> {
@@ -246,6 +287,21 @@ fn normalize(q: [f32; 4]) -> [f32; 4] {
     } else {
         [0.0, 0.0, 0.0, 1.0]
     }
+}
+
+/// `node` and every node under it in `scene`, parents before their children: a limb from its
+/// first joint, to blend alone ([`Pose::blend_some`]). Empty for a node the scene doesn't have.
+pub fn below(scene: &Scene, node: usize) -> Vec<usize> {
+    let mut nodes = Vec::new();
+    let mut stack = vec![node];
+    while let Some(index) = stack.pop() {
+        let Some(found) = scene.nodes.get(index) else {
+            continue;
+        };
+        nodes.push(index);
+        stack.extend(found.children.iter().rev());
+    }
+    nodes
 }
 
 /// The rotation `s` of the way from `a` to `b` along the shorter arc of the sphere.
@@ -391,6 +447,45 @@ mod tests {
         assert!(close(m[1], [-1.0, 0.0, 0.0, 0.0]));
         assert!(close(m[3], [1.0, 2.0, 3.0, 1.0]));
         assert_eq!(Trs::default().matrix(), IDENTITY);
+    }
+
+    #[test]
+    fn parts_blend_along_a_line_and_a_rotation_along_the_sphere() {
+        let quarter = std::f32::consts::FRAC_PI_4;
+        let from = Trs::default();
+        let to = Trs {
+            translation: [2.0, 0.0, -4.0],
+            rotation: [0.0, quarter.sin(), 0.0, quarter.cos()],
+            scale: [3.0, 1.0, 1.0],
+        };
+        let half = from.blend(&to, 0.5);
+        assert_eq!(half.translation, [1.0, 0.0, -2.0]);
+        assert_eq!(half.scale, [2.0, 1.0, 1.0]);
+        let eighth = std::f32::consts::FRAC_PI_8;
+        assert!(close(half.rotation, [0.0, eighth.sin(), 0.0, eighth.cos()]));
+        // Held to the ends.
+        assert_eq!(from.blend(&to, -1.0), from);
+        assert_eq!(from.blend(&to, 2.0).translation, to.translation);
+    }
+
+    #[test]
+    fn a_pose_blends_some_nodes_and_leaves_the_rest() {
+        let moved = Trs {
+            translation: [0.0, 2.0, 0.0],
+            ..Trs::default()
+        };
+        let rest = Pose {
+            local: vec![Trs::default(); 3],
+        };
+        let kick = Pose {
+            local: vec![moved; 3],
+        };
+        let whole = rest.blend(&kick, 0.5);
+        assert!(whole.local.iter().all(|t| t.translation == [0.0, 1.0, 0.0]));
+        let some = rest.blend_some(&kick, 0.5, &[2, 9]);
+        assert_eq!(some.local[0], Trs::default());
+        assert_eq!(some.local[1], Trs::default());
+        assert_eq!(some.local[2].translation, [0.0, 1.0, 0.0]);
     }
 
     #[test]
