@@ -138,7 +138,7 @@ function resolved(
 
 describe("the local crates a project's build reads", () => {
   it("are the project and the path dependencies it reaches, build scripts' too, never a dev's", () => {
-    const metadata = resolved([
+    const answer = resolved([
       {
         id: "game",
         dir: "/w/game",
@@ -156,7 +156,7 @@ describe("the local crates a project's build reads", () => {
       { id: "glam", deps: [] },
       { id: "other", dir: "/w/other" },
     ]);
-    expect(localCrates(metadata, "/w/game/Cargo.toml")).toEqual([
+    expect(localCrates(answer, "/w/game/Cargo.toml")).toEqual([
       "/w/game",
       "/w/sim",
       "/w/figure",

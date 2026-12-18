@@ -9,7 +9,7 @@
 // a save during a build queues exactly one more, so the last change is always built.
 
 import { existsSync, readdirSync, statSync, watch } from "node:fs";
-import { join, relative, resolve, sep } from "node:path";
+import { join, relative, resolve as absolute, sep } from "node:path";
 
 /**
  * Wraps `task` so bursts of `trigger()` collapse into as few runs as possible: it waits
@@ -98,7 +98,7 @@ function cratesAt(root) {
  */
 function watchedCrates(root, crates) {
   const all = [];
-  for (const crate of [...cratesAt(root), ...crates.map((c) => resolve(c))]) {
+  for (const crate of [...cratesAt(root), ...crates.map((c) => absolute(c))]) {
     if (!all.includes(crate) && existsSync(crate)) all.push(crate);
   }
   return all;
