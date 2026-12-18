@@ -175,3 +175,10 @@ Since the work on this branch was done first, maintain the order and then push b
 ## 424. 2026-12-08
 
 Yes, squash them
+
+## 425. 2026-12-18
+
+Some recently worked on projects added a saya wishlist file. Go through them and see if there is anything worth incorporating in the repo. After your analysis, do not start the work and wait for my word.
+
+* https://github.com/digster/soccer-sim/blob/main/docs/for-saya.md
+* https://github.com/digster/sandcastle-sim/blob/main/docs/saya-wishes.md
