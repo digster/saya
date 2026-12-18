@@ -335,7 +335,12 @@ doesn't test depth (the backdrop: `.depth(DEPTH_FORMAT, false, CompareFunction::
 ## Captures, timing and the census (`saya_gfx::capture`, `timer`, `census`, `kept`)
 
 A capture draws a frame into its own texture and reads it back as RGBA (`Readback`), the same on
-the web and natively: the stills and `--capture` are made this way. The GPU timer reads each pass's
+the web and natively: the stills and `--capture` are made this way. A buffer reads back the same
+way: `read_buffer` records the copy, and its `read()`, called after the submit, asks for the
+mapping at once, so natively the device can be waited on before the future is. A value the GPU
+works out every frame and the CPU wants back without waiting is a `FrameReadback`: `record` a copy
+in the frame's encoder, `after_submit`, and read `latest()`, the newest frame's to land (two
+copies take turns; a frame finds none free while both still wait). The GPU timer reads each pass's
 time where the device has timestamp queries; the census counts what textures hold, from the GPU's
 side. `kept` holds pipelines a part builds once and reuses.
 

@@ -247,7 +247,8 @@ Rubirium might want are marked ◆.
 
 0.5 takes up what two projects built on 0.4 (soccer-sim and sandcastle-sim) wished saya had
 ([wishlists.md](wishlists.md)): five faults fixed, small additions, and the guide's lessons from
-them. Rubirium is on 0.2, so it meets these with 0.3's and 0.4's.
+them. Rubirium takes 0.4 already: its places in this section are at its `4b0be10` (9 December
+2026), paths under its `core/` unless they say otherwise.
 
 ### The glyph atlas starts over (soccer-sim's wish)
 
@@ -273,6 +274,9 @@ them. Rubirium is on 0.2, so it meets these with 0.3's and 0.4's.
   whose page builds on a simulation crate beside it (soccer-sim's `game/` on `sim/`) rebuilt
   nothing for a save there, and saya's own `pnpm example:web` nothing for a save in `saya-gfx`.
 - **What a project does**: nothing.
+- **Rubirium**: its lab's dev server calls `rustWatchPaths` with its workspace's root
+  (`lab/dev-server/src/plugin.ts:138`); the list of crates it now also takes is optional, so
+  nothing changes.
 - **To look at**: when cargo can't answer (no network for a dependency it hasn't fetched),
   `saya serve` says so and watches the project's own folder as before.
 
@@ -287,8 +291,35 @@ them. Rubirium is on 0.2, so it meets these with 0.3's and 0.4's.
 - **What a project does**: nothing. One that bound `console.warn` by hand to see a warning
   (sandcastle-sim) can log through `tracing`. One that wants another level or format sets its own
   global subscriber before its first start.
-- **Rubirium**: its lab's page gains the console lines of its INFO and WARN events; nothing to
-  change.
+- **Rubirium**: its lab sets its own subscriber as its module is made (`forwardCoreLogs`,
+  `lab/core-js/src/core.ts:2228`, through `rubi-wasm/src/logging.rs:91`), before it starts the
+  app through saya (`lab/render/src/index.ts:852`), so it keeps its own and nothing changes. Were
+  that order turned round, its `initLogging` would fail ("could not install the core logger").
 - **To look at**: a live page on a headless browser's software GPU loses its device about once a
   second, and each loss is now a warning and an info line in the console. Page tests that collect
   console errors are untouched.
+
+### `read_buffer` gives a read-back to read after the submit (sandcastle-sim's wish 2)
+
+- **What changed**: `saya_gfx::capture::read_buffer(device, encoder, source, size)` returns a
+  `BufferReadback`, no longer a future. Its `read()`, called once the encoder is submitted, asks
+  for the mapping as it's called and returns the future of the bytes. `BufferReadback::record`
+  reads from an offset. Why: the future asked for its mapping only when first awaited, so a native
+  caller that waited on the device first (`device.poll(wait_indefinitely())`) and then awaited it
+  hung for ever, nothing polling the device again. It caught saya's own texture and MSAA tests and
+  sandcastle-sim's GPU step. A buffer can't be mapped before the submit that copies into it, so
+  the read is a step of its own, as `Readback`'s always was.
+- **What a project does**: before, `let bytes = read_buffer(&device, &mut encoder, &source,
+size); queue.submit([encoder.finish()]); bytes.await`; after, `let read = read_buffer(&device,
+&mut encoder, &source, size); queue.submit([encoder.finish()]); let bytes = read.read();` then,
+  natively, `device.poll(wgpu::PollType::wait_indefinitely())`, then `bytes.await` (or
+  `pollster::block_on(bytes)`). A caller that drove the future by hand, polling the device
+  between its polls, can drop the loop.
+- **Rubirium**: `rubi-render/src/weather/mod.rs:897`, `Weather::read_back`, records three reads
+  and returns a future that awaits them, and `rubi-render/src/lib.rs:2618`,
+  `Renderer::weather_particles`, submits and returns it. It becomes: `read_back` returns the three
+  `BufferReadback`s, and `weather_particles` calls `read()` on each after its submit and returns
+  `async move { … sky.await? … }` over them. Its doc already asks a native caller to
+  `wait_for_gpu` first, which hung on 0.4 and works on 0.5.
+- **To look at**: a read-back's buffer, and a capture's, is destroyed once its bytes are read,
+  rather than left to a browser's garbage collector.

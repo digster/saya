@@ -55,19 +55,10 @@ fn read_level(gpu: &Gpu, texture: &Texture, level: u32) -> Vec<u8> {
     );
     let read = read_buffer(&gpu.device, &mut encoder, &staging, u64::from(row * h));
     gpu.queue.submit([encoder.finish()]);
-    let bytes = {
-        let pending = std::pin::pin!(read);
-        // The map is asked for on the first poll; wait for the GPU after it.
-        let waker = std::task::Waker::noop();
-        let mut context = std::task::Context::from_waker(waker);
-        let mut pending = pending;
-        loop {
-            if let std::task::Poll::Ready(result) = pending.as_mut().poll(&mut context) {
-                break result.expect("the level reads back");
-            }
-            let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
-        }
-    };
+    // The map is asked for as the read starts; then wait for the GPU.
+    let read = read.read();
+    let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
+    let bytes = pollster::block_on(read).expect("the level reads back");
     bytes
         .chunks(row as usize)
         .flat_map(|r| r[..(w * 4) as usize].to_vec())
