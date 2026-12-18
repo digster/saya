@@ -66,6 +66,9 @@ elsewhere: `web/` with `web/pkg/` and `@saya/run`'s folder beside it.
 - **A lost device** is common in a browser (a tab backgrounded long, a headless browser's software
   GPU every second): the runner starts the app again, as on every platform.
 - **Errors** thrown inside Rust's async code reach no promise: the runner reports them itself.
+- **The log**: `tracing`'s events at INFO and above go to the console by level (a warning as
+  `console.warn`), each line the program's name, the event's target and its message
+  (`saya_run::log`). A page that sets its own subscriber before the app starts keeps it.
 - **Frames** are timed by the animation frame's own timestamp, not when the callback runs, as a
   phone's display link is.
 - `?offscreen` draws one frame into a capture and shows it on a 2D canvas, for a headless browser

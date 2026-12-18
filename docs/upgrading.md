@@ -275,3 +275,20 @@ them. Rubirium is on 0.2, so it meets these with 0.3's and 0.4's.
 - **What a project does**: nothing.
 - **To look at**: when cargo can't answer (no network for a dependency it hasn't fetched),
   `saya serve` says so and watches the project's own folder as before.
+
+### A page's log in the console (sandcastle-sim's wish 10)
+
+- **What changed**: the page's runner sets a `tracing` subscriber when an app first starts, unless
+  the page set one already: each event at INFO and above goes to the browser's console by its level
+  (`console.error`, `warn`, `info`, `debug`), one line each, `name target: message key=value`. It's
+  `saya_run::log::Lines` (no new dependency: a page's module doesn't take `tracing-subscriber`).
+  Before, nothing listened on a page, so every warning saya or a project logged there (a full glyph
+  atlas, a GPU mirror that never landed) went nowhere.
+- **What a project does**: nothing. One that bound `console.warn` by hand to see a warning
+  (sandcastle-sim) can log through `tracing`. One that wants another level or format sets its own
+  global subscriber before its first start.
+- **Rubirium**: its lab's page gains the console lines of its INFO and WARN events; nothing to
+  change.
+- **To look at**: a live page on a headless browser's software GPU loses its device about once a
+  second, and each loss is now a warning and an info line in the console. Page tests that collect
+  console errors are untouched.

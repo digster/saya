@@ -54,6 +54,12 @@ pub trait WebApp: App {
 extern "C" {
     #[wasm_bindgen(js_namespace = console, js_name = error)]
     fn console_error(message: &str);
+    #[wasm_bindgen(js_namespace = console, js_name = warn)]
+    fn console_warn(message: &str);
+    #[wasm_bindgen(js_namespace = console, js_name = info)]
+    fn console_info(message: &str);
+    #[wasm_bindgen(js_namespace = console, js_name = debug)]
+    fn console_debug(message: &str);
 }
 
 /// Rust's panics as errors in the browser's console, rather than a bare "unreachable executed".
@@ -63,6 +69,29 @@ fn report_panics(name: &'static str) {
         std::panic::set_hook(Box::new(move |info| {
             console_error(&format!("{name} panicked: {info}"));
         }));
+    });
+}
+
+/// The program's log (`tracing`'s events, saya's and the project's) in the browser's console at
+/// [`crate::log::DEFAULT_LEVEL`] and above, each by its level's call (an error as
+/// `console.error`, a warning as `console.warn`), so a warning no longer goes nowhere. A project
+/// that set its own subscriber before starting keeps it.
+fn report_logs(name: &'static str) {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let lines = crate::log::Lines::new(name, crate::log::DEFAULT_LEVEL, |level, line| {
+            if level == tracing::Level::ERROR {
+                console_error(line);
+            } else if level == tracing::Level::WARN {
+                console_warn(line);
+            } else if level == tracing::Level::INFO {
+                console_info(line);
+            } else {
+                console_debug(line);
+            }
+        });
+        // Taken already: the page set its own first, and keeps it.
+        let _ = tracing::subscriber::set_global_default(lines);
     });
 }
 
@@ -112,6 +141,7 @@ impl<A: WebApp> Page<A> {
         setup: A::Setup,
     ) -> Result<Self, JsError> {
         report_panics(A::NAME);
+        report_logs(A::NAME);
         let canvas = (!offscreen).then_some(canvas);
         let driver = Driver::<A>::start(start_on(canvas.as_ref(), view)?, setup)
             .await
