@@ -64,7 +64,8 @@ elsewhere: `web/` with `web/pkg/` and `@saya/run`'s folder beside it.
 - **The wasm-bindgen CLI** must be exactly the `wasm-bindgen` crate's version in `Cargo.lock`: the
   glue and the module are a matched pair. `saya build` checks and names the install command.
 - **A lost device** is common in a browser (a tab backgrounded long, a headless browser's software
-  GPU every second): the runner starts the app again, as on every platform. Its handle counts the
+  GPU composited in software, at every frame shown): the runner starts the app again, as on every
+  platform. Its handle counts the
   restarts (`restarts()`) and says whether one runs (`restarting()`), and its `trace` option hears
   every call it makes on the app (delivered, kept while the app starts again, replayed after) and
   each restart's course: what a page test that fails on a live page reads to see what reached the
@@ -75,8 +76,8 @@ elsewhere: `web/` with `web/pkg/` and `@saya/run`'s folder beside it.
   (`saya_run::log`). A page that sets its own subscriber before the app starts keeps it.
 - **Frames** are timed by the animation frame's own timestamp, not when the callback runs, as a
   phone's display link is.
-- `?offscreen` draws one frame into a capture and shows it on a 2D canvas, for a headless browser
-  that can't present; the stills use it.
+- `?offscreen` draws one frame into a capture and shows it on a 2D canvas, for a still (the same
+  pixels on every machine) or a headless browser that can't present; the stills use it.
 - **Keys** come pressed and released, with the DOM's `code` (the key's place) and `key` (what it
   prints); the window's blur releases every held one. A key for a text field or a focused button
   reaches neither the page's `onKey` nor the app.
@@ -103,6 +104,10 @@ elsewhere: `web/` with `web/pkg/` and `@saya/run`'s folder beside it.
   `insets` (`safeAreaInsets`, from `safeAreaInsetsDidChange`) and `pads` (GameController's
   extended gamepads, flat, before each frame). Swift imports them as a module
   named `<Name>C` (a Swift app target and its C module can't share a name).
+- The frame call takes the time now, in seconds (`<name>_frame(app, link.timestamp)`, the display
+  link's), not a frame's length: the app works out each interval itself, as `App::frame(now_sec)`
+  does on every host. A test of the interface that passed lengths (1/60 each time) ran one frame
+  half a second long and then none.
 - Xcode's first build phase (`ios/Config/build-rust.sh`) builds the crate as a static library for
   the simulator or the phone, asked of `cargo rustc --crate-type staticlib` so other builds don't
   make one. It runs cargo with a clean environment, as Xcode's own variables would send cargo's

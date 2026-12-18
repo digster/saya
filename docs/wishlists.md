@@ -67,7 +67,13 @@ round it. The look: whether some way of launching Chromium keeps a live page's d
 work finish. Failing that, the helpers each project wrote for its page tests (read only while an
 app runs, count frames rather than time) offered from `@saya/tools`.
 
-Status: to do.
+Status: done, on Linux. The device was lost because Chromium composites SwiftShader in software and
+then has no shared image to show a WebGPU canvas with, so it destroys the device at the first frame
+shown. `softwareGpu()` now puts the compositor on SwiftShader's Vulkan on Linux, and a live page
+keeps its device: the example's live page restarted 23 times in 20 s before, none after; a probe
+page drew 60 frames a second for a minute with every frame's work done; every still of the
+example's and the walk's came out byte for byte as before. The Mac's flags are as they were
+(untried there). The guide's testing page says how to write live tests either way.
 
 ## Larger, for a plan of its own
 
@@ -108,4 +114,6 @@ A line or two each, where a project would look:
 - Count a fixed step in `f64` (soccer-sim).
 - Carry a game over a lost device, and read a live page only while an app runs (soccer-sim).
 
-Status: to do.
+Status: done: `2-a-frame.md` (keys and clicks, a fixed step, `--check`'s setup, carrying a game
+over a loss), `5-hosts.md` (the frame call's time), `6-testing.md` (sRGB read-backs, a live page),
+`4-drawing.md` (the shadow's normal), `1-getting-started.md` (a workspace).

@@ -86,6 +86,10 @@ let block = CascadeBlock::new(&made, &look::CASCADES, filter_texels, look::SHADO
 Put the `CascadeBlock` in the frame's block (its WGSL twin is `shadows::Cascades`), and light a
 surface with `cascaded_lit(maps, sampler, frame.cascades, 0u, world, normal, distance, angle)`,
 where `distance` is how far along the camera's look the point is (`dot(world - eye, forward)`).
+The `normal` is for the lookup's bias, pushing the point out off its own surface: under smooth
+shading give it the face's own normal (`facets::facet_normal`), and the blended one to the light,
+or a surface turning from the sun looks up its own face's depth and shadows itself in bands
+(soccer-sim's figures).
 Each ring is fitted to a sphere that only the lens decides, so it doesn't change size as the camera
 turns, and its centre moves in whole texels of its map, so a shadow's edge doesn't crawl as the
 camera moves. Past the last ring, shadows fade out: fog hides where they end. An orthographic
@@ -361,8 +365,8 @@ works out every frame and the CPU wants back without waiting is a `FrameReadback
 in the frame's encoder, `after_submit`, and read `latest()`, the newest frame's to land (two
 copies take turns; a frame finds none free while both still wait). The GPU timer reads each pass's
 time where the device has timestamp queries (`timer.pass(label)` for a render pass's descriptor,
-`timer.compute_pass(label)` for a compute pass's); the census counts what textures hold, from the GPU's
-side. `kept` holds pipelines a part builds once and reuses.
+`timer.compute_pass(label)` for a compute pass's); the census counts what textures hold, from the
+GPU's side. `kept` holds pipelines a part builds once and reuses.
 
 ## A frame, in order
 

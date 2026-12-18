@@ -6,6 +6,35 @@ ones about building and testing saya itself. Most were learnt while saya was sti
 Rubirium (github.com/digster/rubirium, whose own LEARNINGS.md keeps them with their history), so
 "the plan" and its checkpoints are Rubirium's graphics library plan.
 
+## Projects' wishes (from 18 December)
+
+- **A live page on SwiftShader loses its device because Chrome composites in software.** Chrome
+  takes SwiftShader on ANGLE's GL as no GPU ("Compositing: Software only", "WebGPU interop:
+  Disabled" in `chrome://gpu`), and a WebGPU canvas then has no shared image for its swap chain
+  (`--enable-logging=stderr` shows "Could not find SharedImageBackingFactory … WebgpuSwapChainTexture"),
+  so the device is destroyed ("destroyed: Device was destroyed.") at its first frame shown, before
+  any of its work finishes. A probe page that drew to a texture instead ran at 60 fps with every
+  submission done. `--use-vulkan=swiftshader --use-angle=vulkan --enable-features=Vulkan` puts the
+  compositor on SwiftShader's Vulkan ("Compositing: Hardware accelerated"): the canvas then kept its
+  device for a minute, and the stills came out byte for byte as before. Ten other flag sets (in
+  process GPU, no watchdog, no GPU compositing, Graphite, and so on) changed nothing. Linux only:
+  the Mac's Chrome wasn't tried.
+- **Playwright's `updateSnapshots` defaults to "missing", not "none".** `expectStill` first treated
+  anything but "none" as recording and fell back to the tolerant comparison, so its first exact run
+  proved nothing; caught by nudging one pixel of a recorded still and seeing it pass.
+- **Playwright's pixel comparison skips anti-aliased pixels at any tolerance.** Its pixelmatch runs
+  with `includeAA: false`, so `threshold: 0, maxDiffPixels: 0` isn't exact: an exact still compares
+  the decoded pixels itself.
+- **naga keeps no WGSL constant declared without a type.** `const SPREAD = 3;` is abstract, and the
+  front end works it into its uses: `module.constants` has no `SPREAD`. A constant a test holds to
+  Rust's names its type.
+- **Vitest's fake timers fake `requestAnimationFrame` too.** The runner's tests give animation
+  frames by hand through a stub; `vi.useFakeTimers()` replaced it and the test found no frame.
+  Fake only what's meant: `vi.useFakeTimers({ toFake: ["setTimeout"] })`.
+- **A test that says a change draws nothing is run once with a change in.** The exact stills' first
+  run passed on a fallback; the runner hook's test was run with the hook's call taken out; the
+  read-back test against the old `read_buffer`. Each failed as it should only then.
+
 ## The additions plan (from 8 December)
 
 - **A live page's test reads what its poll saw, not a second read after.** The example's `eye`
@@ -193,7 +222,7 @@ process::id()))` is one folder for all of them. saya-wgsl's suite test wrote its
 - **Paint a cube map's six faces in one encoder by instance, not by uniform.** `queue.write_buffer` lands before the encoder runs, so a face number written into a uniform before each face's pass leaves all six reading the last. The example's sky draws each face as `draw(0..3, face..face + 1)` and reads `@builtin(instance_index)`.
 - **A sun no brighter than its sky leaves no shadow.** The example's first sky light (strength 1, a pale sky) gave the floor about as much light from the sky as from a low sun, so the shadow read barely darker after AgX. Outdoors the sun is several times the sky: the example's sun is 6 and its sky light 0.7. Check a shadow against the lit ground in the tone-mapped frame, not in linear light.
 - **The committed faceted stills can be older than `main`'s look.** On 27 November they predated the model remake, so a stills run against them fails whatever the change. To show a change draws nothing, record the stills at the commit before it (a worktree, `--update-snapshots=all`, which rewrites every still rather than only those past the tolerance) and after it, and compare the two folders' files.
-- **Headless Chromium's software WebGPU loses a live page's device about once a second.** With saya-run's page runner listening for it (graphics library plan, checkpoint 3), the example's live page was started again over and over, which the earlier pages never noticed (frames on a lost device fail quietly). A live test there must expect restarts: read the camera only while there's an app (`__SAYA__.eye()` is null meanwhile) and don't count on one restart. Two things it showed that hold on a real GPU too: a restart from the script, freeing the app and starting a new one from the address, carries nothing over, so the page's class restarts in place through Rust (`restart()`, the app's `setup_again`); and events that came while it restarted were dropped, so the runner keeps them and replays them in order.
+- **Headless Chromium's software WebGPU loses a live page's device about once a second** (when it composites in software: since 18 December, saya's flags on Linux put the compositor on Vulkan and it keeps it; see "Projects' wishes" above). With saya-run's page runner listening for it (graphics library plan, checkpoint 3), the example's live page was started again over and over, which the earlier pages never noticed (frames on a lost device fail quietly). A live test there must expect restarts: read the camera only while there's an app (`__SAYA__.eye()` is null meanwhile) and don't count on one restart. Two things it showed that hold on a real GPU too: a restart from the script, freeing the app and starting a new one from the address, carries nothing over, so the page's class restarts in place through Rust (`restart()`, the app's `setup_again`); and events that came while it restarted were dropped, so the runner keeps them and replays them in order.
 - **Just after a loss a browser can have no adapter to give.** Chrome's software GPU answered `requestAdapter` with nothing for a moment ("webgpu found no adapters"), so a restart is tried again with growing waits (`RESTART_TRIES`, `RESTART_WAIT_MS` in `runner.js`), keeping what it would start from (`saya_run::Restart`) between tries.
 - **wasm-bindgen works inside another crate's `macro_rules`** if its attribute is told where it lives: `#[$crate::web::wasm_bindgen::prelude::wasm_bindgen(wasm_bindgen = $crate::web::wasm_bindgen, wasm_bindgen_futures = …, js_sys = …)]`, as `web_app!` does, so the project needs no wasm-bindgen of its own for the class (it does for a second `#[wasm_bindgen] impl` of its own). Give the class's methods `&self` and keep the app in an `Rc<RefCell<…>>`: an async method with `&mut self` holds the JS object borrowed across its await, and a frame meanwhile throws "recursive use of an object".
 - **`macro_rules` can't join identifiers** (no `paste` in the tree), so `c_interface!` takes each exported name (`frame: rubi_frame,`). A test that finds a header's functions in the source must read those lines too, not only `extern "C" fn`.

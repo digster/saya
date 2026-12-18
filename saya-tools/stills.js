@@ -16,14 +16,32 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import pngjs from "pngjs";
 
-/** What a still's browser is launched with: WebGPU, and every GPU path on SwiftShader. */
-export const SOFTWARE_GPU_ARGS = Object.freeze([
-  "--enable-unsafe-webgpu",
-  "--use-webgpu-adapter=swiftshader",
-  "--use-angle=swiftshader",
-  "--enable-unsafe-swiftshader",
-  "--ignore-gpu-blocklist",
-]);
+/**
+ * What a still's browser is launched with on `platform`: WebGPU, and every GPU path on SwiftShader.
+ *
+ * On Linux the compositor runs on SwiftShader's Vulkan too (`--use-vulkan=swiftshader`, ANGLE on
+ * Vulkan), so a live page's WebGPU canvas can be shown. On ANGLE's GL SwiftShader, Chrome treats
+ * the GPU as software, composites in software, finds no shared image to back a WebGPU canvas's
+ * swap chain ("Could not find SharedImageBackingFactory … WebgpuSwapChainTexture"), and destroys
+ * the device at its first frame shown: a live page was lost about once a second, and none of its
+ * work finished first (sandcastle-sim's wish 11). On the Vulkan compositor a live page kept its
+ * device a minute through, 60 frames a second, every frame's work done and every read-back
+ * mapped. Elsewhere (a Mac's Chrome composites with Metal) the flags are as they were.
+ */
+export function softwareGpuArgs(platform = process.platform) {
+  const base = [
+    "--enable-unsafe-webgpu",
+    "--use-webgpu-adapter=swiftshader",
+    "--enable-unsafe-swiftshader",
+    "--ignore-gpu-blocklist",
+  ];
+  return platform === "linux"
+    ? [...base, "--use-angle=vulkan", "--use-vulkan=swiftshader", "--enable-features=Vulkan"]
+    : [...base, "--use-angle=swiftshader"];
+}
+
+/** This platform's {@link softwareGpuArgs}. */
+export const SOFTWARE_GPU_ARGS = Object.freeze(softwareGpuArgs());
 
 /** What the adapter calls itself on SwiftShader. */
 export const SOFTWARE_GPU = "swiftshader";
@@ -74,6 +92,15 @@ export function differingPixels(actual, expected) {
 }
 
 /**
+ * Whether {@link expectStill} compares every pixel itself: when `env` asks for exact stills, the
+ * still is `recorded`, and Playwright isn't recording stills that changed (`updateSnapshots` "all"
+ * or "changed"; its default, "missing", records only those not there yet).
+ */
+export function comparesExactly({ env = process.env, recorded, updateSnapshots }) {
+  return exactStills(env) && recorded && !["all", "changed"].includes(updateSnapshots);
+}
+
+/**
  * Compares `picture` (a PNG, as {@link png} makes it) with the still recorded as `name`, inside a
  * Playwright test. Normally by the project's `toMatchSnapshot` options ({@link STILL_MATCH}: a few
  * stray pixels may differ). With `SAYA_STILLS_EXACT=1`, every pixel must be the same to the byte,
@@ -86,7 +113,8 @@ export async function expectStill(picture, name, env = process.env) {
   const { expect, test } = await import("@playwright/test");
   const info = test.info();
   const path = info.snapshotPath(name);
-  if (!exactStills(env) || !existsSync(path) || info.config.updateSnapshots !== "none") {
+  const how = { env, recorded: existsSync(path), updateSnapshots: info.config.updateSnapshots };
+  if (!comparesExactly(how)) {
     expect(picture).toMatchSnapshot(name);
     return;
   }

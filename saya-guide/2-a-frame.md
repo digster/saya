@@ -36,18 +36,29 @@ logical pixels):
 Only `start`, `device`, `frame`, `resize`, `pointer` and `capture` are required; the rest have
 defaults that do nothing.
 
+Act on a key's press as it comes, as on a click (or keep both for the next frame, together):
+keeping presses for the frame while acting on clicks at once acts them out of order whenever a
+frame falls between a press and a later click, which a slow frame makes likely (soccer-sim's menu
+undid a click so on the software GPU). A game that steps at a fixed rate counts its time in `f64`:
+1/120 of a second in `f32` is a hair long, and summed it ran 119 steps in a second.
+
 The desktop window also asks `saya_run::window::WindowApp` of it: its `NAME`, `USAGE`, `TITLE` and
 `HINT`, `setup(args)` from its own command-line arguments, `size(setup)`, `gpu()` (a line naming
 the adapter) and `check(frame)` (what `--check` makes of a frame: `Ok` with what it saw, or `Err`
-with what's wrong).
+with what's wrong). `--check` starts from the setup `checking(setup)` gives (the arguments' own
+unless the app says otherwise): a game that opens on a menu, or keeps Escape for its pause, can be
+checked on a plain scene. A window closes on an Escape press the app leaves alone (`key` returns
+false), so such a game returns false on the screen it opens on.
 
 ## A lost device
 
 A GPU can lose its device: a phone back from the background, a browser dropping a tab's, a driver
 resetting. Every runner hears it (`device()`'s lost callback) and starts the app again on a new
 device from `setup_again`, through saya-run's `Driver`, which keeps the setup. An app needn't do
-anything but make what it carries over part of its setup. Headless Chromium's software WebGPU loses
-a live page's device about once a second, so the page's tests see this constantly.
+anything but make what it carries over part of its setup: a game carries its match and what's
+held, so a loss mid-match goes unnoticed. Headless Chromium on SwiftShader, composited in software
+(as on a Mac's page tests), loses a live page's device at every frame shown, so the page's tests
+there see this constantly ([testing](6-testing.md#a-live-page)).
 
 ## The runners
 
@@ -57,8 +68,8 @@ a live page's device about once a second, so the page's tests see this constantl
 | Page     | `src/web.rs`, `web/main.js` | `saya_run::web_app!(WebApp, App)` makes a wasm-bindgen class; `main.js` hands it to `@saya/run`'s `run`, which sizes the canvas, sends the DOM's events and asks for frames |
 | iOS      | `src/ios.rs`, `ios/` | `saya_run::c_interface!` makes C functions named for the project (`orbit_start`, `orbit_frame`, …), declared in `ios/include/<name>.h`; the Swift app calls them from a display link |
 
-The page's runner draws only into captures with `?offscreen` (a headless browser whose software
-WebGPU can't present), which is how the stills are drawn.
+The page's runner draws only into captures with `?offscreen` (one frame into a texture, read back
+and shown on a 2D canvas, the same on every machine), which is how the stills are drawn.
 
 ## The drawing's size
 

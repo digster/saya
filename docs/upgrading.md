@@ -362,3 +362,42 @@ size); queue.submit([encoder.finish()]); bytes.await`; after, `let read = read_b
   (soccer-sim's `game/web/trace.js`) can pass `trace` to `run` instead.
 - **Rubirium**: its lab reads `running.restarts()` (`lab/viewer/src/main.ts:1473`): the same count,
   now right during a restart too.
+
+### A live page keeps its device on SwiftShader, on Linux (sandcastle-sim's wish 11)
+
+- **What changed**: `@saya/tools/stills`' `softwareGpu()` (and `SOFTWARE_GPU_ARGS`, now
+  `softwareGpuArgs(process.platform)`) launches Chromium on Linux with its compositor on
+  SwiftShader's Vulkan (`--use-vulkan=swiftshader --use-angle=vulkan --enable-features=Vulkan`) in
+  place of ANGLE's GL SwiftShader. Why: on GL Chromium composites SwiftShader in software and has no
+  shared image to show a WebGPU canvas with, so it destroyed a live page's device at every frame
+  shown (about once a second, as the runner started it again), and none of the page's GPU work
+  finished first. Now the example's live page draws 20 s with no restart (23 before). The stills
+  are byte for byte the same.
+- **What a project does**: nothing. A project whose live page tests worked round the losses
+  (reading only while an app runs, counting frames) keeps working, and on Linux sees none. A page
+  test that waited on GPU work (sandcastle-sim's GPU mirror, run `step=cpu` for this) can now.
+- **Rubirium**: its visual stills are made with `stillsProject` (`tests/playwright.config.ts:120`),
+  so on Linux they launch with the new flags once it takes 0.5. saya's own fifteen stills came out
+  byte for byte the same, so its 54 should; its run with `RUBI_VISUAL` shows it (its
+  `captures.spec.ts:54` compares through `toMatchSnapshot`, tolerant; `expectStill` would hold every
+  pixel). Its models preview names flags of its own (`tests/models-preview.config.ts:22`) and keeps
+  them.
+- **To look at**: the Mac's flags are as they were; whether its Chrome can composite so wasn't
+  tried.
+
+### New, to take or leave
+
+What 0.5 adds that changes nothing a project has (the changes above aside):
+
+- **saya-gfx**: `ComputePipelineBuilder`, `LayoutBuilder::dynamic_uniform`, `GpuTimer::compute_pass`;
+  `capture::FrameReadback` (a buffer read back every frame, never waited for) and
+  `BufferReadback::record` from an offset; `TextAtlas::clear`; `Lines::buffer`;
+  `SkinnedInstance::with_own` and `own`.
+- **saya-wgsl**: `skin::skinned_own`; `check::find_constant` and `assert_same_constants!`.
+- **saya-assets**: `Trs::blend`, `Pose::blend`, `Pose::blend_some`, `rigs::below`.
+- **saya-run**: `WindowApp::checking`; `log::Lines`; the page runner's `trace` option and
+  `restarting()`.
+- **@saya/tools**: `expectStill` and `SAYA_STILLS_EXACT`; `softwareGpuArgs`; `saya new` names the
+  files that differ from its tag; `localCrates`/`readLocalCrates`.
+- **The guide**: lessons from the two projects (keys and clicks, a fixed step in `f64`, the C frame
+  call's time, sRGB read-backs, the shadow's normal, a workspace, a live page).

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import pngjs from "pngjs";
 import { describe, expect, it } from "vitest";
 import {
+  comparesExactly,
   differingPixels,
   exactStills,
   pageServer,
@@ -13,11 +14,29 @@ import {
   SNAPSHOT_PATHS,
   SOFTWARE_GPU_ARGS,
   softwareGpu,
+  softwareGpuArgs,
   STILL_MATCH,
   stillsProject,
 } from "../stills.js";
 
 describe("a still's browser", () => {
+  it("composites on Vulkan SwiftShader on Linux, so a live page keeps its device", () => {
+    const linux = softwareGpuArgs("linux");
+    expect(linux).toContain("--use-webgpu-adapter=swiftshader");
+    expect(linux).toEqual(
+      expect.arrayContaining([
+        "--use-vulkan=swiftshader",
+        "--use-angle=vulkan",
+        "--enable-features=Vulkan",
+      ]),
+    );
+    expect(linux).not.toContain("--use-angle=swiftshader");
+    const mac = softwareGpuArgs("darwin");
+    expect(mac).toContain("--use-angle=swiftshader");
+    expect(mac.some((flag) => flag.includes("vulkan"))).toBe(false);
+    expect(SOFTWARE_GPU_ARGS).toEqual(softwareGpuArgs(process.platform));
+  });
+
   it("draws WebGPU on SwiftShader, in Playwright's Chromium or the one named", () => {
     // The machine's own PLAYWRIGHT_CHROMIUM_PATH is the default, so it's set here, not inherited:
     // a run that set it for the browser suite failed this test.
@@ -101,6 +120,19 @@ describe("an exact still", () => {
     for (const value of ["1", "true", "yes"]) {
       expect(exactStills({ SAYA_STILLS_EXACT: value })).toBe(true);
     }
+  });
+
+  it("is compared exactly when asked, recorded, and not being recorded again", () => {
+    const exact = { SAYA_STILLS_EXACT: "1" };
+    // Playwright's default records only stills not there yet: the rest are compared.
+    expect(comparesExactly({ env: exact, recorded: true, updateSnapshots: "missing" })).toBe(true);
+    expect(comparesExactly({ env: exact, recorded: true, updateSnapshots: "none" })).toBe(true);
+    expect(comparesExactly({ env: exact, recorded: true, updateSnapshots: "changed" })).toBe(false);
+    expect(comparesExactly({ env: exact, recorded: true, updateSnapshots: "all" })).toBe(false);
+    expect(comparesExactly({ env: exact, recorded: false, updateSnapshots: "missing" })).toBe(
+      false,
+    );
+    expect(comparesExactly({ env: {}, recorded: true, updateSnapshots: "missing" })).toBe(false);
   });
 
   it("differs by every pixel not the same to the byte, the first named", () => {

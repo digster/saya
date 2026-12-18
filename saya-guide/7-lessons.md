@@ -50,8 +50,12 @@ What wgpu, WebGPU, browsers and iOS taught while saya was built (sorted from Rub
 
 - **Safari's WebGPU lacks properties wgpu reads**: every page on wgpu needs the fill
   ([hosts](5-hosts.md)).
-- **A headless browser's software WebGPU loses its device once a frame is presented to a canvas**
-  (about once a second): draw offscreen in headless tests, and expect a live page to restart.
+- **A headless browser on SwiftShader loses a WebGPU canvas's device at its first frame shown,
+  unless its compositor runs on Vulkan**: on ANGLE's GL SwiftShader Chrome composites in software
+  and has no shared image to back the canvas's swap chain, so it destroys the device (and none of
+  its work finishes first). `--use-vulkan=swiftshader --use-angle=vulkan --enable-features=Vulkan`
+  keeps it, on Linux (saya's `softwareGpu()` launches so); elsewhere draw offscreen in headless
+  tests, and expect a live page to restart.
 - **Just after a loss a browser can have no adapter to give**: try again a moment later.
 - **In WebAssembly a stack overflow is "memory access out of bounds"**: give the module a larger
   stack if its start is deep.

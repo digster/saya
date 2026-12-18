@@ -99,4 +99,11 @@ the crate's tests.
 | `ios/`      | The iOS app: its Xcode project, Swift, the C header, settings in `Config/`                      |
 | `stills/`   | The stills and their pictures                                                                   |
 
+A game with a simulation of its own (no GPU, tested apart) wants it in a crate beside the app's:
+make the project, then move it into a folder of a cargo workspace (`game/` beside `sim/`, a
+`[workspace]` at the top listing both, the lockfile moved up). saya's tools keep working there,
+since they ask cargo where the workspace, its lockfile and its target folder are, and the iOS build
+names the project's own manifest, which cargo finds the workspace above; `pnpm dev` rebuilds for a
+save in `sim/` too, as it watches every local crate the page builds on (soccer-sim is laid out so).
+
 Next: [a second example](8-a-second-example.md) turns this into a scene of your own.
