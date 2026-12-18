@@ -65,6 +65,13 @@ The file here is the source: after a change to it, publish it there again, so wh
 is what the repository holds. Read a comment they send with the artifact's tools, and answer it
 there.
 
+## What projects wished for
+
+`docs/wishlists.md`: what projects built on saya (soccer-sim, sandcastle-sim) wrote down for it,
+each entry checked against saya's code and taken, left for a plan, left out with the reason, or
+given a line in the guide. Keep each entry's status there as the work lands. Neither project's
+repository is edited from here.
+
 ## The loop: saya-run
 
 What an app answers (`App`), the driver (a lost device starts the app again from what it carries
