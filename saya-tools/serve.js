@@ -8,17 +8,17 @@
 // its files by name (the additions plan, checkpoint 5). Files only, from localhost, never above a
 // served folder.
 //
-// Watching, a save to the crate rebuilds the module and every open page reloads; a save to the
-// page's own files reloads it. Pages hear it over server-sent events (`/__saya/events`) through a
-// small script the server adds to each HTML page it serves (`/__saya/reload.js`), which also shows
-// a failed build's errors over the page until the next good one. Not watching, pages are served
-// exactly as they are on disk.
+// Watching, a save to the crate, or to a local crate its build reads, rebuilds the module and
+// every open page reloads; a save to the page's own files reloads it. Pages hear it over
+// server-sent events (`/__saya/events`) through a small script the server adds to each HTML page
+// it serves (`/__saya/reload.js`), which also shows a failed build's errors over the page until
+// the next good one. Not watching, pages are served exactly as they are on disk.
 
 import { existsSync, readFileSync, statSync, watch } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { dirname, extname, join, normalize, relative, resolve, sep } from "node:path";
-import { buildProject } from "./project.js";
+import { buildProject, readLocalCrates } from "./project.js";
 import { coalesce, watchRust } from "./watch.js";
 
 /** The port a page is served on unless asked for another. */
@@ -239,8 +239,17 @@ export async function serveProject(
         page.send("failed", failed);
       },
     );
+    // The project's own crate, every local crate its build reads (a sibling in its workspace,
+    // saya's own crates under `--local`) and its workspace's manifest and lockfile. Without
+    // cargo's answer, its own crate alone, said.
+    let crates = [];
+    try {
+      crates = [...readLocalCrates(project), project.workspaceRoot];
+    } catch (e) {
+      error(`watching ${project.name}'s own folder only: ${describe(e).message}`);
+    }
     stops.push(
-      watchRust(project.root, () => rebuild.trigger()),
+      watchRust(project.root, () => rebuild.trigger(), crates),
       { close: () => rebuild.cancel() },
     );
     // The page's own files reload it as they are; its module (pkg/) only after a whole build.

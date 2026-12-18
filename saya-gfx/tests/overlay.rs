@@ -86,6 +86,144 @@ fn drawn(
     pollster::block_on(read).expect("the frame reads back")
 }
 
+/// Checks each of `laid`'s glyphs (of `text` at `size` points, `scale` pixels a point) in `image`
+/// (`size_px` pixels): on whole pixels, and its pixels fontdue's own glyph at that size. Returns
+/// which pixels the glyphs cover.
+fn assert_glyphs_drawn(
+    font: &Font,
+    image: &Image,
+    size_px: (u32, u32),
+    laid: &saya_gfx::text::Laid,
+    text: &str,
+    size: f32,
+    scale: f32,
+) -> Vec<bool> {
+    let drawn: Vec<char> = text.chars().filter(|c| !c.is_whitespace()).collect();
+    assert_eq!(laid.quads.len(), drawn.len(), "a quad a glyph of {text:?}");
+    let mut inside = vec![false; (size_px.0 * size_px.1) as usize];
+    for (quad, &character) in laid.quads.iter().zip(&drawn) {
+        let (metrics, coverage) = font.rasterize(character, size * scale);
+        let [x, y, w, h] = quad.rect.map(|v| v * scale);
+        for v in [x, y, w, h] {
+            assert!(
+                (v - v.round()).abs() < 1e-3,
+                "{character:?} at {scale}: {v} px"
+            );
+        }
+        let (x, y) = (x.round() as u32, y.round() as u32);
+        assert_eq!(
+            (w.round() as usize, h.round() as usize),
+            (metrics.width, metrics.height)
+        );
+        for row in 0..metrics.height as u32 {
+            for column in 0..metrics.width as u32 {
+                let want = coverage[(row * metrics.width as u32 + column) as usize];
+                let got = image.pixel(x + column, y + row)[0];
+                assert!(
+                    want.abs_diff(got) <= 1,
+                    "{character:?} at scale {scale}, texel ({column}, {row}): \
+                     {got} drawn, {want} made"
+                );
+                inside[((y + row) * size_px.0 + x + column) as usize] = true;
+            }
+        }
+    }
+    inside
+}
+
+/// `laid` drawn over black at `scale` from `atlas`'s glyphs, on a drawing of `POINTS`.
+fn draw_laid(
+    gpu: &Gpu,
+    overlay: &Overlay,
+    text: &TextAtlas,
+    laid: &saya_gfx::text::Laid,
+    scale: f32,
+) -> ((u32, u32), Image) {
+    let (device, queue) = (&gpu.device, &gpu.queue);
+    let atlas = overlay.atlas(device, "glyphs", text.view(), AtlasKind::Coverage);
+    let mut quads = InstanceBatch::new(device, "text", laid.quads.len());
+    quads.write(device, queue, &laid.quads);
+    let size = (
+        (POINTS.0 as f32 * scale).round() as u32,
+        (POINTS.1 as f32 * scale).round() as u32,
+    );
+    overlay.set_screen(queue, size, scale);
+    let image = drawn(gpu, size, |pass| {
+        overlay.draw(pass, FORMAT, &atlas, &quads);
+    });
+    (size, image)
+}
+
+// soccer-sim's screens lost their text after a window was resized by hand: drawn within a budget
+// of pixels, each frame of the drag had a new pixels-per-point, each frame's glyphs were new
+// ones, and the atlas filled. An atlas keeps one scale's glyphs and starts over at another.
+#[test]
+fn a_resize_never_fills_the_atlas() {
+    let Some(gpu) = gpu() else {
+        return;
+    };
+    let (device, queue) = (&gpu.device, &gpu.queue);
+    let overlay = Overlay::new(device, &[FORMAT]);
+    let font = Font::from_bytes(FONT).expect("the test's font reads");
+    let mut text = TextAtlas::new(device, Font::from_bytes(FONT).unwrap(), 128);
+    let words = "Score 3:2";
+    // A drag from one pixel a point to two, a frame at each step.
+    for step in 0..=40 {
+        let scale = 1.0 + step as f32 / 40.0;
+        let laid = text.layout(words, AT, SIZE, scale, [1.0; 4]);
+        text.upload(queue);
+        assert_eq!(
+            laid.quads.len(),
+            words.chars().filter(|c| !c.is_whitespace()).count(),
+            "every glyph laid out at {scale} pixels a point"
+        );
+        assert!(
+            text.glyphs() <= words.chars().count(),
+            "{} glyphs held at {scale}: only this scale's",
+            text.glyphs()
+        );
+        if step % 10 == 0 {
+            let (size, image) = draw_laid(&gpu, &overlay, &text, &laid, scale);
+            assert_glyphs_drawn(&font, &image, size, &laid, words, SIZE, scale);
+        }
+    }
+}
+
+// Too many glyphs at one scale: what doesn't fit isn't drawn in that frame, and the atlas starts
+// over once the frame's glyphs are written, so the next frame's text is drawn whole.
+#[test]
+fn a_full_atlas_starts_over_after_its_frame() {
+    let Some(gpu) = gpu() else {
+        return;
+    };
+    let (device, queue) = (&gpu.device, &gpu.queue);
+    let overlay = Overlay::new(device, &[FORMAT]);
+    let font = Font::from_bytes(FONT).expect("the test's font reads");
+    let mut text = TextAtlas::new(device, Font::from_bytes(FONT).unwrap(), 64);
+    let crowd = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    let laid = text.layout(crowd, AT, 24.0, 1.0, [1.0; 4]);
+    assert!(
+        laid.quads.len() < crowd.len(),
+        "a 64-texel atlas holds fewer than 26 glyphs of 24 px ({})",
+        laid.quads.len()
+    );
+    text.upload(queue);
+    // The next frame: a text that fits, drawn whole and right.
+    let words = "Ag|7";
+    let laid = text.layout(words, AT, SIZE, 1.0, [1.0; 4]);
+    text.upload(queue);
+    let (size, image) = draw_laid(&gpu, &overlay, &text, &laid, 1.0);
+    assert_glyphs_drawn(&font, &image, size, &laid, words, SIZE, 1.0);
+    // And `clear` starts it over by hand.
+    assert!(text.glyphs() > 0);
+    text.clear();
+    assert_eq!(text.glyphs(), 0);
+    let laid = text.layout(words, AT, SIZE, 1.0, [1.0; 4]);
+    text.upload(queue);
+    let (size, image) = draw_laid(&gpu, &overlay, &text, &laid, 1.0);
+    assert_glyphs_drawn(&font, &image, size, &laid, words, SIZE, 1.0);
+}
+
 #[test]
 fn text_is_made_at_each_scale_and_drawn_texel_for_pixel() {
     let Some(gpu) = gpu() else {
@@ -113,35 +251,10 @@ fn text_is_made_at_each_scale_and_drawn_texel_for_pixel() {
         });
 
         // Each glyph on whole pixels, its pixels fontdue's own glyph at this scale's size.
-        let mut inside = vec![false; (size.0 * size.1) as usize];
+        let inside = assert_glyphs_drawn(&font, &image, size, &laid, TEXT, SIZE, scale);
         for (quad, character) in laid.quads.iter().zip(TEXT.chars()) {
-            let (metrics, coverage) = font.rasterize(character, SIZE * scale);
-            let [x, y, w, h] = quad.rect.map(|v| v * scale);
-            for v in [x, y, w, h] {
-                assert!(
-                    (v - v.round()).abs() < 1e-3,
-                    "{character:?} at {scale}: {v} px"
-                );
-            }
-            let (x, y) = (x.round() as u32, y.round() as u32);
-            assert_eq!(
-                (w.round() as usize, h.round() as usize),
-                (metrics.width, metrics.height)
-            );
-            for row in 0..metrics.height as u32 {
-                for column in 0..metrics.width as u32 {
-                    let want = coverage[(row * metrics.width as u32 + column) as usize];
-                    let got = image.pixel(x + column, y + row)[0];
-                    assert!(
-                        want.abs_diff(got) <= 1,
-                        "{character:?} at scale {scale}, texel ({column}, {row}): \
-                         {got} drawn, {want} made"
-                    );
-                    inside[((y + row) * size.0 + x + column) as usize] = true;
-                }
-            }
             if character == '|' {
-                glyph_heights.push(metrics.height as f32);
+                glyph_heights.push(quad.rect[3] * scale);
             }
         }
         // Nothing drawn outside the glyphs.

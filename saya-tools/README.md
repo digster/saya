@@ -39,8 +39,10 @@ saya ios
 - `saya serve [dir] [--release] [--port N] [--no-watch]` builds it, serves `web/` at
   http://localhost:5180/ with `@saya/run` beside it at `/saya-run/` and the project's `assets/` at
   `/assets/` (where saya-run's `files::read` fetches a file by name), and rebuilds and reloads every
-  open page on a save (a failed build shows cargo's errors over the page until the next good one;
-  a save to an asset reloads it too).
+  open page on a save to the crate or to any local crate its build reads (a sibling in its
+  workspace, or saya's own crates for a project made `--local`), as `cargo metadata` lists them (a
+  failed build shows cargo's errors over the page until the next good one; a save to an asset
+  reloads it too).
   `--no-watch` serves the page exactly as it is on disk, as the stills want.
 - `saya new <dir> [--name N] [--local]` makes a project from saya's example (below).
 - `saya ios [dir] [--test]` builds the project's iOS app and opens it in a simulator, or runs its

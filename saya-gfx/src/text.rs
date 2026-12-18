@@ -11,6 +11,13 @@
 //! to right, unshaped: Latin, Greek, Cyrillic and the like read right; scripts that join or
 //! reorder their letters (Arabic, Devanagari) don't (A8). The project brings the font, read by
 //! name like any file of its own.
+//!
+//! An atlas holds one scale's glyphs, and never fills for good. Laid out at another pixels per
+//! point, it starts over: a drawing within a budget of pixels has a new scale every frame of a
+//! resize, whose glyphs would otherwise pile up until none fit (soccer-sim's screens lost their
+//! text so). And when a frame's glyphs don't all fit, those that don't aren't drawn in that frame,
+//! and the atlas starts over once [`TextAtlas::upload`] has written the frame's, so the next frame
+//! makes only what it lays out. Lay a frame's text out at one scale, then upload once.
 
 use std::collections::HashMap;
 
@@ -83,10 +90,14 @@ pub struct TextAtlas {
     /// Each glyph made, by character and size (the pixels a em's bits); `None` for one with
     /// nothing to draw (a space).
     glyphs: HashMap<(char, u32), Option<Glyph>>,
+    /// The pixels a point its glyphs were made at (the bits of the scale last laid out at).
+    scale: Option<u32>,
     /// The shelf the next glyph goes on: its left, its top, and its height so far.
     shelf: (u32, u32, u32),
     /// Whether the pixels changed since they were last written.
     dirty: bool,
+    /// Whether a glyph didn't fit since the last upload, which then starts the atlas over.
+    full: bool,
 }
 
 impl std::fmt::Debug for TextAtlas {
@@ -129,8 +140,10 @@ impl TextAtlas {
             texture,
             view,
             glyphs: HashMap::new(),
+            scale: None,
             shelf: (GAP, GAP, 0),
             dirty: true,
+            full: false,
         }
     }
 
@@ -147,6 +160,16 @@ impl TextAtlas {
     /// How many glyphs it holds (one for each character and size laid out).
     pub fn glyphs(&self) -> usize {
         self.glyphs.len()
+    }
+
+    /// Lets go of every glyph: the next layout makes what it needs again. Quads laid out before
+    /// are stale after it. The atlas does this itself at a new scale and once it has filled.
+    pub fn clear(&mut self) {
+        self.glyphs.clear();
+        self.shelf = (GAP, GAP, 0);
+        self.pixels.fill(0);
+        self.dirty = true;
+        self.full = false;
     }
 
     /// `character` at `pixels` a em, made and placed in the atlas if it isn't yet; `None` when it
@@ -168,7 +191,14 @@ impl TextAtlas {
             (x, y, tallest) = (GAP, y + tallest + GAP, 0);
         }
         if y + height + GAP > self.side || width + 2 * GAP > self.side {
-            tracing::warn!("the glyph atlas is full: {character:?} at {pixels} px isn't drawn");
+            if !self.full {
+                tracing::warn!(
+                    "the glyph atlas ({side} texels) is full: {character:?} at {pixels} px isn't \
+                     drawn this frame, and the atlas starts over after it",
+                    side = self.side
+                );
+            }
+            self.full = true;
             return None;
         }
         for row in 0..height {
@@ -203,6 +233,13 @@ impl TextAtlas {
         color: [f32; 4],
     ) -> Laid {
         let scale = scale.max(1e-3);
+        // Another scale's glyphs are no use at this one: start over rather than keep them.
+        if self.scale != Some(scale.to_bits()) {
+            if !self.glyphs.is_empty() {
+                self.clear();
+            }
+            self.scale = Some(scale.to_bits());
+        }
         let pixels = (size * scale).max(1.0);
         let line = self
             .font
@@ -264,8 +301,18 @@ impl TextAtlas {
         laid
     }
 
-    /// Writes the glyphs made since the last write to the atlas's texture.
+    /// Writes the glyphs made since the last write to the atlas's texture: once a frame, after
+    /// its last layout. If a glyph didn't fit, the atlas then starts over for the next frame (the
+    /// texture is written again with what that frame makes; this frame's draw reads what's
+    /// written now, as a queue's writes land before the commands submitted after them).
     pub fn upload(&mut self, queue: &wgpu::Queue) {
+        self.write(queue);
+        if self.full {
+            self.clear();
+        }
+    }
+
+    fn write(&mut self, queue: &wgpu::Queue) {
         if !self.dirty {
             return;
         }

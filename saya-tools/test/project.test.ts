@@ -5,7 +5,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parsePinnedVersion } from "../build.js";
-import { bindgenVersionOf, copyAssets, projectFrom, readProject } from "../project.js";
+import {
+  bindgenVersionOf,
+  copyAssets,
+  localCrates,
+  projectFrom,
+  readLocalCrates,
+  readProject,
+} from "../project.js";
 
 /** A test that runs cargo: its first call on a cold machine can take longer than Vitest's 5 s. */
 const CARGO_TIMEOUT = 60_000;
@@ -100,4 +107,80 @@ describe("a project", () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+});
+
+/** What `cargo metadata` (with the dependencies) says of a workspace: packages and their edges. */
+function resolved(
+  packages: { id: string; dir?: string; deps?: { id: string; kinds: (string | null)[] }[] }[],
+) {
+  return {
+    workspace_root: "/w",
+    target_directory: "/w/target",
+    packages: packages.map(({ id, dir }) => ({
+      id,
+      name: id,
+      manifest_path: dir ? join(dir, "Cargo.toml") : `/registry/${id}/Cargo.toml`,
+      source: dir ? null : "registry+https://github.com/rust-lang/crates.io-index",
+      targets: [],
+    })),
+    resolve: {
+      nodes: packages.map(({ id, deps = [] }) => ({
+        id,
+        deps: deps.map((dep) => ({
+          name: dep.id,
+          pkg: dep.id,
+          dep_kinds: dep.kinds.map((kind) => ({ kind, target: null })),
+        })),
+      })),
+    },
+  };
+}
+
+describe("the local crates a project's build reads", () => {
+  it("are the project and the path dependencies it reaches, build scripts' too, never a dev's", () => {
+    const metadata = resolved([
+      {
+        id: "game",
+        dir: "/w/game",
+        deps: [
+          { id: "sim", kinds: [null] },
+          { id: "glam", kinds: [null] },
+          { id: "joiner", kinds: ["build"] },
+          { id: "probe", kinds: ["dev"] },
+        ],
+      },
+      { id: "sim", dir: "/w/sim", deps: [{ id: "figure", kinds: [null, "dev"] }] },
+      { id: "figure", dir: "/w/figure", deps: [{ id: "glam", kinds: [null] }] },
+      { id: "joiner", dir: "/w/joiner" },
+      { id: "probe", dir: "/w/probe" },
+      { id: "glam", deps: [] },
+      { id: "other", dir: "/w/other" },
+    ]);
+    expect(localCrates(metadata, "/w/game/Cargo.toml")).toEqual([
+      "/w/game",
+      "/w/sim",
+      "/w/figure",
+      "/w/joiner",
+    ]);
+  });
+
+  it("are none but the project when cargo knows nothing else of it", () => {
+    expect(localCrates(resolved([{ id: "game", dir: "/w/game" }]), "/w/game/Cargo.toml")).toEqual([
+      "/w/game",
+    ]);
+  });
+
+  it(
+    "are, for saya's example, saya's crates it builds on and not the walk",
+    () => {
+      const example = readProject(join(SAYA, "saya-example"));
+      const crates = readLocalCrates(example);
+      expect(crates[0]).toBe(join(SAYA, "saya-example"));
+      for (const crate of ["saya-gfx", "saya-run", "saya-wgsl", "saya-post", "saya-view"]) {
+        expect(crates).toContain(join(SAYA, crate));
+      }
+      expect(crates).not.toContain(join(SAYA, "saya-walk"));
+    },
+    CARGO_TIMEOUT,
+  );
 });

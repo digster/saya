@@ -242,3 +242,36 @@ Rubirium might want are marked ◆.
 - **The guide**: its walked yard (`saya-guide/9-a-walked-yard.md`), from a new project to keys,
   copies and a picture; and the walk (`saya-walk`), saya's second example, where every part above
   is shown working in a window, a page and an iOS app.
+
+## From 0.4 to 0.5
+
+0.5 takes up what two projects built on 0.4 (soccer-sim and sandcastle-sim) wished saya had
+([wishlists.md](wishlists.md)): five faults fixed, small additions, and the guide's lessons from
+them. Rubirium is on 0.2, so it meets these with 0.3's and 0.4's.
+
+### The glyph atlas starts over (soccer-sim's wish)
+
+- **What changed**: a `saya_gfx::text::TextAtlas` holds one scale's glyphs. Laid out at another
+  pixels-per-point, it lets the old ones go and starts over; and when a frame's glyphs don't all
+  fit, those that don't aren't drawn in that frame and the atlas starts over after its `upload`.
+  `clear()` does it by hand. Why: glyphs are kept by size in pixels, and a drawing within a budget
+  of pixels (the walk's, soccer-sim's) has a new scale every frame of a window resized by hand, so
+  the glyphs piled up until the atlas was full, and then no new text was drawn at all.
+- **What a project does**: nothing to build. A project that made a fresh atlas whenever its scale
+  changed (soccer-sim's `game/src/hud.rs`) can keep one.
+- **Rubirium**: draws no text through saya; nothing.
+- **To look at**: one atlas laid out at two scales in one frame now starts over between them, and
+  the first scale's quads read the second's glyphs: keep an atlas for each scale. `upload` once a
+  frame, after its last layout.
+
+### `saya serve` watches the local crates a project builds on (soccer-sim's wish)
+
+- **What changed**: watching, `saya serve` rebuilds for a save to any local crate the project's
+  page build reads (`cargo metadata` with its dependencies, for the page's target: the project,
+  then each path dependency it reaches through a normal or a build dependency), and to its
+  workspace's manifest and lockfile. Before, it watched the project's own folder only, so a game
+  whose page builds on a simulation crate beside it (soccer-sim's `game/` on `sim/`) rebuilt
+  nothing for a save there, and saya's own `pnpm example:web` nothing for a save in `saya-gfx`.
+- **What a project does**: nothing.
+- **To look at**: when cargo can't answer (no network for a dependency it hasn't fetched),
+  `saya serve` says so and watches the project's own folder as before.

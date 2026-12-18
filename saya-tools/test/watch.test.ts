@@ -157,4 +157,46 @@ describe("a crate's sources", () => {
       watcher.close();
     }
   });
+
+  // soccer-sim's `game/` depends on `sim/` and `figure/` beside it: a save in either rebuilt
+  // nothing, as only the project's own folder was watched.
+  it("are heard in the local crates the project's build reads, beside it", async () => {
+    const workspace = folder({
+      "Cargo.toml": "[workspace]",
+      "Cargo.lock": "",
+      "game/Cargo.toml": "",
+      "game/src/lib.rs": "",
+      "sim/Cargo.toml": "",
+      "sim/src/lib.rs": "",
+      "sim/target/debug/out.rs": "",
+      "figure/Cargo.toml": "",
+      "figure/shaders/body.wesl": "",
+      "notes/Cargo.toml": "",
+    });
+    const game = join(workspace, "game");
+    const crates = [game, join(workspace, "sim"), join(workspace, "figure")];
+    expect(rustWatchPaths(game, crates)).toEqual([
+      join(game, "Cargo.toml"),
+      join(game, "src"),
+      join(workspace, "sim", "Cargo.toml"),
+      join(workspace, "sim", "src"),
+      join(workspace, "figure", "Cargo.toml"),
+      join(workspace, "figure", "shaders"),
+    ]);
+    const heard: string[] = [];
+    const watcher = watchRust(game, (file) => heard.push(file), crates);
+    try {
+      writeFileSync(join(workspace, "notes", "Cargo.toml"), "# not read by the game's build");
+      writeFileSync(join(workspace, "sim", "target", "debug", "out.rs"), "// cargo's output");
+      writeFileSync(join(workspace, "sim", "src", "lib.rs"), "// a sibling's save");
+      writeFileSync(join(workspace, "figure", "shaders", "body.wesl"), "// its shader's save");
+      await vi.waitFor(() => {
+        expect(heard).toContain(join(workspace, "sim", "src", "lib.rs"));
+        expect(heard).toContain(join(workspace, "figure", "shaders", "body.wesl"));
+      });
+      expect(heard.some((file) => file.includes("notes") || file.includes("target"))).toBe(false);
+    } finally {
+      watcher.close();
+    }
+  });
 });

@@ -57,8 +57,9 @@ pnpm install
 pnpm dev
 ```
 
-Builds the page's module and serves the page at http://localhost:5180/. A save to the crate
-rebuilds it and reloads every open page; a failed build shows cargo's errors over the page.
+Builds the page's module and serves the page at http://localhost:5180/. A save to the crate, or
+to a local crate it builds on, rebuilds it and reloads every open page; a failed build shows
+cargo's errors over the page.
 
 ```bash
 pnpm window

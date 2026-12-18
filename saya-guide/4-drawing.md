@@ -227,9 +227,12 @@ An atlas is an image (`AtlasKind::Image`, filtered) or glyphs (`AtlasKind::Cover
 font's glyphs with fontdue as they're first laid out: `text.layout(said, at, size_pt, scale,
 color)` gives the quads and the box they fill, each glyph made at `size_pt × scale` pixels and
 placed on whole pixels, so text is sharp at 1, 2 or 3 and never stretched; `text.upload(&queue)`
-writes new glyphs. The project brings the font, read by name like any file of its own
-(`Font::from_bytes`). Lines break at `\n`; nothing is shaped, so scripts that join or reorder
-their letters don't read right.
+writes new glyphs, once a frame after its last layout. An atlas holds one scale's glyphs: laid out
+at another (a window resized within a budget of pixels has a new one every frame of the drag), it
+starts over, and a frame whose glyphs don't all fit draws those that do and starts it over after
+its upload, so text never goes for good (`clear()` starts it over by hand). The project brings the
+font, read by name like any file of its own (`Font::from_bytes`). Lines break at `\n`; nothing is
+shaped, so scripts that join or reorder their letters don't read right.
 
 Keep what you draw inside the view's safe area: `View::insets` (in points) is how far in from
 each edge a phone's notch, rounded corners and home bar leave it clear.

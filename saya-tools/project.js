@@ -7,7 +7,7 @@
 
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, readFileSync, rmSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { buildWasm, lockedVersion } from "./build.js";
 
 /**
@@ -54,6 +54,61 @@ export function readProject(dir) {
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(`cargo metadata failed:\n${result.stderr}`);
   return projectFrom(JSON.parse(result.stdout), dir);
+}
+
+/**
+ * The folders of the local crates `manifest`'s package builds on, from `cargo metadata`'s answer
+ * with the dependencies (`metadata`): the package itself first, then every package it reaches
+ * through a normal or a build script's dependency, depth first, that has no source (a path
+ * dependency, a sibling in its workspace or saya's own crates under `--local`). A dependency only
+ * for tests and examples doesn't build the page, so it isn't followed. Just the package's own
+ * folder when cargo doesn't list it.
+ */
+export function localCrates(metadata, manifest) {
+  const wanted = resolve(manifest);
+  const start = metadata.packages.find((p) => resolve(p.manifest_path) === wanted);
+  if (!start) return [dirname(wanted)];
+  const packages = new Map(metadata.packages.map((p) => [p.id, p]));
+  const nodes = new Map((metadata.resolve?.nodes ?? []).map((node) => [node.id, node]));
+  const seen = new Set();
+  const order = [];
+  const visit = (id) => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    order.push(id);
+    for (const dep of nodes.get(id)?.deps ?? []) {
+      if (dep.dep_kinds.some((k) => k.kind !== "dev")) visit(dep.pkg);
+    }
+  };
+  visit(start.id);
+  return order
+    .map((id) => packages.get(id))
+    .filter((p) => p !== undefined && (p.source === null || p.source === undefined))
+    .map((p) => dirname(resolve(p.manifest_path)));
+}
+
+/**
+ * The local crates `project`'s page build reads ({@link localCrates}), asking cargo with the
+ * dependencies resolved for the page's target (slower than `readProject`'s question: a second or
+ * two). Throws when cargo can't answer.
+ */
+export function readLocalCrates(project) {
+  const result = spawnSync(
+    "cargo",
+    [
+      "metadata",
+      "--format-version",
+      "1",
+      "--filter-platform",
+      "wasm32-unknown-unknown",
+      "--manifest-path",
+      project.manifest,
+    ],
+    { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
+  );
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error(`cargo metadata failed:\n${result.stderr}`);
+  return localCrates(JSON.parse(result.stdout), project.manifest);
 }
 
 /** The wasm-bindgen version the project's lockfile resolves, which its CLI must match. */
