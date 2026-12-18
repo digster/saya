@@ -323,3 +323,15 @@ size); queue.submit([encoder.finish()]); bytes.await`; after, `let read = read_b
   `wait_for_gpu` first, which hung on 0.4 and works on 0.5.
 - **To look at**: a read-back's buffer, and a capture's, is destroyed once its bytes are read,
   rather than left to a browser's garbage collector.
+
+### A buffer that grows destroys the one it let go of (sandcastle-sim's wish 7)
+
+- **What changed**: `InstanceBatch::write`, `JointBuffer::write` and `Lines::write` destroy the
+  buffer they grow out of (`Buffer::destroy`) rather than drop it. Why: a browser keeps a dropped
+  buffer until its garbage collector comes by, so a batch that grew frame after frame held every
+  size it had been. `Lines::buffer` is new, as the others have.
+- **What a project does**: nothing, if it writes a batch before it records a draw with it in a
+  frame, and remakes a bind group made with a `JointBuffer` when `write` says it grew (as the walk
+  does). A draw recorded with the old buffer and submitted after the write that grew it is now
+  refused by the GPU, where it read the old, stale buffer before.
+- **Rubirium**: uses none of the three; nothing.

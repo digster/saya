@@ -174,11 +174,14 @@ impl<T: Pod> InstanceBatch<T> {
     }
 
     /// Writes `instances` and draws them from now on, growing the batch (to the next power of
-    /// two) when it holds fewer.
+    /// two) when it holds fewer; the buffer it grows out of is destroyed.
     pub fn write(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, instances: &[T]) {
         if instances.len() > self.capacity {
             self.capacity = instances.len().next_power_of_two();
-            self.buffer = Self::buffer_for(device, &self.label, self.capacity);
+            let grown = Self::buffer_for(device, &self.label, self.capacity);
+            // The old one freed at once: a browser would keep it until its garbage collector
+            // came by. A draw recorded with it must be submitted before a write grows the batch.
+            std::mem::replace(&mut self.buffer, grown).destroy();
         }
         self.count = instances.len() as u32;
         if !instances.is_empty() {

@@ -197,7 +197,7 @@ impl Lines {
     }
 
     /// Writes `list`, to be drawn through `view_proj` (the camera's, world to clip), growing the
-    /// buffer (to the next power of two) when it holds fewer.
+    /// buffer (to the next power of two) when it holds fewer; the old one is destroyed.
     pub fn write(
         &mut self,
         device: &wgpu::Device,
@@ -208,7 +208,9 @@ impl Lines {
         let vertices = list.vertices();
         if vertices.len() > self.capacity {
             self.capacity = vertices.len().next_power_of_two();
-            self.buffer = Self::buffer_for(device, self.capacity);
+            let grown = Self::buffer_for(device, self.capacity);
+            // The old one freed at once, as a browser wouldn't until its garbage collector came by.
+            std::mem::replace(&mut self.buffer, grown).destroy();
         }
         if !vertices.is_empty() {
             queue.write_buffer(&self.buffer, 0, bytemuck::cast_slice(vertices));
@@ -219,6 +221,11 @@ impl Lines {
             bytemuck::bytes_of(&view_proj.to_cols_array_2d()),
         );
         self.written = vertices.len() as u32;
+    }
+
+    /// The lines' vertex buffer, for a draw of one's own.
+    pub fn buffer(&self) -> &wgpu::Buffer {
+        &self.buffer
     }
 
     /// How many lines were written last.

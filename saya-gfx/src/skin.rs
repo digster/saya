@@ -198,7 +198,8 @@ impl JointBuffer {
     }
 
     /// Writes `matrices`, growing the buffer (to the next power of two) when it holds fewer.
-    /// Returns whether it grew: a bind group made with the old buffer must then be made again.
+    /// Returns whether it grew: the old buffer is then destroyed, and a bind group made with it
+    /// must be made again.
     pub fn write(
         &mut self,
         device: &wgpu::Device,
@@ -208,7 +209,10 @@ impl JointBuffer {
         let grew = matrices.len() > self.capacity;
         if grew {
             self.capacity = matrices.len().next_power_of_two();
-            self.buffer = Self::buffer_for(device, &self.label, self.capacity);
+            let grown = Self::buffer_for(device, &self.label, self.capacity);
+            // The old one freed at once, as a browser wouldn't until its garbage collector came
+            // by: a bind group made with it can't be drawn with after this.
+            std::mem::replace(&mut self.buffer, grown).destroy();
         }
         self.count = matrices.len();
         if !matrices.is_empty() {
