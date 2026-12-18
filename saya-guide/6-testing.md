@@ -32,10 +32,14 @@ OS (the pictures are kept by platform); a real GPU's rounding differs. The parts
 - `pageServer({ dir, port })` serves the page for them with `saya serve`, without watching.
 - In a still's test: `assertSoftwareGpu(page)` fails if the browser ignored the flags (it would
   draw on the real GPU and differ only on another machine), `canvasRgba(page)` reads the offscreen
-  page's capture, and `png(rgba, width, height)` makes the picture.
+  page's capture, `png(rgba, width, height)` makes the picture, and `await expectStill(picture,
+  "opening.png")` compares it with the one recorded.
 
 Record after a change meant to alter the look with `pnpm stills:update`, and look at every changed
-picture before keeping it. A still sees only what one offscreen capture draws: a path only a frame
+picture before keeping it. A change meant to draw nothing (a shader moved, a refactor) is shown so
+by `SAYA_STILLS_EXACT=1 pnpm stills`: every pixel must then be the same to the byte, where the
+usual comparison lets a few stray ones pass (and skips those it judges anti-aliased), and a still
+that differs says how many pixels and where, with what was drawn beside the test's results. A still sees only what one offscreen capture draws: a path only a frame
 on screen takes (the surface, the presentation) needs a test on a live page.
 
 ## On a real GPU

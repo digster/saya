@@ -5,6 +5,8 @@ import { join } from "node:path";
 import pngjs from "pngjs";
 import { describe, expect, it } from "vitest";
 import {
+  differingPixels,
+  exactStills,
   pageServer,
   png,
   SAYA_BIN,
@@ -84,5 +86,37 @@ describe("a still's picture", () => {
     const rgb = pngjs.PNG.sync.read(png(rgba, 2, 1, { alpha: false }));
     expect(Array.from(rgb.data)).toEqual([255, 0, 0, 255, 127, 255, 127, 255]);
     expect(() => png([1, 2, 3], 1, 1)).toThrow(/aren't a 1 × 1 RGBA picture/);
+  });
+});
+
+/** A 2 × 2 picture of `bytes`. */
+const picture = (bytes: number[]) => ({ width: 2, height: 2, data: bytes });
+
+describe("an exact still", () => {
+  it("is asked for by SAYA_STILLS_EXACT, set to anything but nothing, 0 or false", () => {
+    expect(exactStills({})).toBe(false);
+    for (const value of ["", "0", "false", " FALSE "]) {
+      expect(exactStills({ SAYA_STILLS_EXACT: value })).toBe(false);
+    }
+    for (const value of ["1", "true", "yes"]) {
+      expect(exactStills({ SAYA_STILLS_EXACT: value })).toBe(true);
+    }
+  });
+
+  it("differs by every pixel not the same to the byte, the first named", () => {
+    const black = [0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255];
+    expect(differingPixels(picture(black), picture(black))).toEqual({ count: 0, first: null });
+    // One level off in one channel, at (1, 1), and the alpha at (0, 1): a tolerant comparison
+    // passes both.
+    const off = [...black];
+    off[14] = 1;
+    off[11] = 254;
+    expect(differingPixels(picture(off), picture(black))).toEqual({
+      count: 2,
+      first: { x: 0, y: 1 },
+    });
+    expect(
+      differingPixels({ width: 1, height: 4, data: black }, picture(black)).count,
+    ).toBeGreaterThan(0);
   });
 });

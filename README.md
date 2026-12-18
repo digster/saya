@@ -83,7 +83,8 @@ Chromium other than Playwright's own. See [.env.example](.env.example).
 A change to the example reaches every new project: `pnpm test:example` makes one and checks it
 builds, passes its tests and draws the example's opening still, and `pnpm test:unit` checks the
 guide's walk-through still finds the code it changes. Re-record the stills only for a change meant
-to alter the look (`pnpm --filter @saya/e2e test --update-snapshots`), and look at each.
+to alter the look (`pnpm --filter @saya/e2e test --update-snapshots`), and look at each; a change
+meant to draw nothing holds every pixel with `SAYA_STILLS_EXACT=1 pnpm test:example`.
 
 ## Releases
 

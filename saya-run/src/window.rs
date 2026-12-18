@@ -54,6 +54,15 @@ pub trait WindowApp: App {
     /// usage.
     fn setup(args: &[String]) -> Result<Self::Setup, String>;
 
+    /// The setup `--check` starts from, given the one the arguments made: that one unless the app
+    /// would rather be checked somewhere neutral. A game whose opening screen differs from its
+    /// play, or that keeps Escape for its own pause, can open on a plain scene here (soccer-sim's
+    /// wish: the check drew whichever screen the game opened on, as the app can't see `--check`,
+    /// which the runner takes).
+    fn checking(setup: Self::Setup) -> Self::Setup {
+        setup
+    }
+
     /// The window's size in points, and a capture's in pixels, unless `--size` says.
     fn size(setup: &Self::Setup) -> (u32, u32) {
         let _ = setup;
@@ -205,7 +214,7 @@ pub fn headless<A: App>(setup: A::Setup, size: (u32, u32)) -> Result<Driver<A>, 
 
 fn check<A: WindowApp>(setup: A::Setup) -> Result<(), String> {
     let (width, height) = A::CHECK_SIZE;
-    let mut driver = headless::<A>(setup, A::CHECK_SIZE)?;
+    let mut driver = headless::<A>(A::checking(setup), A::CHECK_SIZE)?;
     let frame = driver.capture_blocking(width, height)?;
     let line = driver.app().check(&frame)?;
     println!("{} --check: {line}", A::NAME);

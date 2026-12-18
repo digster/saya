@@ -11,6 +11,7 @@
 // For Playwright, which a project installs itself (an optional peer): a project of stills, a
 // page served for them, and what a still's test does. Nothing here imports Playwright.
 
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import pngjs from "pngjs";
@@ -32,6 +33,76 @@ export const SNAPSHOT_PATHS = "{testDir}/screenshots/{platform}/{arg}{ext}";
 
 /** A few stray pixels (a sub-pixel edge) may differ; a changed look moves thousands. */
 export const STILL_MATCH = Object.freeze({ threshold: 0.1, maxDiffPixelRatio: 0.002 });
+
+/** The environment variable that holds every still to every pixel ({@link expectStill}). */
+export const EXACT_STILLS = "SAYA_STILLS_EXACT";
+
+/** Whether `env` asks for exact stills: `SAYA_STILLS_EXACT` set to anything but "", "0" or "false". */
+export function exactStills(env = process.env) {
+  const value = env[EXACT_STILLS];
+  return value !== undefined && !["", "0", "false"].includes(value.trim().toLowerCase());
+}
+
+/**
+ * How two RGBA pictures of one size differ: how many pixels aren't the same to the byte, and the
+ * first of them (x, y), or null. A picture of another size differs everywhere.
+ */
+export function differingPixels(actual, expected) {
+  if (actual.width !== expected.width || actual.height !== expected.height) {
+    return {
+      count: Math.max(actual.width * actual.height, expected.width * expected.height),
+      first: null,
+    };
+  }
+  let count = 0;
+  let first = null;
+  for (let i = 0; i < actual.data.length; i += 4) {
+    if (
+      actual.data[i] !== expected.data[i] ||
+      actual.data[i + 1] !== expected.data[i + 1] ||
+      actual.data[i + 2] !== expected.data[i + 2] ||
+      actual.data[i + 3] !== expected.data[i + 3]
+    ) {
+      count++;
+      if (first === null) {
+        const pixel = i / 4;
+        first = { x: pixel % actual.width, y: Math.floor(pixel / actual.width) };
+      }
+    }
+  }
+  return { count, first };
+}
+
+/**
+ * Compares `picture` (a PNG, as {@link png} makes it) with the still recorded as `name`, inside a
+ * Playwright test. Normally by the project's `toMatchSnapshot` options ({@link STILL_MATCH}: a few
+ * stray pixels may differ). With `SAYA_STILLS_EXACT=1`, every pixel must be the same to the byte,
+ * for a change meant to draw nothing (soccer-sim's wish): Playwright's own comparison skips pixels
+ * it judges anti-aliased even with no tolerance, so this one compares the pixels itself, and
+ * writes what was drawn beside the test's results when they differ. A still not yet recorded, or
+ * one being recorded (`--update-snapshots`), goes through `toMatchSnapshot` either way.
+ */
+export async function expectStill(picture, name, env = process.env) {
+  const { expect, test } = await import("@playwright/test");
+  const info = test.info();
+  const path = info.snapshotPath(name);
+  if (!exactStills(env) || !existsSync(path) || info.config.updateSnapshots !== "none") {
+    expect(picture).toMatchSnapshot(name);
+    return;
+  }
+  const { count, first } = differingPixels(
+    pngjs.PNG.sync.read(picture),
+    pngjs.PNG.sync.read(readFileSync(path)),
+  );
+  if (count === 0) return;
+  const drawn = info.outputPath(name.replace(/\.png$/, "-actual.png"));
+  writeFileSync(drawn, picture);
+  const where = first ? `, the first at (${first.x}, ${first.y})` : " (another size)";
+  throw new Error(
+    `${name}: ${count} pixels differ from ${path}${where}; ${EXACT_STILLS} holds every pixel. ` +
+      `What was drawn is at ${drawn}.`,
+  );
+}
 
 /**
  * Playwright's `use` for a browser on the software GPU: full Chromium (the headless shell has no

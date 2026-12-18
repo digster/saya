@@ -52,9 +52,9 @@ Taken. General by my reading, each with a project that wanted it.
 | A read-back taken every frame that never waits, the newest landing winning (`GpuTimer` had the pattern privately).                                                             | sandcastle-sim 2 | Done   |
 | `Pose` blends, whole and over some nodes (a kick over a run's legs, arms over a walk).                                                                                         | soccer-sim       | Done   |
 | `SkinnedInstance`'s two spare numbers named as the project's own, and read in saya-wgsl's `skin` (soccer-sim borrowed one for a figure's colours). `MeshVertex` is left as is. | soccer-sim       | Done   |
-| The window's runner tells the app it's being checked, so `--check` can open somewhere neutral.                                                                                 | soccer-sim       | To do  |
-| An exact mode for the stills: no tolerance, so a change meant to draw nothing is shown to by one command.                                                                      | soccer-sim       | To do  |
-| `saya new`'s warning, when the checkout is past its tag, names the paths that differ (or says none do).                                                                        | soccer-sim       | To do  |
+| The window's runner tells the app it's being checked, so `--check` can open somewhere neutral.                                                                                 | soccer-sim       | Done   |
+| An exact mode for the stills: no tolerance, so a change meant to draw nothing is shown to by one command.                                                                      | soccer-sim       | Done   |
+| `saya new`'s warning, when the checkout is past its tag, names the paths that differ (or says none do).                                                                        | soccer-sim       | Done   |
 | The page runner keeps its own count of restarts (the handle read 0 while one ran), and a project can watch every call it delivers or keeps while a restart runs.               | soccer-sim       | To do  |
 | `assert_same_constants!` in saya-wgsl: a shader's fixed numbers held to their Rust twins.                                                                                      | sandcastle-sim 9 | To do  |
 

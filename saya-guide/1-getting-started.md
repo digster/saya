@@ -38,7 +38,8 @@ It depends on saya by the checkout's release tag (`saya-gfx = { git =
 "https://github.com/digster/saya", tag = "v0.4.0" }` for each crate in `Cargo.toml`, and
 `@saya/tools` in `package.json` from the same tag), so the checkout can go once it's made. Its
 first build fetches the tag. `saya new` warns if the checkout has moved past its tag, since the
-project would copy a newer example than the crates it builds on.
+project would copy a newer example than the crates it builds on, and names the files that differ
+(or says nothing the project takes does).
 
 To work on saya and a project together, make the project with `--local`: it then reaches the
 checkout's crates and tools by path, so keep the checkout where it is.

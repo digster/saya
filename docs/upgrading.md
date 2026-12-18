@@ -335,3 +335,17 @@ size); queue.submit([encoder.finish()]); bytes.await`; after, `let read = read_b
   does). A draw recorded with the old buffer and submitted after the write that grew it is now
   refused by the GPU, where it read the old, stale buffer before.
 - **Rubirium**: uses none of the three; nothing.
+
+### A project's stills through `expectStill` (soccer-sim's wish)
+
+- **What changed**: `@saya/tools/stills` gains `expectStill(picture, name)`, which the example's,
+  the walk's and the template's stills now call in place of `expect(picture).toMatchSnapshot(name)`.
+  It compares as before, unless `SAYA_STILLS_EXACT=1`: then every pixel must be the same to the
+  byte (Playwright's own comparison skips pixels it judges anti-aliased even with no tolerance),
+  for a change meant to draw nothing. `exactStills` and `differingPixels` are its parts.
+- **What a project does**: nothing to keep working. To have the exact mode, a still's test calls
+  `await expectStill(png(...), "opening.png")` (imported from `@saya/tools/stills`) for its
+  `expect(...).toMatchSnapshot(...)`, as a new project's does.
+- **Rubirium**: its stills compare through `toMatchSnapshot` and keep working; it would take the
+  exact mode the same way, to show a shader's move draws nothing (CLAUDE.md asks the frames be shown
+  identical).

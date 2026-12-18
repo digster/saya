@@ -66,7 +66,24 @@ export interface Made {
   readonly release: Release | undefined;
   /** Whether this checkout is at the release's tag; undefined where it can't tell, or `local`. */
   readonly atRelease: boolean | undefined;
+  /**
+   * Past the tag, the files the project copies or builds on that differ from it (none, or some);
+   * undefined at the tag, `local`, or where git can't say (the tag not fetched).
+   */
+  readonly differing: string[] | undefined;
 }
+/** What a project copies or builds on, as paths in saya's repository. */
+export function releasePaths(exampleDir?: string, sayaDir?: string): string[];
+/** The files under `paths` differing from `tag` in the checkout at `dir`; undefined where git can't say. */
+export function differingFrom(
+  dir: string,
+  tag: string,
+  paths: readonly string[],
+): string[] | undefined;
+/** What `saya new` says of a project made past its tag, and how loudly. */
+export function pastTagNote(
+  made: Pick<Made, "atRelease" | "release" | "differing">,
+): { readonly level: "warn" | "info"; readonly text: string } | undefined;
 export function trimLockfile(dir: string): boolean;
 export function makeProject(options: {
   readonly dir: string;

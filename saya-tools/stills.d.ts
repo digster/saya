@@ -47,3 +47,28 @@ export function png(
   height: number,
   options?: { readonly alpha?: boolean },
 ): Buffer;
+
+/** The environment variable that holds every still to every pixel. */
+export const EXACT_STILLS: "SAYA_STILLS_EXACT";
+/** Whether `env` (the process's by default) asks for exact stills. */
+export function exactStills(env?: Record<string, string | undefined>): boolean;
+/** An RGBA picture, as pngjs reads one. */
+export interface Pixels {
+  readonly width: number;
+  readonly height: number;
+  readonly data: ArrayLike<number>;
+}
+/** How many pixels differ to the byte, and the first (null for another size, or none). */
+export function differingPixels(
+  actual: Pixels,
+  expected: Pixels,
+): { readonly count: number; readonly first: { readonly x: number; readonly y: number } | null };
+/**
+ * Compares `picture` with the still recorded as `name`, inside a Playwright test: by the project's
+ * `toMatchSnapshot` options, or every pixel with `SAYA_STILLS_EXACT=1`.
+ */
+export function expectStill(
+  picture: Buffer,
+  name: string,
+  env?: Record<string, string | undefined>,
+): Promise<void>;

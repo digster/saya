@@ -11,7 +11,7 @@
 
 import { WasmBuildError } from "./build.js";
 import { runIos } from "./ios.js";
-import { makeProject } from "./new.js";
+import { makeProject, pastTagNote } from "./new.js";
 import { buildProject, copyAssets, readProject } from "./project.js";
 import { DEFAULT_PORT, serveProject } from "./serve.js";
 
@@ -100,12 +100,9 @@ export async function main(args) {
       console.log(
         `saya: made ${made.names.kebab} in ${made.dir} (${made.files.length} files), on ${on}. From there:`,
       );
-      if (made.atRelease === false) {
-        console.warn(
-          `saya: this checkout isn't at ${made.release.tag}: the project copies its example, but builds on ${made.release.tag}'s crates. ` +
-            `Make it from a checkout at the tag (git checkout ${made.release.tag}), or with --local to build on this one.`,
-        );
-      }
+      const note = pastTagNote(made);
+      if (note?.level === "warn") console.warn(`saya: ${note.text}`);
+      else if (note) console.log(`saya: ${note.text}`);
       if (!made.lockfileTrimmed) {
         console.log(
           "saya: (its Cargo.lock is saya's whole workspace's until its first build trims it)",

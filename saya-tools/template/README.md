@@ -50,6 +50,13 @@ pnpm stills
 pnpm stills:update
 ```
 
+For a change meant to draw nothing, hold every pixel (the usual comparison lets a few stray ones
+pass):
+
+```bash
+SAYA_STILLS_EXACT=1 pnpm stills
+```
+
 ## What's where
 
 | Folder                        | What it holds                                                                  |
