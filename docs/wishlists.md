@@ -47,8 +47,8 @@ Taken. General by my reading, each with a project that wanted it.
 
 | What                                                                                                                                                                           | From             | Status |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- | ------ |
-| `GpuTimer` stamps compute passes too.                                                                                                                                          | sandcastle-sim 3 | To do  |
-| `LayoutBuilder` takes a uniform with a dynamic offset; a `ComputePipelineBuilder` beside `PipelineBuilder` (saya's sky light uses it).                                         | sandcastle-sim 1 | To do  |
+| `GpuTimer` stamps compute passes too.                                                                                                                                          | sandcastle-sim 3 | Done   |
+| `LayoutBuilder` takes a uniform with a dynamic offset; a `ComputePipelineBuilder` beside `PipelineBuilder` (saya's sky light uses it).                                         | sandcastle-sim 1 | Done   |
 | A read-back taken every frame that never waits, the newest landing winning (`GpuTimer` had the pattern privately).                                                             | sandcastle-sim 2 | Done   |
 | `Pose` blends, whole and over some nodes (a kick over a run's legs, arms over a walk).                                                                                         | soccer-sim       | To do  |
 | `SkinnedInstance`'s two spare numbers named as the project's own, and read in saya-wgsl's `skin` (soccer-sim borrowed one for a figure's colours). `MeshVertex` is left as is. | soccer-sim       | To do  |

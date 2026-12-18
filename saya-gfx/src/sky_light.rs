@@ -12,6 +12,7 @@
 use wgpu::util::DeviceExt;
 
 use crate::mips::Mips;
+use crate::pipeline::ComputePipelineBuilder;
 use crate::shaders;
 
 /// The bytes of the nine coefficients (each an RGB in a vec4).
@@ -105,19 +106,9 @@ impl SkyLight {
             label: Some("environment sum"),
             source: wgpu::ShaderSource::Wgsl(shaders::IRRADIANCE.into()),
         });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("environment sum"),
-            bind_group_layouts: &[Some(&sum_layout)],
-            immediate_size: 0,
-        });
-        let sum = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("environment sum"),
-            layout: Some(&pipeline_layout),
-            module: &module,
-            entry_point: Some("main"),
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-            cache: None,
-        });
+        let sum = ComputePipelineBuilder::new("environment sum", &module)
+            .groups(&[&sum_layout])
+            .build(device);
         Self {
             placeholder,
             sampler,

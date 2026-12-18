@@ -1,11 +1,13 @@
 //! A frame's GPU time (wgpu renderer plan, checkpoint 10), read from timestamps the GPU writes at
-//! the start and end of each render pass, where the device has `TIMESTAMP_QUERY` (Chrome's WebGPU
-//! and Metal have it; Safari's may not, and then there is no timer).
+//! the start and end of each pass, where the device has `TIMESTAMP_QUERY` (Chrome's WebGPU and
+//! Metal have it; Safari's may not, and then there is no timer).
 //!
 //! The time is the frame's **span**: the earliest start to the latest end over its passes, as the
 //! lab's `gpu-time.ts` takes it. A tile GPU runs passes side by side, so their own durations add
 //! up to far more than the frame took (three.js's own sum read about 180 ms at a steady 60 fps).
-//! Compute passes aren't stamped: the lab's span holds render passes only.
+//! Render passes take their stamps from [`GpuTimer::pass`]; a compute pass (a simulation's step,
+//! sandcastle-sim's wish 3) from [`GpuTimer::compute_pass`], and joins the span and the stages
+//! like any other.
 //!
 //! A frame's stamps are resolved and copied out only when no read is on its way, and read when
 //! the GPU is done, so the timer never waits on the GPU: [`GpuTimer::latest_ms`] is the newest
@@ -27,7 +29,7 @@ struct Latest {
     stages: Vec<(&'static str, f64)>,
 }
 
-/// Stamps a frame's render passes and reads their span.
+/// Stamps a frame's passes and reads their span.
 pub struct GpuTimer {
     queries: wgpu::QuerySet,
     resolve: wgpu::Buffer,
@@ -86,17 +88,37 @@ impl GpuTimer {
     /// The stamps for the frame's next render pass, `label`led (passes with one label add up), or
     /// `None` once the frame has stamped [`MAX_PASSES`].
     pub fn pass(&self, label: &'static str) -> Option<wgpu::RenderPassTimestampWrites<'_>> {
+        let index = self.next(label)?;
+        Some(wgpu::RenderPassTimestampWrites {
+            query_set: &self.queries,
+            beginning_of_pass_write_index: Some(index * 2),
+            end_of_pass_write_index: Some(index * 2 + 1),
+        })
+    }
+
+    /// The stamps for the frame's next compute pass, as [`Self::pass`] gives a render pass's.
+    pub fn compute_pass(
+        &self,
+        label: &'static str,
+    ) -> Option<wgpu::ComputePassTimestampWrites<'_>> {
+        let index = self.next(label)?;
+        Some(wgpu::ComputePassTimestampWrites {
+            query_set: &self.queries,
+            beginning_of_pass_write_index: Some(index * 2),
+            end_of_pass_write_index: Some(index * 2 + 1),
+        })
+    }
+
+    /// The next pass's place among the frame's stamps, `label` kept for it; `None` once the frame
+    /// has stamped [`MAX_PASSES`].
+    fn next(&self, label: &'static str) -> Option<u32> {
         let mut labels = self.labels.borrow_mut();
         let index = labels.len() as u32;
         if index >= MAX_PASSES {
             return None;
         }
         labels.push(label);
-        Some(wgpu::RenderPassTimestampWrites {
-            query_set: &self.queries,
-            beginning_of_pass_write_index: Some(index * 2),
-            end_of_pass_write_index: Some(index * 2 + 1),
-        })
+        Some(index)
     }
 
     /// After the frame's last pass: resolves its stamps and copies them out, unless the last

@@ -332,6 +332,20 @@ let pipeline = PipelineBuilder::new("scene", &module)
 Every pipeline in a pass with a depth attachment must name that depth format, even one that
 doesn't test depth (the backdrop: `.depth(DEPTH_FORMAT, false, CompareFunction::Always)`).
 
+`ComputePipelineBuilder` makes a compute pipeline the same way (its groups, and its entry point,
+`main` unless told), and `LayoutBuilder::dynamic_uniform::<T>` a uniform read at an offset given
+when the group is set, so one buffer holds a `T` for each of several passes, each a multiple of
+`min_uniform_buffer_offset_alignment` (256) apart:
+
+```rust
+let layout = LayoutBuilder::new("step")
+    .dynamic_uniform::<StepBlock>(0, wgpu::ShaderStages::COMPUTE)
+    .storage(1, wgpu::ShaderStages::COMPUTE, false)
+    .build(&device);
+let step = ComputePipelineBuilder::new("step", &module).groups(&[&layout]).build(&device);
+// in a compute pass: pass.set_bind_group(0, &group, &[256 * stage]);
+```
+
 ## Captures, timing and the census (`saya_gfx::capture`, `timer`, `census`, `kept`)
 
 A capture draws a frame into its own texture and reads it back as RGBA (`Readback`), the same on
@@ -341,7 +355,8 @@ mapping at once, so natively the device can be waited on before the future is. A
 works out every frame and the CPU wants back without waiting is a `FrameReadback`: `record` a copy
 in the frame's encoder, `after_submit`, and read `latest()`, the newest frame's to land (two
 copies take turns; a frame finds none free while both still wait). The GPU timer reads each pass's
-time where the device has timestamp queries; the census counts what textures hold, from the GPU's
+time where the device has timestamp queries (`timer.pass(label)` for a render pass's descriptor,
+`timer.compute_pass(label)` for a compute pass's); the census counts what textures hold, from the GPU's
 side. `kept` holds pipelines a part builds once and reuses.
 
 ## A frame, in order
