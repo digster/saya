@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 import { LEFTOVER, makeProject, type Made } from "@saya/tools/new";
 import { readProject } from "@saya/tools/project";
 import { serveProject } from "@saya/tools/serve";
-import { assertSoftwareGpu, canvasRgba, png } from "@saya/tools/stills";
+import { assertSoftwareGpu, canvasRgba, expectStill, png } from "@saya/tools/stills";
 
 /**
  * `saya new` (graphics library plan, checkpoint 6, step 4): a project made from saya's example, in
@@ -84,7 +84,7 @@ test("a made project's page draws the example's opening still", async ({ page })
     expect(errors).toEqual([]);
     const picture = png(await canvasRgba(page), SIZE.width, SIZE.height);
     // The example's own opening still: the project is the example, renamed.
-    expect(picture).toMatchSnapshot("default.png");
+    await expectStill(picture, "default.png");
   } finally {
     await server.close();
   }

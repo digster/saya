@@ -331,6 +331,70 @@ export function tagsAt(dir) {
     .filter(Boolean);
 }
 
+/**
+ * What a project made from this checkout copies or builds on, as paths in saya's repository: the
+ * example, each saya crate its manifest names, and the tools (whose template it copies).
+ */
+export function releasePaths(exampleDir = EXAMPLE_DIR, sayaDir = SAYA_DIR) {
+  const manifest = readFileSync(join(exampleDir, "Cargo.toml"), "utf8");
+  const crates = new Set([...manifest.matchAll(/^(saya-[a-z]+)[ .=]/gm)].map((m) => m[1]));
+  return [relative(sayaDir, exampleDir), ...[...crates].toSorted(), "saya-tools"];
+}
+
+/**
+ * The files under `paths` in the checkout at `dir` that differ from `tag` (changed since it,
+ * committed or not, or new and not ignored), sorted; or undefined where git can't say (not a
+ * checkout, or the tag not fetched: a shallow clone has none). soccer-sim checked this by hand
+ * when `saya new` warned that its checkout was past its tag.
+ */
+export function differingFrom(dir, tag, paths) {
+  const git = (...args) => spawnSync("git", ["-C", dir, ...args], { encoding: "utf8" });
+  const changed = git("diff", "--name-only", tag, "--", ...paths);
+  const added = git("ls-files", "--others", "--exclude-standard", "--", ...paths);
+  if (changed.error || changed.status !== 0 || added.error || added.status !== 0) return undefined;
+  const files = new Set(
+    `${changed.stdout}\n${added.stdout}`
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean),
+  );
+  return [...files].toSorted();
+}
+
+/** How many differing files {@link pastTagNote} names before it says how many more. */
+const NAMED_FILES = 8;
+
+/**
+ * What `saya new` says of a project `made` from a checkout that isn't at its release's tag, or
+ * undefined for one that is (or `local`, or where it can't tell). A warning naming the files that
+ * differ, when some do; a plain note when none of what the project copies or builds on does.
+ */
+export function pastTagNote(made) {
+  if (made.atRelease !== false || made.release === undefined) return undefined;
+  const tag = made.release.tag;
+  const remedy = `Make it from a checkout at the tag (git checkout ${tag}), or with --local to build on this one.`;
+  if (made.differing === undefined) {
+    return {
+      level: "warn",
+      text: `this checkout isn't at ${tag}: the project copies its example, but builds on ${tag}'s crates. ${remedy}`,
+    };
+  }
+  if (made.differing.length === 0) {
+    return {
+      level: "info",
+      text: `this checkout is past ${tag}, but nothing the project copies or builds on differs from it.`,
+    };
+  }
+  const named = made.differing.slice(0, NAMED_FILES).join(", ");
+  const more = made.differing.length - NAMED_FILES;
+  return {
+    level: "warn",
+    text:
+      `this checkout isn't at ${tag}, and ${made.differing.length} file(s) the project copies or builds on differ from it: ` +
+      `${named}${more > 0 ? `, and ${more} more` : ""}. The project builds on ${tag}'s crates. ${remedy}`,
+  };
+}
+
 // ----- The edits that aren't renames -----
 
 /**
@@ -516,12 +580,18 @@ export function makeProject({
   }
   const trimmed = trimLockfile(target);
   const tags = on ? tagsAt(sayaDir) : undefined;
+  const atRelease = tags === undefined ? undefined : tags.includes(on.tag);
   return {
     dir: target,
     names,
     files: [...out.keys()].toSorted(),
     lockfileTrimmed: trimmed,
     release: on,
-    atRelease: tags === undefined ? undefined : tags.includes(on.tag),
+    atRelease,
+    // Past the tag: what the project copies or builds on that the tag doesn't have.
+    differing:
+      atRelease === false
+        ? differingFrom(sayaDir, on.tag, releasePaths(exampleDir, sayaDir))
+        : undefined,
   };
 }

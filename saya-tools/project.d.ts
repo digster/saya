@@ -33,7 +33,30 @@ export interface CargoMetadata {
   readonly target_directory: string;
 }
 
+/** What `cargo metadata` answers with the dependencies resolved, as far as finding local crates needs. */
+export interface ResolvedMetadata {
+  readonly packages: readonly {
+    readonly id: string;
+    readonly manifest_path: string;
+    /** Where it comes from (a registry, a git repository), or null for a local crate. */
+    readonly source?: string | null;
+  }[];
+  readonly resolve?: {
+    readonly nodes: readonly {
+      readonly id: string;
+      readonly deps: readonly {
+        readonly pkg: string;
+        readonly dep_kinds: readonly { readonly kind: string | null }[];
+      }[];
+    }[];
+  } | null;
+}
+
 export function projectFrom(metadata: CargoMetadata, dir: string): Project;
+/** The folders of the local crates the package at `manifest` builds on, itself first. */
+export function localCrates(metadata: ResolvedMetadata, manifest: string): string[];
+/** The local crates `project`'s page build reads, asking cargo. Throws when cargo can't answer. */
+export function readLocalCrates(project: Project): string[];
 export function readProject(dir: string): Project;
 export function bindgenVersionOf(project: Project): string | undefined;
 /** Copies `assets/` to `web/assets/` (dotfiles left behind); whether there was one to copy. */

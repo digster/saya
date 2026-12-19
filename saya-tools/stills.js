@@ -11,18 +11,37 @@
 // For Playwright, which a project installs itself (an optional peer): a project of stills, a
 // page served for them, and what a still's test does. Nothing here imports Playwright.
 
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import pngjs from "pngjs";
 
-/** What a still's browser is launched with: WebGPU, and every GPU path on SwiftShader. */
-export const SOFTWARE_GPU_ARGS = Object.freeze([
-  "--enable-unsafe-webgpu",
-  "--use-webgpu-adapter=swiftshader",
-  "--use-angle=swiftshader",
-  "--enable-unsafe-swiftshader",
-  "--ignore-gpu-blocklist",
-]);
+/**
+ * What a still's browser is launched with on `platform`: WebGPU, and every GPU path on SwiftShader.
+ *
+ * On Linux the compositor runs on SwiftShader's Vulkan too (`--use-vulkan=swiftshader`, ANGLE on
+ * Vulkan), so a live page's WebGPU canvas can be shown. On ANGLE's GL SwiftShader, Chrome treats
+ * the GPU as software, composites in software, finds no shared image to back a WebGPU canvas's
+ * swap chain ("Could not find SharedImageBackingFactory … WebgpuSwapChainTexture"), and destroys
+ * the device at its first frame shown: a live page was lost about once a second, and none of its
+ * work finished first (sandcastle-sim's wish 11). On the Vulkan compositor a live page kept its
+ * device a minute through, 60 frames a second, every frame's work done and every read-back
+ * mapped. Elsewhere (a Mac's Chrome composites with Metal) the flags are as they were.
+ */
+export function softwareGpuArgs(platform = process.platform) {
+  const base = [
+    "--enable-unsafe-webgpu",
+    "--use-webgpu-adapter=swiftshader",
+    "--enable-unsafe-swiftshader",
+    "--ignore-gpu-blocklist",
+  ];
+  return platform === "linux"
+    ? [...base, "--use-angle=vulkan", "--use-vulkan=swiftshader", "--enable-features=Vulkan"]
+    : [...base, "--use-angle=swiftshader"];
+}
+
+/** This platform's {@link softwareGpuArgs}. */
+export const SOFTWARE_GPU_ARGS = Object.freeze(softwareGpuArgs());
 
 /** What the adapter calls itself on SwiftShader. */
 export const SOFTWARE_GPU = "swiftshader";
@@ -32,6 +51,86 @@ export const SNAPSHOT_PATHS = "{testDir}/screenshots/{platform}/{arg}{ext}";
 
 /** A few stray pixels (a sub-pixel edge) may differ; a changed look moves thousands. */
 export const STILL_MATCH = Object.freeze({ threshold: 0.1, maxDiffPixelRatio: 0.002 });
+
+/** The environment variable that holds every still to every pixel ({@link expectStill}). */
+export const EXACT_STILLS = "SAYA_STILLS_EXACT";
+
+/** Whether `env` asks for exact stills: `SAYA_STILLS_EXACT` set to anything but "", "0" or "false". */
+export function exactStills(env = process.env) {
+  const value = env[EXACT_STILLS];
+  return value !== undefined && !["", "0", "false"].includes(value.trim().toLowerCase());
+}
+
+/**
+ * How two RGBA pictures of one size differ: how many pixels aren't the same to the byte, and the
+ * first of them (x, y), or null. A picture of another size differs everywhere.
+ */
+export function differingPixels(actual, expected) {
+  if (actual.width !== expected.width || actual.height !== expected.height) {
+    return {
+      count: Math.max(actual.width * actual.height, expected.width * expected.height),
+      first: null,
+    };
+  }
+  let count = 0;
+  let first = null;
+  for (let i = 0; i < actual.data.length; i += 4) {
+    if (
+      actual.data[i] !== expected.data[i] ||
+      actual.data[i + 1] !== expected.data[i + 1] ||
+      actual.data[i + 2] !== expected.data[i + 2] ||
+      actual.data[i + 3] !== expected.data[i + 3]
+    ) {
+      count++;
+      if (first === null) {
+        const pixel = i / 4;
+        first = { x: pixel % actual.width, y: Math.floor(pixel / actual.width) };
+      }
+    }
+  }
+  return { count, first };
+}
+
+/**
+ * Whether {@link expectStill} compares every pixel itself: when `env` asks for exact stills, the
+ * still is `recorded`, and Playwright isn't recording stills that changed (`updateSnapshots` "all"
+ * or "changed"; its default, "missing", records only those not there yet).
+ */
+export function comparesExactly({ env = process.env, recorded, updateSnapshots }) {
+  return exactStills(env) && recorded && !["all", "changed"].includes(updateSnapshots);
+}
+
+/**
+ * Compares `picture` (a PNG, as {@link png} makes it) with the still recorded as `name`, inside a
+ * Playwright test. Normally by the project's `toMatchSnapshot` options ({@link STILL_MATCH}: a few
+ * stray pixels may differ). With `SAYA_STILLS_EXACT=1`, every pixel must be the same to the byte,
+ * for a change meant to draw nothing (soccer-sim's wish): Playwright's own comparison skips pixels
+ * it judges anti-aliased even with no tolerance, so this one compares the pixels itself, and
+ * writes what was drawn beside the test's results when they differ. A still not yet recorded, or
+ * one being recorded (`--update-snapshots`), goes through `toMatchSnapshot` either way.
+ */
+export async function expectStill(picture, name, env = process.env) {
+  const { expect, test } = await import("@playwright/test");
+  const info = test.info();
+  const path = info.snapshotPath(name);
+  const how = { env, recorded: existsSync(path), updateSnapshots: info.config.updateSnapshots };
+  if (!comparesExactly(how)) {
+    expect(picture).toMatchSnapshot(name);
+    return;
+  }
+  const { count, first } = differingPixels(
+    pngjs.PNG.sync.read(picture),
+    pngjs.PNG.sync.read(readFileSync(path)),
+  );
+  if (count === 0) return;
+  const drawn = info.outputPath(name.replace(/\.png$/, "-actual.png"));
+  writeFileSync(drawn, picture);
+  const where = first ? `, the first at (${first.x}, ${first.y})` : " (another size)";
+  throw new Error(
+    `${name}: ${count} pixels differ from ${path}${where}; ${EXACT_STILLS} holds every pixel. ` +
+      `What was drawn is at ${drawn}.`,
+  );
+}
 
 /**
  * Playwright's `use` for a browser on the software GPU: full Chromium (the headless shell has no

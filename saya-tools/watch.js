@@ -1,14 +1,15 @@
 // @saya/tools/watch: rebuilding on a save (graphics library plan, checkpoint 6; the coalescing
 // and the source filter were the lab's, `lab/dev-server/src/coalesce.ts` and `plugin.ts`).
 //
-// A save under a Rust workspace or crate rebuilds its page's module. What counts as a source is
+// A save under a Rust workspace or crate, or in a local crate beside it that its build reads,
+// rebuilds its page's module. What counts as a source is
 // Rust, a manifest, the lockfile and shaders (which a build script joins into the module), never
 // cargo's own `target/`. An editor's save-all fires a burst of events, each of which would start
 // a full cargo build, so builds are coalesced: a burst settles first, two never run at once, and
 // a save during a build queues exactly one more, so the last change is always built.
 
 import { existsSync, readdirSync, statSync, watch } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { join, relative, resolve as absolute, sep } from "node:path";
 
 /**
  * Wraps `task` so bursts of `trigger()` collapse into as few runs as possible: it waits
@@ -91,14 +92,31 @@ function cratesAt(root) {
 }
 
 /**
- * What to watch for a save under `root`: its manifest and lockfile, and each crate's manifest,
- * `src/`, build script and `shaders/`. Never `target/`. For a watcher that takes a list (Vite's).
+ * The crates watched for `root`: those at `root` ({@link cratesAt}), then each of `crates` that
+ * exists (the local crates the project's build reads, wherever they are: `project.js`'s
+ * `localCrates`), each once.
  */
-export function rustWatchPaths(root) {
+function watchedCrates(root, crates) {
+  const all = [];
+  for (const crate of [...cratesAt(root), ...crates.map((c) => absolute(c))]) {
+    if (!all.includes(crate) && existsSync(crate)) all.push(crate);
+  }
+  return all;
+}
+
+/**
+ * What to watch for a save under `root` or in `crates` beside it: `root`'s manifest and lockfile,
+ * and each crate's manifest (and lockfile, a workspace root's), `src/`, build script and
+ * `shaders/`. Never `target/`. For a watcher that takes a list (Vite's).
+ */
+export function rustWatchPaths(root, crates = []) {
   const paths = [join(root, "Cargo.toml")];
   if (existsSync(join(root, "Cargo.lock"))) paths.push(join(root, "Cargo.lock"));
-  for (const crate of cratesAt(root)) {
-    if (crate !== root) paths.push(join(crate, "Cargo.toml"));
+  for (const crate of watchedCrates(root, crates)) {
+    if (crate !== root) {
+      paths.push(join(crate, "Cargo.toml"));
+      if (existsSync(join(crate, "Cargo.lock"))) paths.push(join(crate, "Cargo.lock"));
+    }
     for (const name of CRATE_SOURCES) {
       if (existsSync(join(crate, name))) paths.push(join(crate, name));
     }
@@ -107,27 +125,29 @@ export function rustWatchPaths(root) {
 }
 
 /**
- * Calls `onChange(file)` for each save of a source under `root` (see {@link isRustSource}), with
- * Node's own watcher: each crate's folder for its manifest and build script, and its `src/` and
- * `shaders/` throughout. Returns what stops it.
+ * Calls `onChange(file)` for each save of a source (see {@link isRustSource}) under `root` or in
+ * one of `crates`, the local crates beside it that its build reads (soccer-sim's game builds on
+ * its simulation crate beside it; saya's example, on saya's own crates). Node's own watcher: each
+ * crate's folder for its manifest and build script, and its `src/` and `shaders/` throughout.
+ * Returns what stops it.
  */
-export function watchRust(root, onChange) {
+export function watchRust(root, onChange, crates = []) {
   const watchers = [];
-  const listen = (dir, recursive) => {
+  const listen = (dir, recursive, base) => {
     watchers.push(
       watch(dir, { recursive }, (_event, name) => {
         if (!name) return;
         const file = join(dir, name.toString());
-        if (isRustSource(root, file)) onChange(file);
+        if (isRustSource(base, file)) onChange(file);
       }),
     );
   };
-  listen(root, false);
-  for (const crate of cratesAt(root)) {
-    if (crate !== root) listen(crate, false);
+  listen(root, false, root);
+  for (const crate of watchedCrates(root, crates)) {
+    if (crate !== root) listen(crate, false, crate);
     for (const name of ["src", "shaders"]) {
       const dir = join(crate, name);
-      if (existsSync(dir) && statSync(dir).isDirectory()) listen(dir, true);
+      if (existsSync(dir) && statSync(dir).isDirectory()) listen(dir, true, crate);
     }
   }
   return {

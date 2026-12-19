@@ -101,21 +101,12 @@ fn drawn(gpu: &Gpu, targets: &SceneTargets) -> (Image, Vec<f32>) {
     );
     let depth = read_buffer(device, &mut encoder, &copied, size);
     queue.submit([encoder.finish()]);
-    // The light's map is asked for as its read starts, the depth's on the future's first poll:
-    // each is waited for with the GPU polled after it's asked.
+    // Each map is asked for as its read starts; then wait for the GPU.
     let light = light.read();
+    let depth = depth.read();
     let _ = device.poll(wgpu::PollType::wait_indefinitely());
     let image = pollster::block_on(light).expect("the light reads back");
-    let bytes = {
-        let mut pending = std::pin::pin!(depth);
-        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-        loop {
-            if let std::task::Poll::Ready(result) = pending.as_mut().poll(&mut context) {
-                break result.expect("the depth reads back");
-            }
-            let _ = device.poll(wgpu::PollType::wait_indefinitely());
-        }
-    };
+    let bytes = pollster::block_on(depth).expect("the depth reads back");
     (image, bytemuck::cast_slice(&bytes).to_vec())
 }
 

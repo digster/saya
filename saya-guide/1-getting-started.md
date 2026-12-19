@@ -16,7 +16,7 @@
   the checkout. Below, `~/lab/saya` stands for yours:
 
   ```bash
-  git clone --branch v0.4.0 https://github.com/digster/saya ~/lab/saya
+  git clone --branch v0.5.0 https://github.com/digster/saya ~/lab/saya
   ```
 
   ```bash
@@ -35,10 +35,11 @@ The name comes from the folder (`--name` gives another): lowercase words joined 
 makes `orbit/`, a copy of saya's own example renamed for it: a box and a boulder on a floor under a
 low sun, a painted sky, far boulders, glowing motes and post-processing, under an orbit camera.
 It depends on saya by the checkout's release tag (`saya-gfx = { git =
-"https://github.com/digster/saya", tag = "v0.4.0" }` for each crate in `Cargo.toml`, and
+"https://github.com/digster/saya", tag = "v0.5.0" }` for each crate in `Cargo.toml`, and
 `@saya/tools` in `package.json` from the same tag), so the checkout can go once it's made. Its
 first build fetches the tag. `saya new` warns if the checkout has moved past its tag, since the
-project would copy a newer example than the crates it builds on.
+project would copy a newer example than the crates it builds on, and names the files that differ
+(or says nothing the project takes does).
 
 To work on saya and a project together, make the project with `--local`: it then reaches the
 checkout's crates and tools by path, so keep the checkout where it is.
@@ -57,8 +58,9 @@ pnpm install
 pnpm dev
 ```
 
-Builds the page's module and serves the page at http://localhost:5180/. A save to the crate
-rebuilds it and reloads every open page; a failed build shows cargo's errors over the page.
+Builds the page's module and serves the page at http://localhost:5180/. A save to the crate, or
+to a local crate it builds on, rebuilds it and reloads every open page; a failed build shows
+cargo's errors over the page.
 
 ```bash
 pnpm window
@@ -96,5 +98,12 @@ the crate's tests.
 | `web/`      | The page: `index.html` and `main.js`                                                            |
 | `ios/`      | The iOS app: its Xcode project, Swift, the C header, settings in `Config/`                      |
 | `stills/`   | The stills and their pictures                                                                   |
+
+A game with a simulation of its own (no GPU, tested apart) wants it in a crate beside the app's:
+make the project, then move it into a folder of a cargo workspace (`game/` beside `sim/`, a
+`[workspace]` at the top listing both, the lockfile moved up). saya's tools keep working there,
+since they ask cargo where the workspace, its lockfile and its target folder are, and the iOS build
+names the project's own manifest, which cargo finds the workspace above; `pnpm dev` rebuilds for a
+save in `sim/` too, as it watches every local crate the page builds on (soccer-sim is laid out so).
 
 Next: [a second example](8-a-second-example.md) turns this into a scene of your own.

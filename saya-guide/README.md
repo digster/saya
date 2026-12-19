@@ -16,7 +16,7 @@ needs is here, and the rest is in the doc comments of the crates' public items.
 | [Shaders](3-shaders.md)                      | WESL files, the one-call build, saya's shader library, checking shaders        |
 | [Drawing](4-drawing.md)                      | The device, targets and MSAA, shadows and cascades, the sky's light, fog, post-processing, meshes and copies, pictures, glTF files and rigs, what's drawn over the frame, sprites, far cards, the camera, the builders |
 | [Hosts](5-hosts.md)                          | The desktop window, the page, the iOS app, and what each does differently     |
-| [Testing](6-testing.md)                      | The crate's tests, GPU tests, the stills on a software GPU                     |
+| [Testing](6-testing.md)                      | The crate's tests, GPU tests, the stills and a live page on a software GPU     |
 | [Lessons](7-lessons.md)                      | What wgpu, WebGPU, browsers and iOS taught along the way                       |
 | [A second example](8-a-second-example.md)    | From a new project to a scene of your own, step by step                        |
 | [A walked yard](9-a-walked-yard.md)          | From a new project to a scene you walk through: keys, a hundred copies, a picture underfoot |

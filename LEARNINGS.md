@@ -6,6 +6,44 @@ ones about building and testing saya itself. Most were learnt while saya was sti
 Rubirium (github.com/digster/rubirium, whose own LEARNINGS.md keeps them with their history), so
 "the plan" and its checkpoints are Rubirium's graphics library plan.
 
+## Releasing (from 19 December)
+
+- **`main` takes nothing but a pull request.** The repository's ruleset `main` (made 8 December)
+  forbids deleting it and pushes that aren't fast-forwards, and asks a pull request for every
+  change, with no approval needed: `git push origin <branch>:main` is declined ("push declined due
+  to repository rule violations") even as a fast-forward. Tags have no ruleset. A release goes in
+  by a pull request merged with a merge commit: GitHub's button never fast-forwards, and a squash
+  or a rebase puts copies of the commits on `main`, leaving the tag's commit out of its history.
+
+## Projects' wishes (from 18 December)
+
+- **A live page on SwiftShader loses its device because Chrome composites in software.** Chrome
+  takes SwiftShader on ANGLE's GL as no GPU ("Compositing: Software only", "WebGPU interop:
+  Disabled" in `chrome://gpu`), and a WebGPU canvas then has no shared image for its swap chain
+  (`--enable-logging=stderr` shows "Could not find SharedImageBackingFactory … WebgpuSwapChainTexture"),
+  so the device is destroyed ("destroyed: Device was destroyed.") at its first frame shown, before
+  any of its work finishes. A probe page that drew to a texture instead ran at 60 fps with every
+  submission done. `--use-vulkan=swiftshader --use-angle=vulkan --enable-features=Vulkan` puts the
+  compositor on SwiftShader's Vulkan ("Compositing: Hardware accelerated"): the canvas then kept its
+  device for a minute, and the stills came out byte for byte as before. Ten other flag sets (in
+  process GPU, no watchdog, no GPU compositing, Graphite, and so on) changed nothing. Linux only:
+  the Mac's Chrome wasn't tried.
+- **Playwright's `updateSnapshots` defaults to "missing", not "none".** `expectStill` first treated
+  anything but "none" as recording and fell back to the tolerant comparison, so its first exact run
+  proved nothing; caught by nudging one pixel of a recorded still and seeing it pass.
+- **Playwright's pixel comparison skips anti-aliased pixels at any tolerance.** Its pixelmatch runs
+  with `includeAA: false`, so `threshold: 0, maxDiffPixels: 0` isn't exact: an exact still compares
+  the decoded pixels itself.
+- **naga keeps no WGSL constant declared without a type.** `const SPREAD = 3;` is abstract, and the
+  front end works it into its uses: `module.constants` has no `SPREAD`. A constant a test holds to
+  Rust's names its type.
+- **Vitest's fake timers fake `requestAnimationFrame` too.** The runner's tests give animation
+  frames by hand through a stub; `vi.useFakeTimers()` replaced it and the test found no frame.
+  Fake only what's meant: `vi.useFakeTimers({ toFake: ["setTimeout"] })`.
+- **A test that says a change draws nothing is run once with a change in.** The exact stills' first
+  run passed on a fallback; the runner hook's test was run with the hook's call taken out; the
+  read-back test against the old `read_buffer`. Each failed as it should only then.
+
 ## The additions plan (from 8 December)
 
 - **A live page's test reads what its poll saw, not a second read after.** The example's `eye`
@@ -141,8 +179,9 @@ Rubirium (github.com/digster/rubirium, whose own LEARNINGS.md keeps them with th
   the page counts), never fewer than `STILL_FRAMES`, enough that a key still held would walk past
   the 5 cm a stop allows even at 120 fps. Each was run once with its mistake in (W never let go;
   W's place held for Z's) and failed at its stop by more than 4 m. The blur's and the pad's tests
-  still wait on the clock and pass on the Mac, but have the same shape: should either fail
-  there, hold it over frames too.
+  waited on the clock until 19 December, when the pad's failed here under a loaded `pnpm check`
+  (800 ms, no frame, 0 m walked): both now hold over frames too, and the blur's, run with the
+  runner's blur taken out, failed by 3.75 m.
 - **A test that's meant to catch a mistake is run once with the mistake in.** The instances GPU
   test passed first time; drawing the mirrored copies with the upright pipeline, then dropping the
   cofactor matrix's sign, each failed it at the mirrored copy, so it holds what it says.
@@ -193,7 +232,7 @@ process::id()))` is one folder for all of them. saya-wgsl's suite test wrote its
 - **Paint a cube map's six faces in one encoder by instance, not by uniform.** `queue.write_buffer` lands before the encoder runs, so a face number written into a uniform before each face's pass leaves all six reading the last. The example's sky draws each face as `draw(0..3, face..face + 1)` and reads `@builtin(instance_index)`.
 - **A sun no brighter than its sky leaves no shadow.** The example's first sky light (strength 1, a pale sky) gave the floor about as much light from the sky as from a low sun, so the shadow read barely darker after AgX. Outdoors the sun is several times the sky: the example's sun is 6 and its sky light 0.7. Check a shadow against the lit ground in the tone-mapped frame, not in linear light.
 - **The committed faceted stills can be older than `main`'s look.** On 27 November they predated the model remake, so a stills run against them fails whatever the change. To show a change draws nothing, record the stills at the commit before it (a worktree, `--update-snapshots=all`, which rewrites every still rather than only those past the tolerance) and after it, and compare the two folders' files.
-- **Headless Chromium's software WebGPU loses a live page's device about once a second.** With saya-run's page runner listening for it (graphics library plan, checkpoint 3), the example's live page was started again over and over, which the earlier pages never noticed (frames on a lost device fail quietly). A live test there must expect restarts: read the camera only while there's an app (`__SAYA__.eye()` is null meanwhile) and don't count on one restart. Two things it showed that hold on a real GPU too: a restart from the script, freeing the app and starting a new one from the address, carries nothing over, so the page's class restarts in place through Rust (`restart()`, the app's `setup_again`); and events that came while it restarted were dropped, so the runner keeps them and replays them in order.
+- **Headless Chromium's software WebGPU loses a live page's device about once a second** (when it composites in software: since 18 December, saya's flags on Linux put the compositor on Vulkan and it keeps it; see "Projects' wishes" above). With saya-run's page runner listening for it (graphics library plan, checkpoint 3), the example's live page was started again over and over, which the earlier pages never noticed (frames on a lost device fail quietly). A live test there must expect restarts: read the camera only while there's an app (`__SAYA__.eye()` is null meanwhile) and don't count on one restart. Two things it showed that hold on a real GPU too: a restart from the script, freeing the app and starting a new one from the address, carries nothing over, so the page's class restarts in place through Rust (`restart()`, the app's `setup_again`); and events that came while it restarted were dropped, so the runner keeps them and replays them in order.
 - **Just after a loss a browser can have no adapter to give.** Chrome's software GPU answered `requestAdapter` with nothing for a moment ("webgpu found no adapters"), so a restart is tried again with growing waits (`RESTART_TRIES`, `RESTART_WAIT_MS` in `runner.js`), keeping what it would start from (`saya_run::Restart`) between tries.
 - **wasm-bindgen works inside another crate's `macro_rules`** if its attribute is told where it lives: `#[$crate::web::wasm_bindgen::prelude::wasm_bindgen(wasm_bindgen = $crate::web::wasm_bindgen, wasm_bindgen_futures = …, js_sys = …)]`, as `web_app!` does, so the project needs no wasm-bindgen of its own for the class (it does for a second `#[wasm_bindgen] impl` of its own). Give the class's methods `&self` and keep the app in an `Rc<RefCell<…>>`: an async method with `&mut self` holds the JS object borrowed across its await, and a frame meanwhile throws "recursive use of an object".
 - **`macro_rules` can't join identifiers** (no `paste` in the tree), so `c_interface!` takes each exported name (`frame: rubi_frame,`). A test that finds a header's functions in the source must read those lines too, not only `extern "C" fn`.
@@ -232,7 +271,7 @@ process::id()))` is one folder for all of them. saya-wgsl's suite test wrote its
 - **A test's bound read off the look goes stale when the look moves.** The leaves' test (additions plan, checkpoint 7) counted 480 of 500 leaves lower half a second on, which held while they fell from 12 m; lowered to 8 m, 25 reached the ground and started again at the top in that time and it failed. A bound that depends on the look's numbers is worked out from them (`look::LEAF_FALL`, `look::LEAF_TOP`), not written as a count.
 - **Fog for a walker's eyes washes out a map.** The walk's fog, right along the ground, hid 28% of the floor from the plan 40 m above, and its stand-in's colour check failed. A view straight down through that much air isn't what fog is for: the plan from above draws with none.
 - **`cargo test --workspace` stops at the first test binary that fails.** The rest of the crates aren't run, so the count looks short with no other failure named; `--no-fail-fast` runs them all and reports every failure together.
-- **A read-back waits forever if the device is polled before its map is asked for.** saya-gfx's MSAA test (additions plan, checkpoint 8) submitted, polled with `wait_indefinitely`, then called `Readback::read` (which asks for the map as it starts) and awaited `read_buffer` (which asks on its first poll): nothing polled the device again, and the test hung for ten minutes. Ask first, then poll: start `read()` before the poll, and drive `read_buffer`'s future by hand, polling the device between its polls (`tests/texture.rs`, `tests/msaa.rs`).
+- **A read-back waits forever if the device is polled before its map is asked for.** saya-gfx's MSAA test (additions plan, checkpoint 8) submitted, polled with `wait_indefinitely`, then called `Readback::read` (which asks for the map as it starts) and awaited `read_buffer` (which asks on its first poll): nothing polled the device again, and the test hung for ten minutes. Ask first, then poll: start `read()` before the poll. Since 0.5 `read_buffer` gives a `BufferReadback` whose `read()` asks as it starts too, after sandcastle-sim hung the same way (`tests/readback.rs` holds it: a read is ready at its first poll once the device was waited on).
 - **Count what an effect changes against a frame without it, not across the whole frame.** Counting "pixels between their neighbours" over the walk's frame barely told MSAA from none (873 against 738): the gravel's texture and the leaves make such pixels either way. The share of the aliased frame's hard steps that the other frame softens told them apart at once (0.28 against 0), since a texture's steps and a cut-out's are the same in both.
 - **`--update-snapshots` rewrites only the stills that no longer match.** Playwright's default is `changed`: a still within `STILL_MATCH`'s tolerance (0.1 colour distance a pixel, 0.2% of pixels) is left as it was. Turning MSAA on in the walk (checkpoint 8) moved only edges, faintly, so five of its seven stills stayed the aliased frames of before while every test passed. For a change meant to alter the look, record with `--update-snapshots=all` (with `--grep still` for the stills alone), then look at each.
 - **A skinned mesh's own node's transform is ignored, so its rest pose isn't where its node puts it.** saya-assets' first test of Khronos's rigged samples (additions plan, checkpoint 10) expected each vertex at rest where the mesh's node placed it, and RiggedSimple failed for all 160: its mesh node sits under a turned armature whose turn the inverse bind matrices already undo. What holds for every well-made file is that at rest every joint's matrix is the same one, so the mesh moves whole, undeformed.

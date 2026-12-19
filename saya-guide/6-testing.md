@@ -17,7 +17,9 @@
 machine with none tests less than it seems: read the output for that line (with `SAYA_REQUIRE_GPU=1`
 set, the C interface's test fails instead, as it should on a Mac). They check colours at
 points the camera projects (the plinth's top, the floor, the sky), loosely, since GPUs round
-differently.
+differently. A capture's texture is sRGB (`CAPTURE_FORMAT`): a colour the shader writes in linear
+light reads back encoded, so a test sampling for one compares with its sRGB encoding (linear 0.5
+reads back as 188, not 128).
 
 ## The stills
 
@@ -32,11 +34,39 @@ OS (the pictures are kept by platform); a real GPU's rounding differs. The parts
 - `pageServer({ dir, port })` serves the page for them with `saya serve`, without watching.
 - In a still's test: `assertSoftwareGpu(page)` fails if the browser ignored the flags (it would
   draw on the real GPU and differ only on another machine), `canvasRgba(page)` reads the offscreen
-  page's capture, and `png(rgba, width, height)` makes the picture.
+  page's capture, `png(rgba, width, height)` makes the picture, and `await expectStill(picture,
+  "opening.png")` compares it with the one recorded.
 
 Record after a change meant to alter the look with `pnpm stills:update`, and look at every changed
-picture before keeping it. A still sees only what one offscreen capture draws: a path only a frame
-on screen takes (the surface, the presentation) needs a test on a live page.
+picture before keeping it. A change meant to draw nothing (a shader moved, a refactor) is shown so
+by `SAYA_STILLS_EXACT=1 pnpm stills`: every pixel must then be the same to the byte, where the
+usual comparison lets a few stray ones pass (and skips those it judges anti-aliased), and a still
+that differs says how many pixels and where, with what was drawn beside the test's results.
+
+A still sees only what one offscreen capture draws: a path only a frame on screen takes (the
+surface, the presentation) needs a test on a live page.
+
+## A live page
+
+A page test that steers the live page (keys, the mouse, frames on screen) runs on the same software
+GPU. On Linux, `softwareGpu()` puts Chromium's compositor on SwiftShader's Vulkan as well, and a
+live page keeps its device as on a real GPU: a minute's probe drew 60 frames a second, every
+frame's work finished and every read-back mapped. Composited in software (Chromium's choice for
+SwiftShader on ANGLE's GL, and a Mac's page tests), Chromium has no shared image to show a WebGPU
+canvas with: it destroys the device at the first frame shown, about once a second as the runner
+starts the app again, and none of its work finishes first. Write live tests to hold either way:
+
+- **Read the app only while one runs, in one read.** The page's readers (`__SAYA__`) answer null
+  while it starts again; a second `evaluate` after a poll can land in a restart.
+- **Count frames, not time.** A software GPU can hold a live page's frames up for seconds; hold a
+  key until the walker has walked, and watch a stop over frames (the walk's `frames()`).
+- **Carry the game over a loss** (`setup_again`): its match, its screen, what's held.
+- **When one flakes, read the runner's trace.** `run`'s `trace` option hears every call it makes on
+  the app (delivered, kept while it starts again, replayed after) and each restart's course, and
+  its handle's `restarts()` counts them, right during one.
+
+The app's log reaches the console (`tracing`'s INFO and above), so a test can read a warning there
+too.
 
 ## On a real GPU
 

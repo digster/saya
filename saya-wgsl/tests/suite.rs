@@ -4,9 +4,9 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use saya_wgsl::assert_same_layout;
-use saya_wgsl::check::{ShaderSuite, find_struct, validate};
+use saya_wgsl::check::{Constant, ShaderSuite, find_constant, find_struct, validate};
 use saya_wgsl::join::{Library, join_with};
+use saya_wgsl::{assert_same_constants, assert_same_layout};
 
 /// A block a shader imports from a library, so joining writes its name mangled.
 const BLOCKS: Library = Library {
@@ -157,4 +157,111 @@ fn the_suite_counts_inter_stage_variables_and_fingerprints_by_name() {
 #[should_panic(expected = "set INTER_STAGE_VARIABLES to 2")]
 fn asking_the_device_for_more_than_the_shaders_use_is_caught() {
     ShaderSuite::check(&[("lit", &joined())]).assert_inter_stage(16, "INTER_STAGE_VARIABLES");
+}
+
+// ----- Fixed numbers held to their Rust twins (sandcastle-sim's wish 9, docs/wishlists.md) -----
+
+/// A library of constants the step imports, so joining writes their names mangled.
+const NUMBERS: Library = Library {
+    root: "numbers",
+    modules: &[(
+        "grid",
+        "const CELLS: u32 = 256u;\nconst CELL: f32 = 0.05;\nconst SPREAD: i32 = 3;\nconst LOOSE = 2;",
+    )],
+};
+
+/// A compute step with fixed numbers of its own and imported ones.
+const STEP: &str = "import package::numbers::grid::{CELLS, CELL, LOOSE, SPREAD};\n\
+    const GRAVITY: f32 = 9.81;\n\
+    const TWICE: f32 = GRAVITY * 2.0;\n\
+    const WET: bool = true;\n\
+    const OFFSET: i32 = -4;\n\
+    @group(0) @binding(0) var<storage, read_write> cells: array<f32>;\n\
+    @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3u) {\n\
+      if (id.x < CELLS && WET) {\n\
+        cells[id.x] = cells[id.x] * CELL + TWICE + f32(SPREAD + OFFSET + LOOSE);\n\
+      }\n\
+    }\n";
+
+/// The step joined, in a scratch folder of its own.
+fn step() -> String {
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let call = NEXT.fetch_add(1, Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("saya-step-{}-{call}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("mkdir");
+    std::fs::write(dir.join("step.wesl"), STEP).expect("write");
+    let text = join_with(&dir, "step", &[], &[NUMBERS]).expect("joins");
+    let _ = std::fs::remove_dir_all(&dir);
+    text
+}
+
+/// The Rust twins, as a crate declares them.
+mod twins {
+    pub const CELLS: u32 = 256;
+    pub const CELL: f32 = 0.05;
+    pub const SPREAD: i32 = 3;
+    pub const GRAVITY: f32 = 9.81;
+    pub const TWICE: f32 = GRAVITY * 2.0;
+    pub const WET: bool = true;
+    pub const OFFSET: i32 = -4;
+}
+
+#[test]
+fn a_shader_s_fixed_numbers_are_found_by_their_own_names() {
+    let text = step();
+    let checked = validate("step", &text).expect("validates");
+    assert_eq!(
+        find_constant(&checked, "GRAVITY").map(|(_, value)| value),
+        Ok(Constant::F32(9.81))
+    );
+    // Worked out by naga, from another constant.
+    assert_eq!(
+        find_constant(&checked, "TWICE").map(|(_, value)| value),
+        Ok(Constant::F32(9.81 * 2.0))
+    );
+    // Imported, so joined under a mangled name.
+    let (found, cells) = find_constant(&checked, "CELLS").expect("CELLS");
+    assert_ne!(found, "CELLS", "joined as {found}");
+    assert_eq!(cells, Constant::U32(256));
+    assert!(find_constant(&checked, "NOPE").is_err());
+    // One with no type is abstract: naga works it into its uses and keeps none, and says so.
+    let loose = find_constant(&checked, "LOOSE").expect_err("abstract");
+    assert!(loose.contains("give it one"), "{loose}");
+}
+
+#[test]
+fn constants_held_to_their_rust_twins_pass() {
+    let text = step();
+    let suite = ShaderSuite::check(&[("step", &text)]);
+    use twins::*;
+    assert_same_constants!(
+        suite.get("step"),
+        CELLS,
+        CELL,
+        SPREAD,
+        GRAVITY,
+        TWICE,
+        WET,
+        OFFSET
+    );
+    // A path names the twin by its last part.
+    assert_same_constants!(suite.get("step"), twins::GRAVITY, self::twins::CELLS);
+}
+
+#[test]
+#[should_panic(expected = "GRAVITY")]
+fn a_constant_that_drifted_fails() {
+    let text = step();
+    let checked = validate("step", &text).expect("validates");
+    const GRAVITY: f32 = 9.8;
+    assert_same_constants!(&checked, GRAVITY);
+}
+
+#[test]
+#[should_panic(expected = "CELLS")]
+fn a_constant_of_another_kind_fails() {
+    let text = step();
+    let checked = validate("step", &text).expect("validates");
+    const CELLS: f32 = 256.0;
+    assert_same_constants!(&checked, CELLS);
 }

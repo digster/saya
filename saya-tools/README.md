@@ -7,7 +7,7 @@ simulator, and the `saya` command over them. saya's example and every project ma
 of it; Rubirium's lab uses the build, the watch and the stills.
 
 A project installs it from saya's repository at a release's tag
-(`"@saya/tools": "github:digster/saya#v0.4.0&path:/saya-tools"`); it brings `@saya/run` from the
+(`"@saya/tools": "github:digster/saya#v0.5.0&path:/saya-tools"`); it brings `@saya/run` from the
 same tag.
 
 Plain JavaScript modules with hand-kept declarations (`*.d.ts`), as `@saya/run` is: Node runs them
@@ -39,8 +39,10 @@ saya ios
 - `saya serve [dir] [--release] [--port N] [--no-watch]` builds it, serves `web/` at
   http://localhost:5180/ with `@saya/run` beside it at `/saya-run/` and the project's `assets/` at
   `/assets/` (where saya-run's `files::read` fetches a file by name), and rebuilds and reloads every
-  open page on a save (a failed build shows cargo's errors over the page until the next good one;
-  a save to an asset reloads it too).
+  open page on a save to the crate or to any local crate its build reads (a sibling in its
+  workspace, or saya's own crates for a project made `--local`), as `cargo metadata` lists them (a
+  failed build shows cargo's errors over the page until the next good one; a save to an asset
+  reloads it too).
   `--no-watch` serves the page exactly as it is on disk, as the stills want.
 - `saya new <dir> [--name N] [--local]` makes a project from saya's example (below).
 - `saya ios [dir] [--test]` builds the project's iOS app and opens it in a simulator, or runs its
@@ -50,15 +52,15 @@ In saya's repository, `pnpm example:web` is `saya serve saya-example`.
 
 ## The modules
 
-| Module                | What it holds                                                                                                                                                                                                |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@saya/tools/build`   | One cargo build for wasm32 of every crate asked for, then wasm-bindgen's module and glue; the check that the wasm-bindgen CLI is the crate's version, naming the command that installs the right one         |
-| `@saya/tools/project` | A project as cargo describes it (`cargo metadata`): its crate, its module's name, the workspace's lockfile and target folder, its page's folders                                                             |
-| `@saya/tools/watch`   | Which saves count as a crate's sources, the paths to watch, a watcher on Node's own `fs.watch`, and the coalescing that turns a burst of saves into one build                                                |
-| `@saya/tools/serve`   | The page server: files only, from localhost, mounts beside the page, and the reload over server-sent events (`/__saya/events`, its script `/__saya/reload.js`)                                               |
-| `@saya/tools/stills`  | The browser on SwiftShader (`softwareGpu`), a Playwright project of stills (`stillsProject`), `saya serve` as its web server (`pageServer`), and what a still does: `assertSoftwareGpu`, `canvasRgba`, `png` |
-| `@saya/tools/new`     | `saya new`: the example copied and renamed, its manifest made its own, the template's files                                                                                                                  |
-| `@saya/tools/ios`     | Picking a simulator, building, installing and opening the app, showing the simulator (the Simulator app, or Xcode 27's Device Hub), and its tests                                                            |
+| Module                | What it holds                                                                                                                                                                                                                                                        |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@saya/tools/build`   | One cargo build for wasm32 of every crate asked for, then wasm-bindgen's module and glue; the check that the wasm-bindgen CLI is the crate's version, naming the command that installs the right one                                                                 |
+| `@saya/tools/project` | A project as cargo describes it (`cargo metadata`): its crate, its module's name, the workspace's lockfile and target folder, its page's folders                                                                                                                     |
+| `@saya/tools/watch`   | Which saves count as a crate's sources, the paths to watch, a watcher on Node's own `fs.watch`, and the coalescing that turns a burst of saves into one build                                                                                                        |
+| `@saya/tools/serve`   | The page server: files only, from localhost, mounts beside the page, and the reload over server-sent events (`/__saya/events`, its script `/__saya/reload.js`)                                                                                                       |
+| `@saya/tools/stills`  | The browser on SwiftShader (`softwareGpu`), a Playwright project of stills (`stillsProject`), `saya serve` as its web server (`pageServer`), and what a still does: `assertSoftwareGpu`, `canvasRgba`, `png`, `expectStill` (every pixel with `SAYA_STILLS_EXACT=1`) |
+| `@saya/tools/new`     | `saya new`: the example copied and renamed, its manifest made its own, the template's files                                                                                                                                                                          |
+| `@saya/tools/ios`     | Picking a simulator, building, installing and opening the app, showing the simulator (the Simulator app, or Xcode 27's Device Hub), and its tests                                                                                                                    |
 
 Playwright is an optional peer: a project that has stills installs it. `pngjs` writes a still's
 picture.
@@ -75,10 +77,11 @@ stills' config and first still, its README and `.gitignore`) are `template/`.
 The crate becomes a workspace of its own: the workspace's package fields and dependency specs are
 written into its manifest, with the workspace's release profile. saya's crates come from saya's
 repository at this checkout's release tag (`{ git = "https://github.com/digster/saya", tag =
-"v0.4.0" }`), and `@saya/tools` from the same tag; with `--local` both come from this checkout by
+"v0.5.0" }`), and `@saya/tools` from the same tag; with `--local` both come from this checkout by
 path instead (relative from beside it, absolute from elsewhere), for working on saya itself, as
 saya's own tests make projects. A checkout that isn't at its tag warns, since the project would
-copy a newer example than the crates it builds on. The lockfile is the workspace's, trimmed by
+copy a newer example than the crates it builds on, and names the files of the example, the crates
+it builds on and the tools that differ from the tag (or says none do, where the tag is fetched). The lockfile is the workspace's, trimmed by
 `cargo update --workspace` to the project's own graph at the versions saya is tested with (on a
 tag that needs the tag fetched; where it can't be, the first build trims it), and the project pins
 the Rust saya is built with (its own `rust-toolchain.toml`). The few edits that aren't renames (where the iOS app finds the workspace, its bundle

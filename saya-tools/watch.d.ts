@@ -16,5 +16,11 @@ export function coalesce(
 ): Coalesced;
 
 export function isRustSource(root: string, file: string): boolean;
-export function rustWatchPaths(root: string): string[];
-export function watchRust(root: string, onChange: (file: string) => void): { close(): void };
+/** What to watch under `root`, and in `crates` (local crates its build reads) beside it. */
+export function rustWatchPaths(root: string, crates?: readonly string[]): string[];
+/** Hears each save of a Rust source under `root` or in one of `crates`. */
+export function watchRust(
+  root: string,
+  onChange: (file: string) => void,
+  crates?: readonly string[],
+): { close(): void };

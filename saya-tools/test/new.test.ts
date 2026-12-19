@@ -32,6 +32,9 @@ import {
   sayaRelease,
   sectionEntries,
   tagsAt,
+  differingFrom,
+  pastTagNote,
+  releasePaths,
   writeSpec,
 } from "../new.js";
 import { readProject } from "../project.js";
@@ -278,6 +281,88 @@ describe("the manifest", () => {
     expect(tagsAt(dir)).toEqual([]);
     git("tag", "v0.1.0");
     expect(tagsAt(dir)).toEqual(["v0.1.0"]);
+  });
+
+  // soccer-sim was warned its checkout was past its tag, and checked by hand that nothing it
+  // copied or built on differed: the warning now says which files do.
+  it("names what a project copies or builds on: the example, its saya crates and the tools", () => {
+    const paths = releasePaths();
+    expect(paths[0]).toBe("saya-example");
+    expect(paths.at(-1)).toBe("saya-tools");
+    for (const crate of ["saya-gfx", "saya-run", "saya-wgsl", "saya-post", "saya-view"]) {
+      expect(paths).toContain(crate);
+    }
+    expect(paths).not.toContain("saya-walk");
+  });
+
+  it("lists the files under those paths that differ from a tag, or can't say", () => {
+    const dir = scratch();
+    const git = (...args: string[]) =>
+      spawnSync(
+        "git",
+        ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.org", ...args],
+        { encoding: "utf8" },
+      );
+    const write = (path: string, text: string) => {
+      mkdirSync(join(dir, path, ".."), { recursive: true });
+      writeFileSync(join(dir, path), text);
+    };
+    git("init", "-q");
+    write("saya-example/src/lib.rs", "// the example");
+    write("saya-gfx/src/lib.rs", "// the crate");
+    write("saya-walk/src/lib.rs", "// the walk");
+    git("add", ".");
+    git("commit", "-q", "-m", "one");
+    const paths = ["saya-example", "saya-gfx", "saya-tools"];
+    expect(differingFrom(dir, "v0.1.0", paths)).toBeUndefined(); // no such tag yet
+    git("tag", "v0.1.0");
+    expect(differingFrom(dir, "v0.1.0", paths)).toEqual([]);
+    // A change committed, one not, a new file, and a change the project doesn't take.
+    write("saya-gfx/src/lib.rs", "// changed, committed");
+    git("commit", "-qam", "two");
+    write("saya-example/src/lib.rs", "// changed, not committed");
+    write("saya-example/src/new.rs", "// new");
+    write("saya-walk/src/lib.rs", "// the walk changed");
+    expect(differingFrom(dir, "v0.1.0", paths)).toEqual([
+      "saya-example/src/lib.rs",
+      "saya-example/src/new.rs",
+      "saya-gfx/src/lib.rs",
+    ]);
+  });
+
+  it("says, past the tag, which files differ, or that none do", () => {
+    const release = {
+      version: "0.4.0",
+      tag: "v0.4.0",
+      repository: "https://github.com/digster/saya",
+    };
+    expect(pastTagNote({ atRelease: true, release, differing: undefined })).toBeUndefined();
+    expect(
+      pastTagNote({ atRelease: undefined, release: undefined, differing: undefined }),
+    ).toBeUndefined();
+    expect(pastTagNote({ atRelease: false, release, differing: [] })).toEqual({
+      level: "info",
+      text: "this checkout is past v0.4.0, but nothing the project copies or builds on differs from it.",
+    });
+    const some = pastTagNote({
+      atRelease: false,
+      release,
+      differing: ["saya-example/src/look.rs", "saya-gfx/src/text.rs"],
+    });
+    expect(some?.level).toBe("warn");
+    expect(some?.text).toContain("2 file(s)");
+    expect(some?.text).toContain("saya-example/src/look.rs, saya-gfx/src/text.rs.");
+    expect(some?.text).toContain("git checkout v0.4.0");
+    const many = pastTagNote({
+      atRelease: false,
+      release,
+      differing: Array.from({ length: 11 }, (_, i) => `saya-gfx/src/f${i}.rs`),
+    });
+    expect(many?.text).toContain("f7.rs, and 3 more.");
+    // Where git can't say, as before.
+    expect(pastTagNote({ atRelease: false, release, differing: undefined })?.text).toContain(
+      "builds on v0.4.0's crates",
+    );
   });
 
   it("fills a template's placeholders, and refuses one it doesn't know", () => {

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { assertSoftwareGpu, canvasRgba, png } from "@saya/tools/stills";
+import { assertSoftwareGpu, canvasRgba, expectStill, png } from "@saya/tools/stills";
 
 /**
  * saya's example's stills (graphics library plan, checkpoint 2): its page drawn offscreen on
@@ -45,6 +45,6 @@ for (const still of STILLS) {
     expect(errors).toEqual([]);
     const rgba = await canvasRgba(page);
     expect(rgba.length).toBe(SIZE.width * SIZE.height * 4);
-    expect(png(rgba, SIZE.width, SIZE.height)).toMatchSnapshot(`${still.name}.png`);
+    await expectStill(png(rgba, SIZE.width, SIZE.height), `${still.name}.png`);
   });
 }

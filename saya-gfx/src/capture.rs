@@ -1,4 +1,5 @@
-//! A frame read back as pixels (wgpu renderer plan: testing without the stills).
+//! A frame read back as pixels (wgpu renderer plan: testing without the stills), and buffers read
+//! back once or every frame.
 //!
 //! A renderer draws into an off-screen texture made by [`capture_texture`], records
 //! [`Readback::record`] in the same command encoder, submits, then awaits [`Readback::read`].
@@ -7,6 +8,13 @@
 //!
 //! The result is plain RGBA, 8 bits a channel, top row first, whatever order the texture kept its
 //! channels in, so a test can read a pixel without knowing the platform's preferred format.
+//!
+//! A buffer's bytes come back the same way: [`read_buffer`] records the copy and gives a
+//! [`BufferReadback`], read after the submit. Each `read` asks for its mapping as it's called, so a
+//! native caller may wait on the device and then await it (sandcastle-sim's wish 2; the read once
+//! asked only when first awaited, and a caller that waited first hung for ever). A value the GPU
+//! works out every frame and the CPU wants back without ever waiting (a simulation's mirror, a
+//! count) is a [`FrameReadback`]: copies taken in turn, the newest that lands winning.
 
 use std::future::Future;
 use std::pin::Pin;
@@ -152,17 +160,7 @@ impl Readback {
     /// submitted. The future owns everything it needs, so it can outlive the renderer's borrow
     /// (the browser's module hands it to JavaScript as a promise).
     pub fn read(self) -> impl Future<Output = Result<Image, CaptureError>> + 'static {
-        let state = Arc::new(Mutex::new(MapState::default()));
-        let notify = Arc::clone(&state);
-        self.buffer
-            .slice(..)
-            .map_async(wgpu::MapMode::Read, move |result| {
-                let mut state = notify.lock().unwrap_or_else(|e| e.into_inner());
-                state.result = Some(result.map_err(|e| CaptureError::Map(e.to_string())));
-                if let Some(waker) = state.waker.take() {
-                    waker.wake();
-                }
-            });
+        let mapped = map_now(&self.buffer);
         let Readback {
             buffer,
             width,
@@ -170,7 +168,7 @@ impl Readback {
             bgra,
         } = self;
         async move {
-            MapFuture { state }.await?;
+            mapped.await?;
             let rgba = {
                 let view = buffer
                     .slice(..)
@@ -179,6 +177,8 @@ impl Readback {
                 unpad(&view, width, height, bgra)
             };
             buffer.unmap();
+            // Freed at once: in a browser it would otherwise wait for the garbage collector.
+            buffer.destroy();
             Ok(Image {
                 width,
                 height,
@@ -204,45 +204,229 @@ fn unpad(bytes: &[u8], width: u32, height: u32, bgra: bool) -> Vec<u8> {
     rgba
 }
 
-/// Copies `size` bytes of `source` (which must allow `COPY_SRC`) into a buffer the CPU can map,
-/// recorded in `encoder`; the returned future gives the bytes once the encoder is submitted and
-/// the GPU has run it. Like [`Readback::read`], it owns what it needs, so it can outlive the
-/// caller's borrow (a browser hands it to JavaScript as a promise).
+/// Copies `size` bytes of `source` (which must allow `COPY_SRC`) from its start into a buffer the
+/// CPU can map, recorded in `encoder`; read it once the encoder is submitted
+/// ([`BufferReadback::read`]).
 pub fn read_buffer(
     device: &wgpu::Device,
     encoder: &mut wgpu::CommandEncoder,
     source: &wgpu::Buffer,
     size: u64,
-) -> impl Future<Output = Result<Vec<u8>, CaptureError>> + 'static + use<> {
-    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("read back"),
-        size,
-        usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-        mapped_at_creation: false,
-    });
-    encoder.copy_buffer_to_buffer(source, 0, &buffer, 0, size);
+) -> BufferReadback {
+    BufferReadback::record(device, encoder, source, 0, size)
+}
+
+/// A copy of part of a buffer into one the CPU can map, recorded but not yet read.
+#[derive(Debug)]
+pub struct BufferReadback {
+    buffer: wgpu::Buffer,
+}
+
+impl BufferReadback {
+    /// Records a copy of `size` bytes of `source` (which must allow `COPY_SRC`) from `offset` into
+    /// a new buffer, in `encoder`. Both must be multiples of 4. Submit the encoder, then
+    /// [`Self::read`].
+    pub fn record(
+        device: &wgpu::Device,
+        encoder: &mut wgpu::CommandEncoder,
+        source: &wgpu::Buffer,
+        offset: u64,
+        size: u64,
+    ) -> Self {
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("read back"),
+            size,
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        encoder.copy_buffer_to_buffer(source, offset, &buffer, 0, size);
+        Self { buffer }
+    }
+
+    /// Asks for the mapping now, and gives the bytes once the GPU has run the copy. Call it after
+    /// the encoder that recorded the copy was submitted (a buffer can't be used by a submission
+    /// while it waits to be mapped). Natively, poll the device after this call; the future owns
+    /// what it needs, so it can outlive the caller's borrow (a browser hands it to JavaScript as
+    /// a promise).
+    pub fn read(self) -> impl Future<Output = Result<Vec<u8>, CaptureError>> + 'static {
+        let mapped = map_now(&self.buffer);
+        let buffer = self.buffer;
+        async move {
+            mapped.await?;
+            let bytes = buffer
+                .slice(..)
+                .get_mapped_range()
+                .map_err(|e| CaptureError::Map(e.to_string()))?
+                .to_vec();
+            buffer.unmap();
+            buffer.destroy();
+            Ok(bytes)
+        }
+    }
+}
+
+/// Asks for `buffer`'s whole mapping for reading now; the future finishes when wgpu calls back.
+fn map_now(buffer: &wgpu::Buffer) -> MapFuture {
     let state = Arc::new(Mutex::new(MapState::default()));
-    let mapped = Arc::clone(&state);
-    let pending = buffer.clone();
-    // Mapping is asked for when the future is first polled, after the caller has submitted.
-    async move {
-        pending
+    let notify = Arc::clone(&state);
+    buffer
+        .slice(..)
+        .map_async(wgpu::MapMode::Read, move |result| {
+            let mut state = notify.lock().unwrap_or_else(|e| e.into_inner());
+            state.result = Some(result.map_err(|e| CaptureError::Map(e.to_string())));
+            if let Some(waker) = state.waker.take() {
+                waker.wake();
+            }
+        });
+    MapFuture { state }
+}
+
+/// A buffer read back every frame, never waited for (sandcastle-sim's wish 2: its GPU step's
+/// mirror). It holds a few copies, each the size it was made for, taken in turn: a frame records
+/// a copy into one that's free, and after the submit asks for its mapping; when the GPU is done
+/// its bytes land, and the newest frame's to land is [`Self::latest`]. While every copy still
+/// waits on the GPU, a frame's copy isn't taken (two copies leave one filling while the other is
+/// read). Natively, the host polls the device for them to land (`PollType::Poll` once a frame is
+/// enough); on the web the browser does.
+pub struct FrameReadback {
+    copies: Vec<Slot>,
+    size: u64,
+    /// Frames recorded so far; each copy's bytes are known by the frame that took them.
+    frames: u64,
+    /// The copy taken this frame, until [`Self::after_submit`] asks for its mapping.
+    taken: Option<usize>,
+    latest: Arc<Mutex<Option<Landed>>>,
+}
+
+/// A copy's buffer, and whether it's waiting on the GPU (taken, or mapping).
+struct Slot {
+    buffer: wgpu::Buffer,
+    busy: Arc<Mutex<bool>>,
+}
+
+/// Bytes that came back: the frame that took them (counted from 0 by the copies taken), and the
+/// bytes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Landed {
+    pub frame: u64,
+    pub bytes: Vec<u8>,
+}
+
+impl std::fmt::Debug for FrameReadback {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FrameReadback")
+            .field("copies", &self.copies.len())
+            .field("size", &self.size)
+            .field("frames", &self.frames)
+            .finish()
+    }
+}
+
+impl FrameReadback {
+    /// `copies` copies (at least one; two is usual) of `size` bytes each, a multiple of 4.
+    pub fn new(device: &wgpu::Device, label: &str, size: u64, copies: usize) -> Self {
+        let copies = (0..copies.max(1))
+            .map(|_| Slot {
+                buffer: device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some(label),
+                    size,
+                    usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                }),
+                busy: Arc::new(Mutex::new(false)),
+            })
+            .collect();
+        Self {
+            copies,
+            size,
+            frames: 0,
+            taken: None,
+            latest: Arc::new(Mutex::new(None)),
+        }
+    }
+
+    /// Records a copy of the read-back's size from `source` (which must allow `COPY_SRC`) at
+    /// `offset`, in `encoder`, into a copy that's free. Whether one was: none is while every copy
+    /// waits on the GPU, and this frame's isn't read. One a frame: a second before
+    /// [`Self::after_submit`] is refused.
+    pub fn record(
+        &mut self,
+        encoder: &mut wgpu::CommandEncoder,
+        source: &wgpu::Buffer,
+        offset: u64,
+    ) -> bool {
+        if self.taken.is_some() {
+            return false;
+        }
+        let Some(index) = self
+            .copies
+            .iter()
+            .position(|copy| !*copy.busy.lock().unwrap_or_else(|e| e.into_inner()))
+        else {
+            return false;
+        };
+        let copy = &self.copies[index];
+        *copy.busy.lock().unwrap_or_else(|e| e.into_inner()) = true;
+        encoder.copy_buffer_to_buffer(source, offset, &copy.buffer, 0, self.size);
+        self.taken = Some(index);
+        true
+    }
+
+    /// Once the encoder that recorded this frame's copy is submitted: asks for its mapping. Its
+    /// bytes land when the GPU is done; a newer frame's that landed first is kept.
+    pub fn after_submit(&mut self) {
+        let Some(index) = self.taken.take() else {
+            return;
+        };
+        let frame = self.frames;
+        self.frames += 1;
+        let copy = &self.copies[index];
+        let buffer = copy.buffer.clone();
+        let busy = Arc::clone(&copy.busy);
+        let latest = Arc::clone(&self.latest);
+        copy.buffer
             .slice(..)
             .map_async(wgpu::MapMode::Read, move |result| {
-                let mut state = mapped.lock().unwrap_or_else(|e| e.into_inner());
-                state.result = Some(result.map_err(|e| CaptureError::Map(e.to_string())));
-                if let Some(waker) = state.waker.take() {
-                    waker.wake();
+                if result.is_ok()
+                    && let Ok(range) = buffer.slice(..).get_mapped_range()
+                {
+                    let bytes = range.to_vec();
+                    drop(range);
+                    let mut latest = latest.lock().unwrap_or_else(|e| e.into_inner());
+                    if latest.as_ref().is_none_or(|landed| landed.frame < frame) {
+                        *latest = Some(Landed { frame, bytes });
+                    }
                 }
+                // A mapping that failed must still be unmapped, or the next copy into it fails.
+                buffer.unmap();
+                *busy.lock().unwrap_or_else(|e| e.into_inner()) = false;
             });
-        MapFuture { state }.await?;
-        let bytes = buffer
-            .slice(..)
-            .get_mapped_range()
-            .map_err(|e| CaptureError::Map(e.to_string()))?
-            .to_vec();
-        buffer.unmap();
-        Ok(bytes)
+    }
+
+    /// The newest bytes that have landed, and the frame that took them; `None` until any have.
+    pub fn latest(&self) -> Option<Landed> {
+        self.latest
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    /// How many copies wait on the GPU now.
+    pub fn waiting(&self) -> usize {
+        self.copies
+            .iter()
+            .filter(|copy| *copy.busy.lock().unwrap_or_else(|e| e.into_inner()))
+            .count()
+    }
+}
+
+impl Drop for FrameReadback {
+    /// Frees the copies at once: in a browser a dropped buffer otherwise lives until the page's
+    /// garbage collector takes it.
+    fn drop(&mut self) {
+        for copy in &self.copies {
+            copy.buffer.destroy();
+        }
     }
 }
 

@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use saya_assets::rigs::Pose;
+use saya_assets::rigs::{self, Pose};
 use saya_assets::scenes::{self, Matrix, Scene, transform_point};
 
 const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/khronos");
@@ -204,6 +204,37 @@ fn a_small_rig_bends_as_worked_out_by_hand() {
     assert!(near(at[0], [-0.5, 1.0, 0.0], 1e-5), "{:?}", at[0]);
     // Past its end the clip holds its last key; a loop is the caller's.
     assert_eq!(bend.pose(&scene, 7.0), bend.pose(&scene, 1.0));
+}
+
+// A layer over a clip (soccer-sim's wish): the arm's bend blended half way equals the clip half
+// way through, and a blend over nodes that aren't the arm's leaves it at rest.
+#[test]
+fn a_pose_blends_whole_or_over_a_limb() {
+    let scene = read("rig.gltf", Some(rig()));
+    let bend = scene.clip("bend").expect("the clip");
+    let rest = Pose::rest(&scene);
+    let bent = bend.pose(&scene, 1.0);
+    let half = rest.blend(&bent, 0.5);
+    let at = skinned(&scene, &half);
+    let by_clip = skinned(&scene, &bend.pose(&scene, 0.5));
+    for (a, b) in at.iter().zip(&by_clip) {
+        assert!(near(*a, *b, 1e-5), "{a:?} by blending, {b:?} by the clip");
+    }
+    // The limb from the root down is the root and its child; the arm's own node is no joint.
+    assert_eq!(rigs::below(&scene, 1), [1, 2]);
+    assert_eq!(rigs::below(&scene, 2), [2]);
+    assert!(rigs::below(&scene, 9).is_empty());
+    let limb = skinned(
+        &scene,
+        &rest.blend_some(&bent, 0.5, &rigs::below(&scene, 1)),
+    );
+    for (a, b) in limb.iter().zip(&by_clip) {
+        assert!(near(*a, *b, 1e-5), "{a:?} over the limb, {b:?} by the clip");
+    }
+    let elsewhere = skinned(&scene, &rest.blend_some(&bent, 1.0, &[0]));
+    for (a, b) in elsewhere.iter().zip(&skinned(&scene, &rest)) {
+        assert!(near(*a, *b, 1e-6), "{a:?} blended elsewhere, {b:?} at rest");
+    }
 }
 
 #[test]

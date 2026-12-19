@@ -33,7 +33,8 @@ struct SkinnedInstance {
     @location(7) model_w: vec4f,
     /// Four numbers the shader reads as it likes: usually a colour to multiply the mesh's by.
     @location(8) tint: vec4f,
-    /// x: where its joints' matrices start in the joints' buffer; y: how many it has.
+    /// x: where its joints' matrices start in the joints' buffer; y: how many it has; z and w:
+    /// two numbers of the project's own (`skinned_own`).
     @location(9) joints: vec4<u32>,
 }
 
@@ -48,6 +49,12 @@ struct SkinVertex {
 /// The copy's transform, from the file's space to the world's.
 fn skinned_model(instance: SkinnedInstance) -> mat4x4f {
     return mat4x4f(instance.model_x, instance.model_y, instance.model_z, instance.model_w);
+}
+
+/// The copy's two numbers of the project's own (saya-gfx's `SkinnedInstance::with_own`): a row of
+/// colours, a material's slot, a variant; 0 and 0 unless the project set them.
+fn skinned_own(instance: SkinnedInstance) -> vec2<u32> {
+    return instance.joints.zw;
 }
 
 /// Four joints' matrices blended by `weights`: what moves a vertex bound to them.

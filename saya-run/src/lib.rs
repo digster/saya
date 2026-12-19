@@ -24,12 +24,15 @@
 //! - [`pads`]: a [`Pad`] in the standard layout, as every platform's gamepads are read.
 //! - [`files`]: a project's own files by name from its `assets/` folder, wherever each platform
 //!   keeps it (the additions plan, checkpoint 5).
+//! - [`log`]: a program's `tracing` events as lines, which the page's runner sends to the
+//!   browser's console.
 
 pub mod app;
 pub mod drawing;
 pub mod driver;
 pub mod files;
 pub mod keys;
+pub mod log;
 pub mod pads;
 pub mod resolution;
 

@@ -242,3 +242,164 @@ Rubirium might want are marked ◆.
 - **The guide**: its walked yard (`saya-guide/9-a-walked-yard.md`), from a new project to keys,
   copies and a picture; and the walk (`saya-walk`), saya's second example, where every part above
   is shown working in a window, a page and an iOS app.
+
+## From 0.4 to 0.5
+
+0.5.0 takes up what two projects built on 0.4 (soccer-sim and sandcastle-sim) wished saya had
+([wishlists.md](wishlists.md)): five faults fixed, small additions, a live page that keeps its
+device on SwiftShader, and the guide's lessons from them. Its entries are in the order they were
+made. One asks a project to change what it builds: `read_buffer` is read after the submit. The
+others ask nothing, or have something to look at. Rubirium takes 0.4 already: its places in this
+section are at its `4b0be10` (9 December 2026), paths under its `core/` unless they say otherwise.
+
+### The glyph atlas starts over (soccer-sim's wish)
+
+- **What changed**: a `saya_gfx::text::TextAtlas` holds one scale's glyphs. Laid out at another
+  pixels-per-point, it lets the old ones go and starts over; and when a frame's glyphs don't all
+  fit, those that don't aren't drawn in that frame and the atlas starts over after its `upload`.
+  `clear()` does it by hand. Why: glyphs are kept by size in pixels, and a drawing within a budget
+  of pixels (the walk's, soccer-sim's) has a new scale every frame of a window resized by hand, so
+  the glyphs piled up until the atlas was full, and then no new text was drawn at all.
+- **What a project does**: nothing to build. A project that made a fresh atlas whenever its scale
+  changed (soccer-sim's `game/src/hud.rs`) can keep one.
+- **Rubirium**: draws no text through saya; nothing.
+- **To look at**: one atlas laid out at two scales in one frame now starts over between them, and
+  the first scale's quads read the second's glyphs: keep an atlas for each scale. `upload` once a
+  frame, after its last layout.
+
+### `saya serve` watches the local crates a project builds on (soccer-sim's wish)
+
+- **What changed**: watching, `saya serve` rebuilds for a save to any local crate the project's
+  page build reads (`cargo metadata` with its dependencies, for the page's target: the project,
+  then each path dependency it reaches through a normal or a build dependency), and to its
+  workspace's manifest and lockfile. Before, it watched the project's own folder only, so a game
+  whose page builds on a simulation crate beside it (soccer-sim's `game/` on `sim/`) rebuilt
+  nothing for a save there, and saya's own `pnpm example:web` nothing for a save in `saya-gfx`.
+- **What a project does**: nothing.
+- **Rubirium**: its lab's dev server calls `rustWatchPaths` with its workspace's root
+  (`lab/dev-server/src/plugin.ts:138`); the list of crates it now also takes is optional, so
+  nothing changes.
+- **To look at**: when cargo can't answer (no network for a dependency it hasn't fetched),
+  `saya serve` says so and watches the project's own folder as before.
+
+### A page's log in the console (sandcastle-sim's wish 10)
+
+- **What changed**: the page's runner sets a `tracing` subscriber when an app first starts, unless
+  the page set one already: each event at INFO and above goes to the browser's console by its level
+  (`console.error`, `warn`, `info`, `debug`), one line each, `name target: message key=value`. It's
+  `saya_run::log::Lines` (no new dependency: a page's module doesn't take `tracing-subscriber`).
+  Before, nothing listened on a page, so every warning saya or a project logged there (a full glyph
+  atlas, a GPU mirror that never landed) went nowhere.
+- **What a project does**: nothing. One that bound `console.warn` by hand to see a warning
+  (sandcastle-sim) can log through `tracing`. One that wants another level or format sets its own
+  global subscriber before its first start.
+- **Rubirium**: its lab sets its own subscriber as its module is made (`forwardCoreLogs`,
+  `lab/core-js/src/core.ts:2228`, through `rubi-wasm/src/logging.rs:91`), before it starts the
+  app through saya (`lab/render/src/index.ts:852`), so it keeps its own and nothing changes. Were
+  that order turned round, its `initLogging` would fail ("could not install the core logger").
+- **To look at**: a live page on a headless browser's software GPU loses its device about once a
+  second, and each loss is now a warning and an info line in the console. Page tests that collect
+  console errors are untouched.
+
+### `read_buffer` gives a read-back to read after the submit (sandcastle-sim's wish 2)
+
+- **What changed**: `saya_gfx::capture::read_buffer(device, encoder, source, size)` returns a
+  `BufferReadback`, no longer a future. Its `read()`, called once the encoder is submitted, asks
+  for the mapping as it's called and returns the future of the bytes. `BufferReadback::record`
+  reads from an offset. Why: the future asked for its mapping only when first awaited, so a native
+  caller that waited on the device first (`device.poll(wait_indefinitely())`) and then awaited it
+  hung for ever, nothing polling the device again. It caught saya's own texture and MSAA tests and
+  sandcastle-sim's GPU step. A buffer can't be mapped before the submit that copies into it, so
+  the read is a step of its own, as `Readback`'s always was.
+- **What a project does**: before, `let bytes = read_buffer(&device, &mut encoder, &source,
+size); queue.submit([encoder.finish()]); bytes.await`; after, `let read = read_buffer(&device,
+&mut encoder, &source, size); queue.submit([encoder.finish()]); let bytes = read.read();` then,
+  natively, `device.poll(wgpu::PollType::wait_indefinitely())`, then `bytes.await` (or
+  `pollster::block_on(bytes)`). A caller that drove the future by hand, polling the device
+  between its polls, can drop the loop.
+- **Rubirium**: `rubi-render/src/weather/mod.rs:897`, `Weather::read_back`, records three reads
+  and returns a future that awaits them, and `rubi-render/src/lib.rs:2618`,
+  `Renderer::weather_particles`, submits and returns it. It becomes: `read_back` returns the three
+  `BufferReadback`s, and `weather_particles` calls `read()` on each after its submit and returns
+  `async move { … sky.await? … }` over them. Its doc already asks a native caller to
+  `wait_for_gpu` first, which hung on 0.4 and works on 0.5.
+- **To look at**: a read-back's buffer, and a capture's, is destroyed once its bytes are read,
+  rather than left to a browser's garbage collector.
+
+### A buffer that grows destroys the one it let go of (sandcastle-sim's wish 7)
+
+- **What changed**: `InstanceBatch::write`, `JointBuffer::write` and `Lines::write` destroy the
+  buffer they grow out of (`Buffer::destroy`) rather than drop it. Why: a browser keeps a dropped
+  buffer until its garbage collector comes by, so a batch that grew frame after frame held every
+  size it had been. `Lines::buffer` is new, as the others have.
+- **What a project does**: nothing, if it writes a batch before it records a draw with it in a
+  frame, and remakes a bind group made with a `JointBuffer` when `write` says it grew (as the walk
+  does). A draw recorded with the old buffer and submitted after the write that grew it is now
+  refused by the GPU, where it read the old, stale buffer before.
+- **Rubirium**: uses none of the three; nothing.
+
+### A project's stills through `expectStill` (soccer-sim's wish)
+
+- **What changed**: `@saya/tools/stills` gains `expectStill(picture, name)`, which the example's,
+  the walk's and the template's stills now call in place of `expect(picture).toMatchSnapshot(name)`.
+  It compares as before, unless `SAYA_STILLS_EXACT=1`: then every pixel must be the same to the
+  byte (Playwright's own comparison skips pixels it judges anti-aliased even with no tolerance),
+  for a change meant to draw nothing. `exactStills` and `differingPixels` are its parts.
+- **What a project does**: nothing to keep working. To have the exact mode, a still's test calls
+  `await expectStill(png(...), "opening.png")` (imported from `@saya/tools/stills`) for its
+  `expect(...).toMatchSnapshot(...)`, as a new project's does.
+- **Rubirium**: its stills compare through `toMatchSnapshot` and keep working; it would take the
+  exact mode the same way, to show a shader's move draws nothing (CLAUDE.md asks the frames be shown
+  identical).
+
+### The page runner's restarts, and its trace (soccer-sim's wish)
+
+- **What changed**: `@saya/run`'s `run` handle counts restarts itself (`restarts()`), so the count
+  is right while one runs, where it asked the app, which reads 0 then (no driver to ask); and says
+  whether one runs (`restarting()`). A `trace` option hears every call the runner makes on the app
+  (`{ call, args, result, state, restarts }`, the state "delivered", "kept", "dropped" or
+  "replayed") and each restart's course ("begun", "done", "failed" with its error). Inside, every
+  call goes through `deliver(name, args)`.
+- **What a project does**: nothing. A page test that wrapped the app's class to see what reached it
+  (soccer-sim's `game/web/trace.js`) can pass `trace` to `run` instead.
+- **Rubirium**: its lab reads `running.restarts()` (`lab/viewer/src/main.ts:1473`): the same count,
+  now right during a restart too.
+
+### A live page keeps its device on SwiftShader, on Linux (sandcastle-sim's wish 11)
+
+- **What changed**: `@saya/tools/stills`' `softwareGpu()` (and `SOFTWARE_GPU_ARGS`, now
+  `softwareGpuArgs(process.platform)`) launches Chromium on Linux with its compositor on
+  SwiftShader's Vulkan (`--use-vulkan=swiftshader --use-angle=vulkan --enable-features=Vulkan`) in
+  place of ANGLE's GL SwiftShader. Why: on GL Chromium composites SwiftShader in software and has no
+  shared image to show a WebGPU canvas with, so it destroyed a live page's device at every frame
+  shown (about once a second, as the runner started it again), and none of the page's GPU work
+  finished first. Now the example's live page draws 20 s with no restart (23 before). The stills
+  are byte for byte the same.
+- **What a project does**: nothing. A project whose live page tests worked round the losses
+  (reading only while an app runs, counting frames) keeps working, and on Linux sees none. A page
+  test that waited on GPU work (sandcastle-sim's GPU mirror, run `step=cpu` for this) can now.
+- **Rubirium**: its visual stills are made with `stillsProject` (`tests/playwright.config.ts:120`),
+  so on Linux they launch with the new flags once it takes 0.5. saya's own fifteen stills came out
+  byte for byte the same, so its 54 should; its run with `RUBI_VISUAL` shows it (its
+  `captures.spec.ts:54` compares through `toMatchSnapshot`, tolerant; `expectStill` would hold every
+  pixel). Its models preview names flags of its own (`tests/models-preview.config.ts:22`) and keeps
+  them.
+- **To look at**: the Mac's flags are as they were; whether its Chrome can composite so wasn't
+  tried.
+
+### New, to take or leave
+
+What 0.5 adds that changes nothing a project has (the changes above aside):
+
+- **saya-gfx**: `ComputePipelineBuilder`, `LayoutBuilder::dynamic_uniform`, `GpuTimer::compute_pass`;
+  `capture::FrameReadback` (a buffer read back every frame, never waited for) and
+  `BufferReadback::record` from an offset; `TextAtlas::clear`; `Lines::buffer`;
+  `SkinnedInstance::with_own` and `own`.
+- **saya-wgsl**: `skin::skinned_own`; `check::find_constant` and `assert_same_constants!`.
+- **saya-assets**: `Trs::blend`, `Pose::blend`, `Pose::blend_some`, `rigs::below`.
+- **saya-run**: `WindowApp::checking`; `log::Lines`; the page runner's `trace` option and
+  `restarting()`.
+- **@saya/tools**: `expectStill` and `SAYA_STILLS_EXACT`; `softwareGpuArgs`; `saya new` names the
+  files that differ from its tag; `localCrates`/`readLocalCrates`.
+- **The guide**: lessons from the two projects (keys and clicks, a fixed step in `f64`, the C frame
+  call's time, sRGB read-backs, the shadow's normal, a workspace, a live page).

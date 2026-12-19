@@ -54,8 +54,8 @@ function walked(before: number[], after: number[]): number {
 // The walk steps the walker once a frame, by the time since the last but a quarter of a second at
 // most (`frame` in saya-walk/src/app.rs). SwiftShader on a Mac holds the live page's fourth frame
 // or so up for seven seconds or more: a key held there for a second walks one clamped step, or
-// none. So a key is held until the walker has gone far enough, and a stop is watched over frames,
-// not milliseconds.
+// none. So a key (or a pad's stick) is held until the walker has gone far enough, and a stop is
+// watched over frames, not milliseconds.
 
 /** How many frames the live page has drawn. */
 function framesDrawn(page: Page): Promise<number> {
@@ -163,12 +163,18 @@ test("walks by a key's place whatever it prints, as on a French keyboard", async
 
 test("a key held as the window loses the keyboard is released", async ({ page }) => {
   await open(page, "/");
+  const start = await walker(page);
+  // W held until it walks them, so the app has it.
   await page.keyboard.down("KeyW");
-  await page.waitForTimeout(300);
-  // Another window took the keyboard: the page hears a blur, and never W's release.
-  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await walkedPast(page, start, 0.3);
+  // Another window took the keyboard: the page hears a blur, and never W's release. Over the
+  // frames after, a stop's worth at least, the walker walks nowhere.
+  const frames = await page.evaluate(() => {
+    window.dispatchEvent(new Event("blur"));
+    return (window as unknown as { __SAYA__: { frames(): number } }).__SAYA__.frames();
+  });
   const there = await walker(page);
-  await page.waitForTimeout(600);
+  await framesAfter(page, frames, STILL_FRAMES);
   expect(walked(there, await walker(page))).toBeLessThan(0.05);
   await page.keyboard.up("KeyW");
 });
@@ -212,7 +218,9 @@ test("a gamepad's left stick walks the walker", async ({ page }) => {
   });
   await open(page, "/");
   const start = await walker(page);
-  await page.waitForTimeout(800);
+  // The stick held until it walks them half a metre: however many frames that takes this GPU (on
+  // a loaded machine, 800 ms of the clock once held none).
+  await walkedPast(page, start, 0.5);
   expect(walked(start, await walker(page))).toBeGreaterThan(0.5);
 });
 

@@ -148,9 +148,21 @@ export function keyForFocus(event) {
  * - `onKey(event)`: a key, before the app has it; true when the page took it, and the app
  *   doesn't see it. Keys for a text field or a focused button reach neither.
  * - `onError(error)`: why it stopped.
+ * - `trace(event)`: each call the runner makes on the app, and each restart's course, for a page
+ *   test that wants to know what reached the app in what order (soccer-sim's wish: a flake on
+ *   SwiftShader, which loses a live page's device about once a second, was a question of which
+ *   call came when, to which app). An app's call is `{ call, args, result, state, restarts }`, its
+ *   `state` "delivered", "kept" (while the app starts again, for it after), "dropped" (kept
+ *   already as many as the runner keeps) or "replayed" (kept, then handed to the new app); frames
+ *   are "frame" and the pads "pads". A restart is `{ call: "restart", state, restarts }`: "begun"
+ *   when the device is found lost, "done", or "failed" with its `error` and `attempt`. `restarts`
+ *   is the runner's own count at the time. Queries the runner makes each frame (whether the app is
+ *   lost, wants the mouse held or the whole screen) aren't traced.
  *
  * Returns a handle whose `app()` is the app (the same object throughout: a lost device starts it
- * again in place), and whose `restarts()` counts the times it was started again.
+ * again in place), whose `restarts()` counts the times it was started again (the runner's own
+ * count, right while a restart runs, when the app has no driver to ask), and whose `restarting()`
+ * says whether one runs now.
  */
 export async function run(start, canvas, options) {
   const {
@@ -163,6 +175,7 @@ export async function run(start, canvas, options) {
     onFrame,
     onKey,
     onError,
+    trace,
   } = options;
   const view = viewOf(canvas);
   const app =
@@ -172,27 +185,35 @@ export async function run(start, canvas, options) {
   if (offscreen && onCapture) {
     const { width, height } = captureSize(viewOf(canvas));
     onCapture(app, await app.capture(width, height), { width, height });
-    return { app: () => app, restarts: () => 0 };
+    return { app: () => app, restarts: () => 0, restarting: () => false };
   }
 
   let stopped = false;
   let restarting = false;
+  /** How many times the app was started again: the runner's own count. */
+  let restarts = 0;
+  /** Writes `call`'s `state` (and `more`) to the page's trace, if it keeps one. */
+  const traced = (call, state, more = {}) => trace?.({ call, state, restarts, ...more });
   const stop = (error) => {
     stopped = true;
     onError?.(error);
   };
 
-  /** Events that came while the app was being started again, for it once it runs, in order. */
+  /** Calls that came while the app was being started again, for it once it runs, in order. */
   const queued = [];
-  /** Gives `call` the app, or keeps it for when it runs again while it starts. Returns what the
-   * call did, or false for a call kept. */
-  const deliver = (call) => {
+  /** Calls the app's `name` with `args`, or keeps the call for when it runs again while it starts
+   * (`replayed`: handing it a kept one). Returns what the call did, or false for a call kept. */
+  const deliver = (name, args, replayed = false) => {
     if (stopped) return false;
     if (restarting) {
-      if (queued.length < MOST_QUEUED) queued.push(call);
+      const kept = queued.length < MOST_QUEUED;
+      if (kept) queued.push([name, args]);
+      traced(name, kept ? "kept" : "dropped", { args });
       return false;
     }
-    return call(app);
+    const result = app[name](...args);
+    traced(name, replayed ? "replayed" : "delivered", { args, result });
+    return result;
   };
 
   /** A lost device: the app started again on a new device on the same canvas, carrying over
@@ -201,11 +222,15 @@ export async function run(start, canvas, options) {
    * restart that fails is tried again, a little later each time, before the runner gives up. */
   async function restart() {
     restarting = true;
+    traced("restart", "begun");
     for (let attempt = 1; ; attempt++) {
       try {
         await app.restart();
+        restarts++;
+        traced("restart", "done");
         break;
       } catch (error) {
+        traced("restart", "failed", { error, attempt });
         if (attempt >= RESTART_TRIES) {
           stop(error);
           break;
@@ -214,7 +239,7 @@ export async function run(start, canvas, options) {
       }
     }
     restarting = false;
-    for (const call of queued.splice(0)) deliver(call);
+    for (const [name, args] of queued.splice(0)) deliver(name, args, true);
   }
 
   /** Seconds for a pointer event: the page's clock, or its own. */
@@ -228,7 +253,7 @@ export async function run(start, canvas, options) {
   document.addEventListener?.("pointerlockchange", () => {
     if (held() === locked) return;
     locked = held();
-    deliver((running) => running.locked(locked));
+    deliver("locked", [locked]);
   });
   // The whole screen, when the app's answer changes: entered on the next press or key (the only
   // times a browser allows it), left at once. Left by the browser's own key, it stays left until
@@ -258,6 +283,7 @@ export async function run(start, canvas, options) {
     if (pads.length === 0 && !hadPads) return;
     hadPads = pads.length > 0;
     app.pads(pads);
+    traced("pads", "delivered", { args: [pads] });
   };
 
   const loop = (stampMs) => {
@@ -274,6 +300,7 @@ export async function run(start, canvas, options) {
           readPads();
           beforeFrame?.(app, now);
           const first = app.frame(now);
+          traced("frame", "delivered", { args: [now], result: first });
           onFrame?.(app, first, now);
           askedAfterFrame();
         } catch (error) {
@@ -296,7 +323,7 @@ export async function run(start, canvas, options) {
     // Held, the mouse turns the app by its motion; its position stays where the hold began.
     if (locked && phase === PHASE.move) {
       const { movementX, movementY } = event;
-      deliver((running) => running.motion(movementX, movementY));
+      deliver("motion", [movementX, movementY]);
       return;
     }
     if (phase === PHASE.down) {
@@ -314,7 +341,7 @@ export async function run(start, canvas, options) {
       pointerClock(),
       modifierBits(event),
     ];
-    deliver((running) => running.pointer(...args));
+    deliver("pointer", args);
   };
   canvas.addEventListener("pointerdown", pointer(PHASE.down));
   canvas.addEventListener("pointermove", pointer(PHASE.move));
@@ -334,7 +361,7 @@ export async function run(start, canvas, options) {
     if (gesture === undefined || !(event.scale > 0)) return;
     const delta = event.scale / gesture - 1;
     gesture = event.scale;
-    deliver((running) => running.magnify(delta));
+    deliver("magnify", [delta]);
   });
   canvas.addEventListener("gestureend", (event) => {
     event.preventDefault();
@@ -346,7 +373,7 @@ export async function run(start, canvas, options) {
       event.preventDefault();
       if (gesture !== undefined && event.ctrlKey) return;
       const { deltaY, deltaMode, ctrlKey } = event;
-      deliver((running) => running.wheel(deltaY, deltaMode, ctrlKey));
+      deliver("wheel", [deltaY, deltaMode, ctrlKey]);
     },
     { passive: false },
   );
@@ -362,17 +389,17 @@ export async function run(start, canvas, options) {
     }
     const { code, key } = event;
     const bits = modifierBits(event);
-    if (deliver((running) => running.key(code, key, down, bits))) event.preventDefault();
+    if (deliver("key", [code, key, down, bits])) event.preventDefault();
   };
   window.addEventListener("keydown", keyEvent(true));
   window.addEventListener("keyup", keyEvent(false));
   // Another window or tab took the keyboard: every key the app holds is released.
-  window.addEventListener("blur", () => deliver((running) => running.blur()));
+  window.addEventListener("blur", () => deliver("blur", []));
   // A hidden page asks for no frames (the browser stops sending them) and steps away, so the
   // first frame back has no interval.
   document.addEventListener("visibilitychange", () => {
     const visible = document.visibilityState === "visible";
-    deliver((running) => running.setActive(visible));
+    deliver("setActive", [visible]);
   });
   // The safe area over the canvas, now and whenever the canvas or the window changes size (a phone
   // turned), passed only when it changes.
@@ -385,14 +412,14 @@ export async function run(start, canvas, options) {
     });
     if (["top", "right", "bottom", "left"].every((edge) => next[edge] === insets[edge])) return;
     insets = next;
-    deliver((running) => running.insets(next.top, next.right, next.bottom, next.left));
+    deliver("insets", [next.top, next.right, next.bottom, next.left]);
   };
   passInsets();
   new ResizeObserver(() => {
     const next = viewOf(canvas);
-    deliver((running) => running.resize(next.width, next.height, next.scale));
+    deliver("resize", [next.width, next.height, next.scale]);
     passInsets();
   }).observe(canvas);
   window.addEventListener("resize", passInsets);
-  return { app: () => app, restarts: () => app.restarts() };
+  return { app: () => app, restarts: () => restarts, restarting: () => restarting };
 }

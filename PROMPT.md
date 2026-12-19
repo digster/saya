@@ -175,3 +175,30 @@ Since the work on this branch was done first, maintain the order and then push b
 ## 424. 2026-12-08
 
 Yes, squash them
+
+## 425. 2026-12-18
+
+Some recently worked on projects added a saya wishlist file. Go through them and see if there is anything worth incorporating in the repo. After your analysis, do not start the work and wait for my word.
+
+* https://github.com/digster/soccer-sim/blob/main/docs/for-saya.md
+* https://github.com/digster/sandcastle-sim/blob/main/docs/saya-wishes.md
+
+## 426. 2026-12-18
+
+First note this analysis that you have done somewhere. Work on the faults + additions + the live page on SwiftShader + guide only.
+
+## 427. 2026-12-18
+
+Prepare 0.5.0
+
+## 428. 2026-12-19
+
+create a handover note so that I can run this branch from my local so that you can check and do all these things yourself.
+
+## 429. 2026-12-19
+
+Read HANDOVER.md and do what it says: run the Mac's checks on this branch, and if they pass, tag and push v0.5.0 and fast-forward main.
+
+## 430. 2026-12-19
+
+Open and merge PR

@@ -1,5 +1,5 @@
-//! Short builders for bind-group layouts and render pipelines (graphics library plan, checkpoint
-//! 7). wgpu's descriptors spell out every field, and a renderer's passes mostly differ in a few: the
+//! Short builders for bind-group layouts, render pipelines and compute pipelines (graphics library
+//! plan, checkpoint 7; the compute builder and a dynamic uniform from sandcastle-sim's wish 1). wgpu's descriptors spell out every field, and a renderer's passes mostly differ in a few: the
 //! groups they read, the vertex buffers, the targets, culling and depth. These say only those, and
 //! fill the rest as nearly every pass has it (no multisampling, no stencil, no depth bias, the
 //! default compilation options, a triangle list).
@@ -67,6 +67,21 @@ impl<'a> LayoutBuilder<'a> {
             binding,
             stages,
             wgpu::BufferBindingType::Uniform,
+            false,
+            wgpu::BufferSize::new(std::mem::size_of::<T>() as u64),
+        )
+    }
+
+    /// A uniform buffer at `binding` holding a `T` at an offset given when the group is set (a
+    /// dynamic offset: `set_bind_group(i, &group, &[offset])`), so one buffer holds a `T` for each
+    /// of several passes or draws, each at a multiple of the device's
+    /// `min_uniform_buffer_offset_alignment` (256 on WebGPU). Seen by `stages`.
+    pub fn dynamic_uniform<T>(self, binding: u32, stages: wgpu::ShaderStages) -> Self {
+        self.buffer(
+            binding,
+            stages,
+            wgpu::BufferBindingType::Uniform,
+            true,
             wgpu::BufferSize::new(std::mem::size_of::<T>() as u64),
         )
     }
@@ -77,6 +92,7 @@ impl<'a> LayoutBuilder<'a> {
             binding,
             stages,
             wgpu::BufferBindingType::Storage { read_only },
+            false,
             None,
         )
     }
@@ -86,6 +102,7 @@ impl<'a> LayoutBuilder<'a> {
         binding: u32,
         stages: wgpu::ShaderStages,
         ty: wgpu::BufferBindingType,
+        has_dynamic_offset: bool,
         min_binding_size: Option<wgpu::BufferSize>,
     ) -> Self {
         self.entry(wgpu::BindGroupLayoutEntry {
@@ -93,7 +110,7 @@ impl<'a> LayoutBuilder<'a> {
             visibility: stages,
             ty: wgpu::BindingType::Buffer {
                 ty,
-                has_dynamic_offset: false,
+                has_dynamic_offset,
                 min_binding_size,
             },
             count: None,
@@ -357,5 +374,58 @@ mod tests {
             vec![0, 1, 2, 3, 4]
         );
         assert_eq!(entries[4].visibility, wgpu::ShaderStages::VERTEX);
+    }
+}
+
+/// A compute pipeline from one shader module: its groups and its entry point (sandcastle-sim's
+/// wish 1: its eight pipelines were written by hand, as saya's sky light's one was).
+#[derive(Clone, Debug)]
+pub struct ComputePipelineBuilder<'a> {
+    label: &'a str,
+    module: &'a wgpu::ShaderModule,
+    groups: Vec<&'a wgpu::BindGroupLayout>,
+    entry: &'a str,
+}
+
+impl<'a> ComputePipelineBuilder<'a> {
+    /// A pipeline named `label` from `module`: its entry point `main`, no groups.
+    pub fn new(label: &'a str, module: &'a wgpu::ShaderModule) -> Self {
+        Self {
+            label,
+            module,
+            groups: Vec::new(),
+            entry: "main",
+        }
+    }
+
+    /// The bind-group layouts it reads, group 0 first.
+    pub fn groups(mut self, groups: &[&'a wgpu::BindGroupLayout]) -> Self {
+        self.groups = groups.to_vec();
+        self
+    }
+
+    /// Its entry point (`@compute` function), `main` unless told.
+    pub fn entry(mut self, entry: &'a str) -> Self {
+        self.entry = entry;
+        self
+    }
+
+    /// The pipeline on `device`, with a layout of its groups.
+    pub fn build(&self, device: &wgpu::Device) -> wgpu::ComputePipeline {
+        let groups: Vec<Option<&wgpu::BindGroupLayout>> =
+            self.groups.iter().map(|group| Some(*group)).collect();
+        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some(self.label),
+            bind_group_layouts: &groups,
+            immediate_size: 0,
+        });
+        device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: Some(self.label),
+            layout: Some(&layout),
+            module: self.module,
+            entry_point: Some(self.entry),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            cache: None,
+        })
     }
 }

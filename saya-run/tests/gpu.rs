@@ -315,6 +315,71 @@ fn a_restart_that_cant_start_says_why() {
     assert_eq!(failed.err().as_deref(), Some("no surface: gone"));
 }
 
+// The window runner's command line, with no window (soccer-sim's wish): `--check` starts the app
+// from the setup `WindowApp::checking` gives, so a game can be checked somewhere neutral.
+#[cfg(feature = "headless")]
+mod command_line {
+    use saya_gfx::capture::Image;
+    use saya_run::window::{self, WindowApp};
+
+    use super::*;
+
+    /// What the probe's `checking` marks its setup with.
+    const CHECKING: u32 = 77;
+
+    impl WindowApp for Probe {
+        const NAME: &'static str = "probe";
+        const USAGE: &'static str = "";
+        const TITLE: &'static str = "probe";
+        const HINT: &'static str = "";
+        const CHECK_SIZE: (u32, u32) = (32, 16);
+
+        fn setup(args: &[String]) -> Result<Kept, String> {
+            match args {
+                [] => Ok(Kept::default()),
+                _ => Err(format!("no arguments, not {args:?}")),
+            }
+        }
+
+        fn checking(setup: Kept) -> Kept {
+            Kept {
+                restarts: CHECKING,
+                ..setup
+            }
+        }
+
+        fn gpu(&self) -> String {
+            self.gpu.adapter.get_info().name
+        }
+
+        fn check(&self, frame: &Image) -> Result<String, String> {
+            if self.kept.restarts != CHECKING {
+                return Err(format!(
+                    "started from {:?}, not the check's setup",
+                    self.kept
+                ));
+            }
+            if (frame.width, frame.height) != Self::CHECK_SIZE || frame.pixel(0, 0) != CLEAR {
+                return Err(format!("a frame of {}×{}", frame.width, frame.height));
+            }
+            Ok("checked".into())
+        }
+    }
+
+    #[test]
+    fn a_check_starts_from_the_setup_the_app_gives_for_it() {
+        if probe().is_none() {
+            return;
+        }
+        let code = window::run::<Probe>(["--check".to_owned()]);
+        assert_eq!(
+            format!("{code:?}"),
+            format!("{:?}", std::process::ExitCode::SUCCESS),
+            "the check passed, from the checking setup"
+        );
+    }
+}
+
 #[cfg(feature = "c")]
 mod c {
     use std::ffi::CStr;

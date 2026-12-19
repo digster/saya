@@ -86,6 +86,10 @@ let block = CascadeBlock::new(&made, &look::CASCADES, filter_texels, look::SHADO
 Put the `CascadeBlock` in the frame's block (its WGSL twin is `shadows::Cascades`), and light a
 surface with `cascaded_lit(maps, sampler, frame.cascades, 0u, world, normal, distance, angle)`,
 where `distance` is how far along the camera's look the point is (`dot(world - eye, forward)`).
+The `normal` is for the lookup's bias, pushing the point out off its own surface: under smooth
+shading give it the face's own normal (`facets::facet_normal`), and the blended one to the light,
+or a surface turning from the sun looks up its own face's depth and shadows itself in bands
+(soccer-sim's figures).
 Each ring is fitted to a sphere that only the lens decides, so it doesn't change size as the camera
 turns, and its centre moves in whole texels of its map, so a shadow's edge doesn't crawl as the
 camera moves. Past the last ring, shadows fade out: fog hides where they end. An orthographic
@@ -227,9 +231,12 @@ An atlas is an image (`AtlasKind::Image`, filtered) or glyphs (`AtlasKind::Cover
 font's glyphs with fontdue as they're first laid out: `text.layout(said, at, size_pt, scale,
 color)` gives the quads and the box they fill, each glyph made at `size_pt × scale` pixels and
 placed on whole pixels, so text is sharp at 1, 2 or 3 and never stretched; `text.upload(&queue)`
-writes new glyphs. The project brings the font, read by name like any file of its own
-(`Font::from_bytes`). Lines break at `\n`; nothing is shaped, so scripts that join or reorder
-their letters don't read right.
+writes new glyphs, once a frame after its last layout. An atlas holds one scale's glyphs: laid out
+at another (a window resized within a budget of pixels has a new one every frame of the drag), it
+starts over, and a frame whose glyphs don't all fit draws those that do and starts it over after
+its upload, so text never goes for good (`clear()` starts it over by hand). The project brings the
+font, read by name like any file of its own (`Font::from_bytes`). Lines break at `\n`; nothing is
+shaped, so scripts that join or reorder their letters don't read right.
 
 Keep what you draw inside the view's safe area: `View::insets` (in points) is how far in from
 each edge a phone's notch, rounded corners and home bar leave it clear.
@@ -257,8 +264,13 @@ mesh's `SkinBuffer` (its vertices' joints and weights, vertex buffer 2) and draw
 hundred figures are one call. In the shader, saya-wgsl's `skin` reads the copy and the vertex, and
 `skin_matrix` blends the four joints' matrices the shader reads from its own binding; a shadow
 pass does the same with positions alone. A skinned mesh's own node's transform is ignored, as
-glTF has it: the copy's transform places the whole figure. Blending one clip into another is for
-the layer above saya.
+glTF has it: the copy's transform places the whole figure.
+
+Two poses of one scene blend, every node (`pose.blend(&other, s)`) or some (`blend_some(&other, s,
+&nodes)`, with `rigs::below(&scene, node)` naming a limb from its first joint): a kick's leg over a
+run's stride, arms carrying something over walking legs. When and how much is the project's. A
+copy also carries two numbers of the project's own (`SkinnedInstance::with_own([row, 0])`, read in
+the shader as `skinned_own(instance)`): a row of colours for each figure's kit, a material's slot.
 
 ## Sprites (`saya_gfx::sprites`, `saya_gfx::blend`)
 
@@ -329,12 +341,32 @@ let pipeline = PipelineBuilder::new("scene", &module)
 Every pipeline in a pass with a depth attachment must name that depth format, even one that
 doesn't test depth (the backdrop: `.depth(DEPTH_FORMAT, false, CompareFunction::Always)`).
 
+`ComputePipelineBuilder` makes a compute pipeline the same way (its groups, and its entry point,
+`main` unless told), and `LayoutBuilder::dynamic_uniform::<T>` a uniform read at an offset given
+when the group is set, so one buffer holds a `T` for each of several passes, each a multiple of
+`min_uniform_buffer_offset_alignment` (256) apart:
+
+```rust
+let layout = LayoutBuilder::new("step")
+    .dynamic_uniform::<StepBlock>(0, wgpu::ShaderStages::COMPUTE)
+    .storage(1, wgpu::ShaderStages::COMPUTE, false)
+    .build(&device);
+let step = ComputePipelineBuilder::new("step", &module).groups(&[&layout]).build(&device);
+// in a compute pass: pass.set_bind_group(0, &group, &[256 * stage]);
+```
+
 ## Captures, timing and the census (`saya_gfx::capture`, `timer`, `census`, `kept`)
 
 A capture draws a frame into its own texture and reads it back as RGBA (`Readback`), the same on
-the web and natively: the stills and `--capture` are made this way. The GPU timer reads each pass's
-time where the device has timestamp queries; the census counts what textures hold, from the GPU's
-side. `kept` holds pipelines a part builds once and reuses.
+the web and natively: the stills and `--capture` are made this way. A buffer reads back the same
+way: `read_buffer` records the copy, and its `read()`, called after the submit, asks for the
+mapping at once, so natively the device can be waited on before the future is. A value the GPU
+works out every frame and the CPU wants back without waiting is a `FrameReadback`: `record` a copy
+in the frame's encoder, `after_submit`, and read `latest()`, the newest frame's to land (two
+copies take turns; a frame finds none free while both still wait). The GPU timer reads each pass's
+time where the device has timestamp queries (`timer.pass(label)` for a render pass's descriptor,
+`timer.compute_pass(label)` for a compute pass's); the census counts what textures hold, from the
+GPU's side. `kept` holds pipelines a part builds once and reuses.
 
 ## A frame, in order
 

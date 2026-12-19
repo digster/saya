@@ -65,6 +65,13 @@ The file here is the source: after a change to it, publish it there again, so wh
 is what the repository holds. Read a comment they send with the artifact's tools, and answer it
 there.
 
+## What projects wished for
+
+`docs/wishlists.md`: what projects built on saya (soccer-sim, sandcastle-sim) wrote down for it,
+each entry checked against saya's code and taken, left for a plan, left out with the reason, or
+given a line in the guide. Keep each entry's status there as the work lands. Neither project's
+repository is edited from here.
+
 ## The loop: saya-run
 
 What an app answers (`App`), the driver (a lost device starts the app again from what it carries
@@ -112,7 +119,9 @@ A release is a tag, `v<version>`, of the one version the crates (`Cargo.toml`'s
 `[workspace.package]`) and both packages share; `@saya/tools` names `@saya/run` by the same tag
 (`saya-tools/test/version.test.ts` holds all of it). Projects, Rubirium among them, depend on a
 tag. Never move a tag that's been pushed: a fix is the next version. wgpu is pinned exactly, and an
-upgrade is a release of its own (`docs/upgrading-wgpu.md`).
+upgrade is a release of its own (`docs/upgrading-wgpu.md`). `main` takes changes only by a pull
+request (its ruleset declines any push), merged with a merge commit so the tag's commit stays in
+its history.
 
 ## The iOS app
 
@@ -126,7 +135,10 @@ same way, its header `saya_walk.h`, whose pad numbers its interface test also ho
 
 - `pnpm test:example` and `pnpm test:walk` draw on WebGPU on SwiftShader, Chromium's software GPU,
   asked for by flag and checked, so a still comes out the same on any machine of an OS. Keep them
-  there. Each has its own config and port (`tests/playwright.config.ts`, `tests/walk.config.ts`).
+  there. On Linux the compositor is on SwiftShader's Vulkan too (`softwareGpuArgs`), so a live page
+  keeps its device; composited in software it lost it at every frame shown.
+- `SAYA_STILLS_EXACT=1` holds every still to the byte: the check for a change meant to draw
+  nothing. Each has its own config and port (`tests/playwright.config.ts`, `tests/walk.config.ts`).
 - Run it in the background, and don't edit source files while it runs: `saya serve` builds what's
   on disk, and the template test copies the example as it stands.
 - A failed still leaves its expected, actual and diff images in `tests/test-results/`.

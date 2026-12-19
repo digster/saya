@@ -324,12 +324,11 @@ fn a_hundred_figures_draw_in_one_call_each_at_its_own_time() {
         let place = Mat4::from_translation(Vec3::new(column * cell, -row * cell, 0.0) - centre);
         let first = joints.len() as u32;
         let own = rigged.joints(duration * i as f32 / 100.0);
-        copies.push(SkinnedInstance::new(
-            place,
-            [0.9, 0.9, 0.9, 1.0],
-            first,
-            own.len() as u32,
-        ));
+        // Every other figure carries an own number of 1, which the test's shader halves it by.
+        copies.push(
+            SkinnedInstance::new(place, [0.9, 0.9, 0.9, 1.0], first, own.len() as u32)
+                .with_own([(i % 2) as u32, 0]),
+        );
         joints.extend(own);
     }
     assert_eq!(joints.len(), 100 * 19);
@@ -344,15 +343,26 @@ fn a_hundred_figures_draw_in_one_call_each_at_its_own_time() {
     ) * glam::camera::rh::view::look_to_mat4(Vec3::Z * 100.0, Vec3::NEG_Z, Vec3::Y);
     let (image, draws) = drawn(&gpu, &rigged, &copies, &joints, view_proj);
     assert_eq!(draws, 1, "a hundred figures, one call");
-    // Every cell of the grid holds its figure.
+    // Every cell of the grid holds its figure; those whose own number is 1 drawn half as bright
+    // (the number reached the shader, at location 9's third place).
     let side = SIZE / 10;
     for row in 0..10 {
         for column in 0..10 {
-            let lit = (0..side)
+            let reds: Vec<u8> = (0..side)
                 .flat_map(|y| (0..side).map(move |x| (column * side + x, row * side + y)))
-                .filter(|&(x, y)| image.pixel(x, y)[0] > 0)
-                .count();
-            assert!(lit > 0, "the figure in cell ({column}, {row})");
+                .map(|(x, y)| image.pixel(x, y)[0])
+                .filter(|&red| red > 0)
+                .collect();
+            assert!(!reds.is_empty(), "the figure in cell ({column}, {row})");
+            let brightest = *reds.iter().max().expect("lit");
+            if column % 2 == 1 {
+                assert!(
+                    (100..=130).contains(&brightest),
+                    "cell ({column}, {row}), its own number 1: {brightest}, half a full figure's"
+                );
+            } else {
+                assert!(brightest > 200, "cell ({column}, {row}): {brightest}");
+            }
         }
     }
 }

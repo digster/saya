@@ -62,6 +62,21 @@ test("draws the box offscreen, with no errors", async ({ page }) => {
   await expectTheBox(page);
 });
 
+// A page's log reaches the console (sandcastle-sim's wish, docs/wishlists.md): the example says
+// it's ready at INFO through `tracing`, which had no subscriber on a page, so the line went nowhere.
+test("logs to the console", async ({ page }) => {
+  const infos: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "info") infos.push(message.text());
+  });
+  const { saya, errors } = await open(page, "/?offscreen");
+  expect(errors).toEqual([]);
+  expect(saya.ready).toBe(true);
+  await expect
+    .poll(() => infos.find((line) => line.includes("saya example ready")))
+    .toMatch(/^saya-example saya_example\S*: saya example ready \(BrowserWebGpu, /);
+});
+
 test("draws where WebGPU lacks what Safari's does", async ({ page }) => {
   // Safari 26 has no subgroup sizes on GPUAdapterInfo and, in this test, one limit fewer, and it
   // refuses a device request naming a limit it doesn't know, as the spec says. wgpu reads every
