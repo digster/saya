@@ -190,3 +190,7 @@ First note this analysis that you have done somewhere. Work on the faults + addi
 ## 427. 2026-12-18
 
 Prepare 0.5.0
+
+## 428. 2026-12-19
+
+create a handover note so that I can run this branch from my local so that you can check and do all these things yourself.
