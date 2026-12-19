@@ -170,8 +170,9 @@ Rubirium (github.com/digster/rubirium, whose own LEARNINGS.md keeps them with th
   the page counts), never fewer than `STILL_FRAMES`, enough that a key still held would walk past
   the 5 cm a stop allows even at 120 fps. Each was run once with its mistake in (W never let go;
   W's place held for Z's) and failed at its stop by more than 4 m. The blur's and the pad's tests
-  still wait on the clock and pass on the Mac, but have the same shape: should either fail
-  there, hold it over frames too.
+  waited on the clock until 19 December, when the pad's failed here under a loaded `pnpm check`
+  (800 ms, no frame, 0 m walked): both now hold over frames too, and the blur's, run with the
+  runner's blur taken out, failed by 3.75 m.
 - **A test that's meant to catch a mistake is run once with the mistake in.** The instances GPU
   test passed first time; drawing the mirrored copies with the upright pipeline, then dropping the
   cofactor matrix's sign, each failed it at the mirrored copy, so it holds what it says.
