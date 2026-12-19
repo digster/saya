@@ -186,3 +186,7 @@ Some recently worked on projects added a saya wishlist file. Go through them and
 ## 426. 2026-12-18
 
 First note this analysis that you have done somewhere. Work on the faults + additions + the live page on SwiftShader + guide only.
+
+## 427. 2026-12-18
+
+Prepare 0.5.0

@@ -245,10 +245,12 @@ Rubirium might want are marked ◆.
 
 ## From 0.4 to 0.5
 
-0.5 takes up what two projects built on 0.4 (soccer-sim and sandcastle-sim) wished saya had
-([wishlists.md](wishlists.md)): five faults fixed, small additions, and the guide's lessons from
-them. Rubirium takes 0.4 already: its places in this section are at its `4b0be10` (9 December
-2026), paths under its `core/` unless they say otherwise.
+0.5.0 takes up what two projects built on 0.4 (soccer-sim and sandcastle-sim) wished saya had
+([wishlists.md](wishlists.md)): five faults fixed, small additions, a live page that keeps its
+device on SwiftShader, and the guide's lessons from them. Its entries are in the order they were
+made. One asks a project to change what it builds: `read_buffer` is read after the submit. The
+others ask nothing, or have something to look at. Rubirium takes 0.4 already: its places in this
+section are at its `4b0be10` (9 December 2026), paths under its `core/` unless they say otherwise.
 
 ### The glyph atlas starts over (soccer-sim's wish)
 

@@ -9,7 +9,8 @@ could own, and what building on saya taught them: soccer-sim's
 (at `95bfc3a`, 18 December 2026), weighed, and either taken, left for a plan of its own, left out
 with the reason, or given a line in the guide. The user chose (18 December) to take the faults,
 the small additions, the look at the live page on SwiftShader and the guide's lines; the widget
-layer waits for a plan of its own.
+layer waits for a plan of its own. What was taken is in saya `0.5.0` (what a project does to take
+it: [upgrading.md](upgrading.md), "From 0.4 to 0.5").
 
 Neither project's repository is edited from here. Each entry names where its code is in the
 project, so a change can start from working code, and where it lands in saya once done.
