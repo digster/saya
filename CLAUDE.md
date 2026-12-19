@@ -119,7 +119,9 @@ A release is a tag, `v<version>`, of the one version the crates (`Cargo.toml`'s
 `[workspace.package]`) and both packages share; `@saya/tools` names `@saya/run` by the same tag
 (`saya-tools/test/version.test.ts` holds all of it). Projects, Rubirium among them, depend on a
 tag. Never move a tag that's been pushed: a fix is the next version. wgpu is pinned exactly, and an
-upgrade is a release of its own (`docs/upgrading-wgpu.md`).
+upgrade is a release of its own (`docs/upgrading-wgpu.md`). `main` takes changes only by a pull
+request (its ruleset declines any push), merged with a merge commit so the tag's commit stays in
+its history.
 
 ## The iOS app
 

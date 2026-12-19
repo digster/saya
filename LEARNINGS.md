@@ -6,6 +6,15 @@ ones about building and testing saya itself. Most were learnt while saya was sti
 Rubirium (github.com/digster/rubirium, whose own LEARNINGS.md keeps them with their history), so
 "the plan" and its checkpoints are Rubirium's graphics library plan.
 
+## Releasing (from 19 December)
+
+- **`main` takes nothing but a pull request.** The repository's ruleset `main` (made 8 December)
+  forbids deleting it and pushes that aren't fast-forwards, and asks a pull request for every
+  change, with no approval needed: `git push origin <branch>:main` is declined ("push declined due
+  to repository rule violations") even as a fast-forward. Tags have no ruleset. A release goes in
+  by a pull request merged with a merge commit: GitHub's button never fast-forwards, and a squash
+  or a rebase puts copies of the commits on `main`, leaving the tag's commit out of its history.
+
 ## Projects' wishes (from 18 December)
 
 - **A live page on SwiftShader loses its device because Chrome composites in software.** Chrome
