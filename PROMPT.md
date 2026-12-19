@@ -194,3 +194,7 @@ Prepare 0.5.0
 ## 428. 2026-12-19
 
 create a handover note so that I can run this branch from my local so that you can check and do all these things yourself.
+
+## 429. 2026-12-19
+
+Read HANDOVER.md and do what it says: run the Mac's checks on this branch, and if they pass, tag and push v0.5.0 and fast-forward main.

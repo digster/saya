@@ -1,11 +1,5 @@
 # saya
 
-## Handover
-
-A handover is open: `HANDOVER.md` (19 December), the release of saya 0.5.0 from the user's Mac.
-A session on the Mac reads it first and does what it says; its last step removes the file and this
-section.
-
 ## Asking the user to run something
 
 Whenever you ask the user to run anything (a check on their Mac, a test, the example), give the
