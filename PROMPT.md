@@ -202,3 +202,7 @@ Read HANDOVER.md and do what it says: run the Mac's checks on this branch, and i
 ## 430. 2026-12-19
 
 Open and merge PR
+
+## 431. 2026-12-28
+
+(In sandcastle-sim's session, to "the two saya changes: the border fix and an option to hide the mouse arrow".) Work on everything one after the other.
