@@ -416,3 +416,13 @@ What 0.5 adds that changes nothing a project has (the changes above aside):
   binding that names each for its platform): that match needs an arm, `"none"` in CSS.
 - **Rubirium**: its bindings that turn a `Cursor` into the page's and the iPad's need the arm if
   they match without a catch-all; it never asks for `Hidden`.
+
+### No black line round a frame with occlusion
+
+- **What changed**: saya-post's occlusion (`gtao.wesl`) takes the one neighbour a frame's first and
+  last pixels have. It compared both sides, one of them the pixel itself clamped, whose difference
+  of nothing always won, so the normal was no number and the pixel black: a line a pixel wide round
+  every frame drawn with occlusion, spread wider by depth of field.
+- **What a project does**: nothing. A frame's outermost pixels change; a still held to the byte is
+  recorded again.
+- **Rubirium**: the same, for its exact frames with occlusion on.

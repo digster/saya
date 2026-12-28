@@ -67,14 +67,20 @@ fn texel_position(texel: vec2i) -> vec3f {
 }
 
 /// The surface's view-space normal at full-size texel `texel`, from the depth: across each axis,
-/// the side whose depth changes least (an edge's far side is another surface), facing the eye.
+/// the side whose depth changes least (an edge's far side is another surface), facing the eye. On
+/// the drawing's own first and last texels there's one side only: the other, clamped, is the texel
+/// itself, whose difference of nothing would always win and leave no normal at all (a black line
+/// round the frame).
 fn reconstructed_normal(texel: vec2i, p: vec3f) -> vec3f {
+    let last = vec2i(gtao.size.zw) - 1;
     let right = texel_position(texel + vec2i(1, 0)) - p;
     let left = p - texel_position(texel - vec2i(1, 0));
     let down = texel_position(texel + vec2i(0, 1)) - p;
     let up = p - texel_position(texel - vec2i(0, 1));
-    let dx = select(left, right, abs(right.z) < abs(left.z));
-    let dy = select(up, down, abs(down.z) < abs(up.z));
+    let rightward = texel.x <= 0 || (texel.x < last.x && abs(right.z) < abs(left.z));
+    let downward = texel.y <= 0 || (texel.y < last.y && abs(down.z) < abs(up.z));
+    let dx = select(left, right, rightward);
+    let dy = select(up, down, downward);
     var n = normalize(cross(dx, dy));
     if (dot(n, -p) < 0.0) {
         n = -n;
