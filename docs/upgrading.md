@@ -403,3 +403,26 @@ What 0.5 adds that changes nothing a project has (the changes above aside):
   files that differ from its tag; `localCrates`/`readLocalCrates`.
 - **The guide**: lessons from the two projects (keys and clicks, a fixed step in `f64`, the C frame
   call's time, sRGB read-backs, the shadow's normal, a workspace, a live page).
+
+## From 0.5 to the next
+
+### The pointer can show nothing (sandcastle-sim's wish)
+
+- **What changed**: `saya_run::Cursor` has a `Hidden`, CSS's `none`: an app that draws what the
+  pointer holds itself (sandcastle-sim's scoop and buckets, in its scene) has the window's runner
+  show no cursor over them. A held mouse (`pointer_lock`) stays hidden as before, and comes back
+  showing what the app asks for then.
+- **What a project does**: nothing, unless it matches on every `Cursor` (a page's or a shell's
+  binding that names each for its platform): that match needs an arm, `"none"` in CSS.
+- **Rubirium**: its bindings that turn a `Cursor` into the page's and the iPad's need the arm if
+  they match without a catch-all; it never asks for `Hidden`.
+
+### No black line round a frame with occlusion
+
+- **What changed**: saya-post's occlusion (`gtao.wesl`) takes the one neighbour a frame's first and
+  last pixels have. It compared both sides, one of them the pixel itself clamped, whose difference
+  of nothing always won, so the normal was no number and the pixel black: a line a pixel wide round
+  every frame drawn with occlusion, spread wider by depth of field.
+- **What a project does**: nothing. A frame's outermost pixels change; a still held to the byte is
+  recorded again.
+- **Rubirium**: the same, for its exact frames with occlusion on.

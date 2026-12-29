@@ -102,6 +102,8 @@ pub enum Cursor {
     Grab,
     /// A closed hand: while something is held.
     Grabbing,
+    /// Nothing: the app draws what the pointer holds itself (a tool in the scene). CSS's `none`.
+    Hidden,
 }
 
 /// What a project's app answers. One app, every platform.

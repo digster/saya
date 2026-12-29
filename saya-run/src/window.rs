@@ -276,13 +276,14 @@ mod desktop {
     use crate::driver::Driver;
     use crate::keys::{Code, Key, KeyEvent, Modifiers};
 
-    /// winit's cursor for what the app asks the pointer to show.
-    pub(super) fn icon_of(cursor: Cursor) -> CursorIcon {
+    /// winit's cursor for what the app asks the pointer to show; none, for nothing shown.
+    pub(super) fn icon_of(cursor: Cursor) -> Option<CursorIcon> {
         match cursor {
-            Cursor::Default => CursorIcon::Default,
-            Cursor::Pointer => CursorIcon::Pointer,
-            Cursor::Grab => CursorIcon::Grab,
-            Cursor::Grabbing => CursorIcon::Grabbing,
+            Cursor::Default => Some(CursorIcon::Default),
+            Cursor::Pointer => Some(CursorIcon::Pointer),
+            Cursor::Grab => Some(CursorIcon::Grab),
+            Cursor::Grabbing => Some(CursorIcon::Grabbing),
+            Cursor::Hidden => None,
         }
     }
 
@@ -526,7 +527,7 @@ mod desktop {
             self.locked = false;
             if let Some(window) = &self.window {
                 let _ = window.set_cursor_grab(CursorGrabMode::None);
-                window.set_cursor_visible(true);
+                window.set_cursor_visible(self.shown != Cursor::Hidden);
             }
             if let Some(driver) = &mut self.driver {
                 driver.app_mut().locked(false);
@@ -737,7 +738,12 @@ mod desktop {
             let app = driver.app();
             let wanted = app.cursor();
             if wanted != self.shown {
-                window.set_cursor(icon_of(wanted));
+                let icon = icon_of(wanted);
+                if let Some(icon) = icon {
+                    window.set_cursor(icon);
+                }
+                // A held mouse stays hidden whatever the app asks for.
+                window.set_cursor_visible(icon.is_some() && !self.locked);
                 self.shown = wanted;
             }
             let fullscreen = app.fullscreen();
@@ -899,10 +905,11 @@ mod tests {
         use super::desktop::icon_of;
         use crate::app::Cursor;
 
-        assert_eq!(icon_of(Cursor::Default), CursorIcon::Default);
-        assert_eq!(icon_of(Cursor::Pointer), CursorIcon::Pointer);
-        assert_eq!(icon_of(Cursor::Grab), CursorIcon::Grab);
-        assert_eq!(icon_of(Cursor::Grabbing), CursorIcon::Grabbing);
+        assert_eq!(icon_of(Cursor::Default), Some(CursorIcon::Default));
+        assert_eq!(icon_of(Cursor::Pointer), Some(CursorIcon::Pointer));
+        assert_eq!(icon_of(Cursor::Grab), Some(CursorIcon::Grab));
+        assert_eq!(icon_of(Cursor::Grabbing), Some(CursorIcon::Grabbing));
+        assert_eq!(icon_of(Cursor::Hidden), None, "nothing shown");
         assert_eq!(
             Cursor::default(),
             Cursor::Default,

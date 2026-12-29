@@ -108,6 +108,30 @@ fn the_same_frame_twice_is_the_same_pixels() {
     assert_eq!(first, again);
 }
 
+/// The frame's own first and last pixels are shaded as the ones beside them: the occlusion once
+/// found no normal there (its one neighbour was the pixel itself) and drew a black line round
+/// every frame.
+#[test]
+fn the_occlusion_leaves_no_line_round_the_frame() {
+    let Some(mut example) = example(SIZE, Options::default()) else {
+        return;
+    };
+    let image = capture(&mut example, SIZE);
+    let (w, h) = SIZE;
+    // Along the floor, which fills the lower part of the frame's sides and all of its last row.
+    let sides = (h * 3 / 4..h - 8)
+        .step_by(7)
+        .flat_map(|y| [([0, y], [6, y]), ([w - 1, y], [w - 7, y])]);
+    let below = (8..w - 8).step_by(11).map(|x| ([x, h - 1], [x, h - 7]));
+    for (edge, inside) in sides.chain(below) {
+        let [e, i] = [edge, inside].map(|[x, y]| brightness(image.pixel(x, y)));
+        assert!(
+            e.abs_diff(i) < 60,
+            "the edge at {edge:?} is {e}, and {i} a little way in"
+        );
+    }
+}
+
 #[test]
 fn a_capture_of_another_size_draws_the_same_scene() {
     let Some(mut example) = example(SIZE, Options::default()) else {
