@@ -434,7 +434,7 @@ What 0.5 adds that changes nothing a project has (the changes above aside):
   instance is 60 bytes, the two new fields at `@location(3)`. Why: a cartoon screen's pieces lean,
   rock and spin (soccer-sim's rays behind a goal, its tilted stickers), and a quad could only stand
   straight. One left at nothing isn't turned at all, so what a project draws already comes out the
-  same to the byte: the example's stills and the walk's did.
+  same to the byte: the walk's stills did, and the example's are drawn the same with it and without.
 - **What a project does**: nothing, if it makes its quads with `Quad::new` or `Quad::solid`. One that
   writes a `Quad` out whole adds `..Quad::default()` after the fields it gives. Text laid out by
   `TextAtlas` needs nothing.
