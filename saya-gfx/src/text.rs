@@ -57,6 +57,45 @@ impl Font {
     pub fn rasterize(&self, character: char, pixels: f32) -> (fontdue::Metrics, Vec<u8>) {
         self.0.rasterize(character, pixels)
     }
+
+    /// How wide `text`'s widest line is at `size` a em, in `size`'s own unit, kerned as
+    /// [`TextAtlas::layout`] lays it out. It needs no GPU and no atlas: a screen is laid out round
+    /// its words before any is drawn.
+    pub fn width(&self, text: &str, size: f32) -> f32 {
+        text.split('\n')
+            .map(|line| {
+                let mut before: Option<char> = None;
+                let mut wide = 0.0;
+                for character in line.chars() {
+                    wide += before
+                        .and_then(|before| self.0.horizontal_kern(before, character, size))
+                        .unwrap_or(0.0);
+                    wide += self.0.metrics(character, size).advance_width;
+                    before = Some(character);
+                }
+                wide
+            })
+            .fold(0.0, f32::max)
+    }
+
+    /// How far down a line's box its letters stand at `size` a em, in `size`'s own unit: from the
+    /// top [`TextAtlas::layout`] places it by to its baseline.
+    pub fn ascent(&self, size: f32) -> f32 {
+        self.line(size).ascent
+    }
+
+    /// The font's line at `size` a em: its own, or for a font that says nothing of it, an em over
+    /// the baseline and a fifth more a line.
+    fn line(&self, size: f32) -> fontdue::LineMetrics {
+        self.0
+            .horizontal_line_metrics(size)
+            .unwrap_or(fontdue::LineMetrics {
+                ascent: size,
+                descent: 0.0,
+                line_gap: 0.0,
+                new_line_size: size * 1.2,
+            })
+    }
 }
 
 /// Where a glyph is in the atlas, and how it sits on the line.
@@ -241,16 +280,7 @@ impl TextAtlas {
             self.scale = Some(scale.to_bits());
         }
         let pixels = (size * scale).max(1.0);
-        let line = self
-            .font
-            .0
-            .horizontal_line_metrics(pixels)
-            .unwrap_or(fontdue::LineMetrics {
-                ascent: pixels,
-                descent: 0.0,
-                line_gap: 0.0,
-                new_line_size: pixels * 1.2,
-            });
+        let line = self.font.line(pixels);
         let left = (at[0] * scale).round();
         let mut baseline = (at[1] * scale + line.ascent).round();
         let side = self.side as f32;
@@ -290,6 +320,7 @@ impl TextAtlas {
                             (glyph.y + glyph.height) as f32 / side,
                         ],
                         color,
+                        ..Quad::default()
                     });
                 }
                 pen += advance;

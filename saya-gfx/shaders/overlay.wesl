@@ -22,6 +22,9 @@ struct QuadIn {
     @location(1) uv: vec4f,
     /// Linear rgb, straight alpha.
     @location(2) color: vec4f,
+    /// x: how far it's turned, in radians, clockwise as it's seen; y, z: the point it turns about,
+    /// in points from the drawing's top left.
+    @location(3) turn: vec3f,
 }
 
 struct QuadOut {
@@ -34,7 +37,15 @@ struct QuadOut {
 @vertex
 fn vs(@builtin(vertex_index) index: u32, quad: QuadIn) -> QuadOut {
     let corner = vec2f(f32(index & 1u), f32(index >> 1u));
-    let pixels = (quad.rect.xy + corner * quad.rect.zw) * screen.size.z;
+    var at = quad.rect.xy + corner * quad.rect.zw;
+    // One that isn't turned is left alone, never turned by nothing, so it lands on its pixels.
+    if quad.turn.x != 0.0 {
+        let arm = at - quad.turn.yz;
+        let across = vec2f(cos(quad.turn.x), sin(quad.turn.x));
+        // y runs down the drawing, so this is clockwise.
+        at = quad.turn.yz + vec2f(dot(arm, vec2f(across.x, -across.y)), dot(arm, across.yx));
+    }
+    let pixels = at * screen.size.z;
     var out: QuadOut;
     out.clip = vec4f(
         pixels.x / screen.size.x * 2.0 - 1.0,

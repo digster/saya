@@ -8,6 +8,10 @@
 //! scale ([`crate::text`]) lands texel for pixel, sharp at 1, 2 or 3. Colours are linear light
 //! with straight alpha, blended over the frame (its alpha kept).
 //!
+//! A quad stands straight unless it's turned ([`Quad::turned`]): a needle, a sticker at a slant, a
+//! burst of rays going round. Its edges aren't smoothed: a turned piece looks best as an image with
+//! a clear texel or two round it, which the atlas's filtering smooths.
+//!
 //! ```text
 //! overlay.set_screen(&queue, size, pixel_ratio);
 //! quads.write(&device, &queue, &[Quad::solid([8.0, 8.0, 120.0, 20.0], [0.0, 0.0, 0.0, 0.5])]);
@@ -22,8 +26,10 @@ use crate::instances::InstanceBatch;
 use crate::pipeline::{LayoutBuilder, PipelineBuilder, shader};
 use crate::texture::{Sampling, sampler};
 
-/// One quad: where it is (points), which part of the atlas it shows, and its colour. 48 bytes, at
-/// `@location(0)` to `@location(2)` of an instance buffer, as saya-gfx's `overlay` shader reads it.
+/// One quad: where it is (points), which part of the atlas it shows, its colour, and how far it's
+/// turned. 60 bytes, at `@location(0)` to `@location(3)` of an instance buffer, as saya-gfx's
+/// `overlay` shader reads it. Made by [`Quad::new`] or [`Quad::solid`], or written out with
+/// `..Quad::default()` for what it leaves as it is.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub struct Quad {
@@ -34,11 +40,17 @@ pub struct Quad {
     /// Linear rgb, straight alpha; multiplied by the atlas's texel (an image) or its coverage (a
     /// glyph).
     pub color: [f32; 4],
+    /// How far it's turned about `about`, in radians, clockwise as it's seen. Nothing leaves it
+    /// standing where `rect` puts it, to the pixel.
+    pub turn: f32,
+    /// The point it turns about, in points from the drawing's top left: its own centre
+    /// ([`Quad::centre`]), or any other, on it or off it.
+    pub about: [f32; 2],
 }
 
 impl Quad {
-    const ATTRIBUTES: [wgpu::VertexAttribute; 3] =
-        wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4];
+    const ATTRIBUTES: [wgpu::VertexAttribute; 4] =
+        wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x3];
 
     /// A quad at `rect` showing the whole atlas, in `color`.
     pub fn new(rect: [f32; 4], color: [f32; 4]) -> Self {
@@ -46,6 +58,7 @@ impl Quad {
             rect,
             uv: [0.0, 0.0, 1.0, 1.0],
             color,
+            ..Self::default()
         }
     }
 
@@ -53,6 +66,22 @@ impl Quad {
     /// [`Overlay::white`]).
     pub fn solid(rect: [f32; 4], color: [f32; 4]) -> Self {
         Self::new(rect, color)
+    }
+
+    /// Turned by `turn` radians, clockwise as it's seen, about the point `about` (points from the
+    /// drawing's top left), in place of any turn it had.
+    pub fn turned(self, turn: f32, about: [f32; 2]) -> Self {
+        Self {
+            turn,
+            about,
+            ..self
+        }
+    }
+
+    /// The middle of its rect, in points: what it turns about to turn on the spot.
+    pub fn centre(&self) -> [f32; 2] {
+        let [x, y, width, height] = self.rect;
+        [x + width / 2.0, y + height / 2.0]
     }
 
     /// The instance buffer layout: one quad an instance, four corners each.
@@ -296,8 +325,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_quad_is_48_bytes_at_locations_0_to_2_a_quad_an_instance() {
-        assert_eq!(std::mem::size_of::<Quad>(), 48);
+    fn a_quad_is_60_bytes_at_locations_0_to_3_a_quad_an_instance() {
+        assert_eq!(std::mem::size_of::<Quad>(), 60);
         let layout = Quad::layout();
         assert_eq!(layout.step_mode, wgpu::VertexStepMode::Instance);
         let at: Vec<_> = layout
@@ -305,7 +334,18 @@ mod tests {
             .iter()
             .map(|a| a.shader_location)
             .collect();
-        assert_eq!(at, vec![0, 1, 2]);
+        assert_eq!(at, vec![0, 1, 2, 3]);
         assert_eq!(Quad::solid([1.0; 4], [0.5; 4]).uv, [0.0, 0.0, 1.0, 1.0]);
+    }
+
+    #[test]
+    fn a_quad_stands_straight_until_its_turned() {
+        let quad = Quad::solid([10.0, 20.0, 8.0, 4.0], [1.0; 4]);
+        assert_eq!((quad.turn, quad.about), (0.0, [0.0, 0.0]));
+        assert_eq!(quad.centre(), [14.0, 22.0]);
+        let turned = quad.turned(0.5, quad.centre());
+        assert_eq!((turned.turn, turned.about), (0.5, [14.0, 22.0]));
+        // Where it is, what it shows and its colour stay, and a second turn takes the first's place.
+        assert_eq!(turned.turned(0.0, [0.0; 2]), quad);
     }
 }

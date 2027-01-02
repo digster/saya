@@ -1,8 +1,8 @@
 //! What's drawn over the frame (the additions plan, checkpoint 9), on a GPU: text at scales of 1, 2
 //! and 3, each glyph's pixels the same as fontdue's own glyph made at that scale's size, texel for
 //! pixel (sharp: made at its size, never stretched), on whole pixels though it was placed at a
-//! fraction of a point; a solid quad covering exactly its points' pixels; and a line through a
-//! camera's view. Runs where the machine has an adapter (a Mac, or Linux's lavapipe on Vulkan);
+//! fraction of a point; a solid quad covering exactly its points' pixels, standing or turned; and a
+//! line through a camera's view. Runs where the machine has an adapter (a Mac, or Linux's lavapipe on Vulkan);
 //! elsewhere it says so and passes.
 
 use glam::{Mat4, Vec3};
@@ -273,6 +273,36 @@ fn text_is_made_at_each_scale_and_drawn_texel_for_pixel() {
 }
 
 #[test]
+fn a_font_measures_what_an_atlas_lays_out() {
+    let Some(gpu) = gpu() else {
+        return;
+    };
+    let font = Font::from_bytes(FONT).expect("the test's font reads");
+    let mut text = TextAtlas::new(&gpu.device, Font::from_bytes(FONT).unwrap(), 512);
+    for words in ["", "A", "To Ty AV", "one\nand a longer line\ntwo"] {
+        for scale in [1.0, 2.0] {
+            let laid = text.layout(words, AT, SIZE, scale, [1.0; 4]);
+            let measured = font.width(words, SIZE);
+            assert!(
+                (laid.size[0] - measured).abs() < 1e-3,
+                "{words:?} at {scale}: {measured} measured, {} laid out",
+                laid.size[0]
+            );
+        }
+    }
+    // A capital stands on the baseline: its bottom is the ascent below the box's top, to the
+    // pixel it's placed on.
+    let laid = text.layout("H", [0.0, 10.0], SIZE, 1.0, [1.0; 4]);
+    let [_, y, _, height] = laid.quads[0].rect;
+    let baseline = 10.0 + font.ascent(SIZE);
+    assert!(
+        (y + height - baseline).abs() <= 0.5,
+        "{} and {baseline}",
+        y + height
+    );
+}
+
+#[test]
 fn a_solid_quad_covers_its_points_pixels_and_a_line_its_path() {
     let Some(gpu) = gpu() else {
         return;
@@ -324,4 +354,80 @@ fn a_solid_quad_covers_its_points_pixels_and_a_line_its_path() {
     assert_eq!(rows.len(), 1, "one row of the line: {rows:?}");
     assert!(rows[0].abs_diff(size.1 / 2) <= 1, "at the middle: {rows:?}");
     assert!(green(rows[0]) >= size.0 - 1, "across: {}", green(rows[0]));
+}
+
+/// `quads` of plain red over black, on a drawing of `POINTS` at two pixels a point: which pixels
+/// are red, as (x, y).
+fn red(gpu: &Gpu, overlay: &Overlay, quads: &[Quad]) -> Vec<(u32, u32)> {
+    let (device, queue) = (&gpu.device, &gpu.queue);
+    let white = overlay.white(device, queue);
+    let size = (POINTS.0 * 2, POINTS.1 * 2);
+    overlay.set_screen(queue, size, 2.0);
+    let mut batch = InstanceBatch::new(device, "turned", quads.len());
+    batch.write(device, queue, quads);
+    let image = drawn(gpu, size, |pass| {
+        overlay.draw(pass, FORMAT, &white, &batch);
+    });
+    (0..size.1)
+        .flat_map(|y| (0..size.0).map(move |x| (x, y)))
+        .filter(|&(x, y)| image.pixel(x, y)[0] == 255)
+        .collect()
+}
+
+#[test]
+fn a_turned_quad_goes_clockwise_about_its_point_and_an_unturned_one_stays() {
+    use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
+    let Some(gpu) = gpu() else {
+        return;
+    };
+    let overlay = Overlay::new(&gpu.device, &[FORMAT]);
+    let colour = [1.0, 0.0, 0.0, 1.0];
+    // 20 points by 6, from (30, 10).
+    let quad = Quad::solid([30.0, 10.0, 20.0, 6.0], colour);
+    let pixels = |x: std::ops::Range<u32>, y: std::ops::Range<u32>| -> Vec<(u32, u32)> {
+        y.flat_map(|y| x.clone().map(move |x| (x, y))).collect()
+    };
+    // Left as it is, its own pixels, a turn of nothing about anywhere the same.
+    assert_eq!(red(&gpu, &overlay, &[quad]), pixels(60..100, 20..32));
+    let nothing = quad.turned(0.0, [7.0, 3.0]);
+    assert_eq!(red(&gpu, &overlay, &[nothing]), pixels(60..100, 20..32));
+    // A quarter turn clockwise about its top left: what ran right runs down, and what ran down
+    // runs left, so it's 6 wide to the left of (30, 10) and 20 down. (A pixel each way, for where
+    // a quarter turn's own rounding lands its edges.)
+    let quarter = quad.turned(FRAC_PI_2, [30.0, 10.0]);
+    let turned = red(&gpu, &overlay, &[quarter]);
+    let (left, right) = (48, 60);
+    for &(x, y) in &turned {
+        assert!(
+            (left - 1..=right).contains(&x) && (19..=60).contains(&y),
+            "({x}, {y})"
+        );
+    }
+    for at in pixels(left + 1..right - 1, 21..59) {
+        assert!(turned.contains(&at), "{at:?} is inside it");
+    }
+    // An eighth about its own middle keeps its middle and its size, and leans: its right end is
+    // lower than its left.
+    let eighth = quad.turned(FRAC_PI_4, quad.centre());
+    let turned = red(&gpu, &overlay, &[eighth]);
+    let (area, count) = (40.0 * 12.0, turned.len() as f32);
+    assert!(
+        (count / area - 1.0).abs() < 0.05,
+        "{count} of {area} pixels"
+    );
+    let mean = |of: fn(&(u32, u32)) -> u32| {
+        turned.iter().map(|at| of(at) as f32 + 0.5).sum::<f32>() / count
+    };
+    assert!((mean(|at| at.0) - 80.0).abs() < 0.5 && (mean(|at| at.1) - 26.0).abs() < 0.5);
+    let end = |right: bool| {
+        let ends = turned.iter().filter(|at| (at.0 >= 80) == right);
+        let (sum, n) = ends.fold((0, 0), |(sum, n), at| (sum + at.1, n + 1));
+        sum / n
+    };
+    assert!(
+        end(true) > end(false) + 8,
+        "{} and {}",
+        end(true),
+        end(false)
+    );
 }
