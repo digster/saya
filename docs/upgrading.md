@@ -404,7 +404,7 @@ What 0.5 adds that changes nothing a project has (the changes above aside):
 - **The guide**: lessons from the two projects (keys and clicks, a fixed step in `f64`, the C frame
   call's time, sRGB read-backs, the shadow's normal, a workspace, a live page).
 
-## From 0.5 to the next
+## From 0.5 to 0.6
 
 ### The pointer can show nothing (sandcastle-sim's wish)
 
@@ -426,3 +426,24 @@ What 0.5 adds that changes nothing a project has (the changes above aside):
 - **What a project does**: nothing. A frame's outermost pixels change; a still held to the byte is
   recorded again.
 - **Rubirium**: the same, for its exact frames with occlusion on.
+
+### An overlay's quad can turn (soccer-sim's wish)
+
+- **What changed**: `saya_gfx::overlay::Quad` has a `turn` (radians, clockwise as it's seen) and
+  the point it turns `about` (points), set by `Quad::turned`; `Quad::centre` is its own middle. Its
+  instance is 60 bytes, the two new fields at `@location(3)`. Why: a cartoon screen's pieces lean,
+  rock and spin (soccer-sim's rays behind a goal, its tilted stickers), and a quad could only stand
+  straight. One left at nothing isn't turned at all, so what a project draws already comes out the
+  same to the byte: the walk's stills did, and the example's are drawn the same with it and without.
+- **What a project does**: nothing, if it makes its quads with `Quad::new` or `Quad::solid`. One that
+  writes a `Quad` out whole adds `..Quad::default()` after the fields it gives. Text laid out by
+  `TextAtlas` needs nothing.
+- **Rubirium**: draws nothing through the overlay; nothing.
+
+### New, to take or leave
+
+What changes nothing a project has (the changes above aside):
+
+- **saya-gfx**: `Font::width`, how wide words come out, kerned, with no GPU and no atlas (a screen
+  laid out round its words before any is drawn), and `Font::ascent`, how far down a line's box its
+  letters stand.

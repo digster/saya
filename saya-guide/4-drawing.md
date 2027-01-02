@@ -226,6 +226,12 @@ overlay.draw(&mut pass, format, &white, &panel); // `overlay.white(..)`: a one-t
 overlay.draw(&mut pass, format, &glyphs, &letters);
 ```
 
+A quad can turn: `quad.turned(radians, about)` turns it clockwise about any point, its own
+middle (`quad.centre()`) or one off it, for a needle, a sticker at a slant, rays going round. Its
+edges aren't smoothed, so turn an image with a clear texel or two round it, and leave glyphs
+straight: they're read texel for texel. A quad written out whole takes `..Quad::default()`, which
+leaves it standing where its rect puts it.
+
 An atlas is an image (`AtlasKind::Image`, filtered) or glyphs (`AtlasKind::Coverage`, an
 `R8Unorm` texture read texel for texel). With saya-gfx's `text` feature, `TextAtlas` makes a
 font's glyphs with fontdue as they're first laid out: `text.layout(said, at, size_pt, scale,
@@ -235,7 +241,8 @@ writes new glyphs, once a frame after its last layout. An atlas holds one scale'
 at another (a window resized within a budget of pixels has a new one every frame of the drag), it
 starts over, and a frame whose glyphs don't all fit draws those that do and starts it over after
 its upload, so text never goes for good (`clear()` starts it over by hand). The project brings the
-font, read by name like any file of its own (`Font::from_bytes`). Lines break at `\n`; nothing is
+font, read by name like any file of its own (`Font::from_bytes`), and can measure words with it
+before there's an atlas (`font.width(words, size_pt)`, `font.ascent(size_pt)`). Lines break at `\n`; nothing is
 shaped, so scripts that join or reorder their letters don't read right.
 
 Keep what you draw inside the view's safe area: `View::insets` (in points) is how far in from

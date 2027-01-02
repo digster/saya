@@ -35,7 +35,7 @@ How the parts fit, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 From a checkout at a release's tag:
 
 ```bash
-git clone --branch v0.5.0 https://github.com/digster/saya ~/lab/saya
+git clone --branch v0.6.0 https://github.com/digster/saya ~/lab/saya
 ```
 
 ```bash
@@ -47,7 +47,7 @@ node ~/lab/saya/saya-tools/bin/saya.js new ~/lab/orbit
 ```
 
 The project depends on saya by that tag (`saya-gfx = { git = "https://github.com/digster/saya",
-tag = "v0.5.0" }`, `"@saya/tools": "github:digster/saya#v0.5.0&path:/saya-tools"`), so it needs
+tag = "v0.6.0" }`, `"@saya/tools": "github:digster/saya#v0.6.0&path:/saya-tools"`), so it needs
 the checkout only to be made. [Getting started](saya-guide/1-getting-started.md) has the rest.
 
 ## Working on saya
@@ -101,6 +101,7 @@ tags. A wgpu upgrade is a release of its own: [docs/upgrading-wgpu.md](docs/upgr
 | `v0.3.0` | wgpu and naga at 31.0.1, saya's calls as they were ([docs/upgrading-wgpu.md](docs/upgrading-wgpu.md)); the iOS simulator kept from aborting on wgpu 31's probe                                                                                                                                                                                                                                                                                                         |
 | `v0.4.0` | The additions plan ([docs/upgrading.md](docs/upgrading.md)): keys by their place, the held mouse, pads and touch; cameras; instanced meshes and shapes; pictures and whole glTF files; cascaded shadows, fog and a spot light; MSAA; text; skinned figures; and the walk, a second example                                                                                                                                                                             |
 | `v0.5.0` | What two projects on 0.4 wished for ([docs/wishlists.md](docs/wishlists.md), [docs/upgrading.md](docs/upgrading.md)): `saya serve` watching every local crate, a glyph atlas that starts over, a page's log in the console, `read_buffer` read after the submit, grown buffers freed; compute pipelines and their timing, a read-back every frame, pose blends, exact stills; a live page that keeps its device on SwiftShader; and the projects' lessons in the guide |
+| `v0.6.0` | What sandcastle-sim and soccer-sim asked for next ([docs/upgrading.md](docs/upgrading.md)): a pointer that shows nothing, no black line round a frame with occlusion, an overlay quad that turns, and a font that measures its words with no GPU                                                                                                                                                                                                                       |
 
 ## Licence
 
