@@ -404,7 +404,7 @@ What 0.5 adds that changes nothing a project has (the changes above aside):
 - **The guide**: lessons from the two projects (keys and clicks, a fixed step in `f64`, the C frame
   call's time, sRGB read-backs, the shadow's normal, a workspace, a live page).
 
-## From 0.5 to the next
+## From 0.5 to 0.6
 
 ### The pointer can show nothing (sandcastle-sim's wish)
 
